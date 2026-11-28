@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "0.0.0-edge.96",
-  "sourceCommit": "0162a2c6e5fbdc964516f1c7c9fc88029110ac05",
-  "sourceArchiveSHA256": "7fc92167aa112ac23e093f41f74987f06649cb431a72d6e69e2a508b5298a65a",
+  "version": "0.0.0-edge.97",
+  "sourceCommit": "58a1331c43228fac2b596d91328f9dc392300978",
+  "sourceArchiveSHA256": "388d5024181e606c20cc846b9e1e0ff00bd4e8096d5ddc4c919b985e09b11398",
   "storageSchema": 38,
-  "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c",
+  "wheelSHA256": "a0e000f70cc941779189b9494eb2f8cec09b3497785f4b5ae03bcad0ca53a31f",
   "pythonFiles": {
     "domus/__init__.py": "7182c88b92234b4328f94497f4e70222d4390d8093e4b62893dfa78ac5530ac6",
     "domus/application/__init__.py": "1e8c0c87bf2a8ca947112543070583c0cc55d9d40b56eab0d86ed59a4ec1e82c",
@@ -48,9 +48,9 @@
     "domus/application/household_roster.py": "32ff065c1aa94086aa0390b5c4f3834a5a2e5319f2c26bd8f20af887bf051928",
     "domus/application/identity_ports.py": "aebf50fc433fa1c77bacf2bb9e35fdde8c746069b567154de01eaf9980c49075",
     "domus/application/inventory.py": "d2fe0764e219021adfa1d253b4d47252251249ba58e23cea5eaddc9e6f89cd76",
-    "domus/application/inventory_locations.py": "d8d9c1ba96e5422fd81704b8edcea718b92c7857228d75bdaa9f5ed5fa92be6b",
+    "domus/application/inventory_locations.py": "cd54743e52cb610aa1ad6b70afe5bd5bf703fcc0cc2d2c9c5ba57db4d2ea094b",
     "domus/application/inventory_ports.py": "d5ff01202373a82342d2f814755f513e5ef17ddc92a1df09a417e6e292e7e7a5",
-    "domus/application/inventory_queries.py": "456e889bb2eb146f1b777005aeb9450953a389ff7b0fb61d7f06a1d873c5b4f3",
+    "domus/application/inventory_queries.py": "62fc6b0d8773bf67b54bcf6683d9623168f3f70806481608d2b4b45f22a4c8d0",
     "domus/application/member_commands.py": "d3e93982d2e42d9a57771269ec0ccd4692fcd196189922bb09e7b0398b924649",
     "domus/application/member_profile_access.py": "c3af66244b9b10a43848e2422f9d662390f4ffd557440d9eae0e0a45d6e4b8a4",
     "domus/application/member_profile_commands.py": "cee8b699d2774056fe8620c22befb369193c2e3acec7fe861c4555540ffdbcc8",
@@ -259,9 +259,9 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "uiFiles": {
-    "index.html": "870b6046931885a441c4817774edf9fb6ea9f4ff602275e1d100cd93cedeb25b",
+    "index.html": "6ef715a3a779ff573f7f0d506d2ccfa6ce93359aaa9c1f8de5335c030b98bb76",
     "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-    "assets/index-ygCscmBE.js": "5b708bbda9cf7117f0596f87a33c089e391401f440ec8b0855ce8dfb47efe1dd",
-    ".vite/manifest.json": "6737d27565b6bb6c8e54f4df0e62d541cc3a23fcad71f821529844b820a9174d"
+    "assets/index-Br4NT9kj.js": "4c510dee1883dd865d375ef120d2e7dcfc4c2748bcbd1f74c2468924e6da3e0e",
+    ".vite/manifest.json": "e1e6b710171942546c80954e4c1beabcee4ffa9a608f5a2d3f7fa9a001017cb0"
   }
 }

@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.97 preserves literal location names and lets later typing or navigation keep
+focus after location feedback. Archive hints respect current task access; every
+archive still checks stock and directly bound effects. It retains schema 38.
+
 Edge.96 lets inventory managers rename, archive and restore named storage
 locations while retaining their identity and movement history. Move stock out
 and resolve directly bound pending effects before archiving. Archived locations

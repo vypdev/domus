@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.97
+
+- Preserve every admitted literal location name in saved results and unchanged drafts.
+- Keep later typing, navigation and newer editors in control of focus after location feedback.
+- Respect task-read access when showing archive hints while retaining every archive safety check.
+- Retain schema 38, stock history, current permissions and original-operation recovery.
+
 ## 0.0.0-edge.96
 
 - Rename, archive and restore named storage locations while retaining their identity and movement history.

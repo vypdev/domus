@@ -13,6 +13,11 @@ available for new transfers. An unconfirmed write must be recovered through
 **Recover original request / Recuperar la solicitud original** before another
 write. A changed revision requires deliberate review and retains the draft.
 
+Edge.97 retains schema 38. Literal admitted names survive saved results and
+unchanged drafts, and later typing or navigation keeps focus. Task-derived archive
+hints require current task-read access; an archive still checks all directly bound
+effects. Resolve a refused archive with a household administrator before retrying.
+
 Edge.96 upgrades storage to schema 38 and is listed in `breaking_versions`.
 Before upgrading, retain the previous Edge.95 application together with a cold,
 compatible copy of its schema-37 owned data. An older application cannot open
