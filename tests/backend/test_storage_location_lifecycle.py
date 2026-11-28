@@ -93,6 +93,36 @@ def test_location_transitions_validate_state_identity_and_revision():
     assert original == StorageLocation("cupboard", "Cupboard")
 
 
+def test_http_preserves_existing_backend_valid_bom_location_names(api):
+    """C01/C05: both compositions preserve admitted literal names in every receipt."""
+    api.user(USER, True)
+    for index, name in enumerate(("\ufeffShelf", "Shelf\ufeff", "\ufeff")):
+        added = post(api, f"bom-add-{index}", "add-location", name=name)
+        assert added.status_code == 200
+        target = added.json()["result"]["location_id"]
+        assert added.json()["result"] == {"location_id": target, "name": name}
+        row = next(item for item in get(api).json()["locations"] if item["location_id"] == target)
+        assert row["name"] == name
+        for action, revision, archived in (
+            ("archive-location", 1, True),
+            ("restore-location", 2, False),
+        ):
+            response = post(
+                api,
+                f"bom-{action}-{index}",
+                action,
+                location_id=target,
+                expected_revision=str(revision),
+            )
+            assert response.status_code == 200
+            assert response.json()["result"] == {
+                "location_id": target,
+                "name": name,
+                "revision": str(revision + 1),
+                "archived": archived,
+            }
+
+
 def test_http_lifecycle_retains_stock_history_receipts_and_current_authority(api):
     """C01/C02/C03/C05: both HTTP compositions protect the complete journey."""
     api.user(USER, True)
@@ -190,11 +220,37 @@ def test_http_lifecycle_retains_stock_history_receipts_and_current_authority(api
 def test_archive_checks_only_direct_live_effects_and_keeps_reserved_names(tmp_path):
     """C02: general demand and settled history do not prevent archive."""
     _, store, commands, product, target = scene(tmp_path)
+    with store.write() as unit:
+        member = unit.members.by_user("home", "ha_admin")
+        unit.members.save(
+            replace(
+                member,
+                exceptions=(PermissionRule(Permission.TASKS_READ, False),),
+                revision=member.revision + 1,
+            ),
+            member.revision,
+        )
+    assert (
+        next(
+            item
+            for item in queries(commands).report(limit=25, cursor=None).locations
+            if item.location_id == target
+        ).archive_blocked_reason
+        == "inventory_location_not_empty"
+    )
     commands.transfer("empty", product, target, PANTRY, M("2"))
     with store.read() as unit:
         refs = unit.inventory.location_bindings("home", product)
     general = commands.commit_effect("general", EffectKind.DEMAND, refs[PANTRY], M("1"))
     direct = commands.commit_effect("direct", EffectKind.DEMAND, refs[target], M("1"))
+    assert (
+        next(
+            item
+            for item in queries(commands).report(limit=25, cursor=None).locations
+            if item.location_id == target
+        ).archive_blocked_reason
+        == "inventory_location_pending_effects"
+    )
     with pytest.raises(Conflict, match="inventory_location_pending_effects"):
         commands.archive_location("archive", target, 1)
     with store.write() as unit:
@@ -285,6 +341,35 @@ def test_every_pending_material_state_blocks_an_empty_bound_location(
         assert not unit.task_materials.has_pending_location("home", "other-location")
         usage = unit.inventory.location_usage("home", target)
         assert not usage.recorded_stock and not usage.pending_effects
+    assert (
+        next(
+            item
+            for item in queries(commands).report(limit=25, cursor=None).locations
+            if item.location_id == target
+        ).archive_blocked_reason
+        == "inventory_location_pending_effects"
+    )
+    with store.write() as unit:
+        current_member = unit.members.by_user("home", "ha_admin")
+        unit.members.save(
+            replace(
+                current_member,
+                exceptions=(
+                    *current_member.exceptions,
+                    PermissionRule(Permission.TASKS_READ, False),
+                ),
+                revision=current_member.revision + 1,
+            ),
+            current_member.revision,
+        )
+    assert (
+        next(
+            item
+            for item in queries(commands).report(limit=25, cursor=None).locations
+            if item.location_id == target
+        ).archive_blocked_reason
+        is None
+    )
     with pytest.raises(Conflict, match="inventory_location_pending_effects"):
         commands.archive_location("archive", target, 1)
     assert current(store, target).revision == 1

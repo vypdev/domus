@@ -19,12 +19,14 @@ def require_active_location(stock: InventoryRecords, home: str, location_id: str
 
 
 def location_archive_block(
-    unit: UnitOfWork, home: str, location_id: str
+    unit: UnitOfWork, home: str, location_id: str, *, include_tasks: bool = True
 ) -> LocationArchiveBlock | None:
     usage = unit.inventory.location_usage(home, location_id)
     if usage.recorded_stock:
         return LocationArchiveBlock.RECORDED_STOCK
-    if usage.pending_effects or unit.task_materials.has_pending_location(home, location_id):
+    if usage.pending_effects or (
+        include_tasks and unit.task_materials.has_pending_location(home, location_id)
+    ):
         return LocationArchiveBlock.PENDING_EFFECTS
     return None
 

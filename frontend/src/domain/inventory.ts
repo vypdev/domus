@@ -318,9 +318,14 @@ function hasFields(record: Record<string, unknown>, fields: readonly string[]): 
   return Object.keys(record).length === fields.length && fields.every(key => Object.hasOwn(record, key));
 }
 
+/** Match the server's admitted whitespace; U+FEFF is literal name content. */
+export function trimLocationName(value: string): string {
+  return value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu,'');
+}
+
 export function locationName(value: unknown): string {
   const name = taskText(value, MAX_LOCATION_NAME, true);
-  if (name !== name.trim() || ['pantry', 'despensa'].includes(name.toLowerCase()))
+  if (name !== trimLocationName(name) || ['pantry', 'despensa'].includes(name.toLowerCase()))
     throw new Error('invalid_inventory_location_name');
   return name;
 }

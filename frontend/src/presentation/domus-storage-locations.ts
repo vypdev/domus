@@ -9,7 +9,7 @@ import type {FieldValueEvent} from '@vypdev/ha-ui/field';
 import {textFieldState} from '@vypdev/ha-ui/field-contracts';
 import type {InventoryState} from '../application/inventory-controller';
 import type {Revision} from '../domain/administration';
-import {locationName} from '../domain/inventory';
+import {locationName, trimLocationName} from '../domain/inventory';
 import type {InventoryCommand, StorageLocation} from '../domain/inventory';
 import {inventoryMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
@@ -53,10 +53,22 @@ export class DomusStorageLocations extends LitElement {
   private renameOwner: string | null = null;
   private addResetPending = false;
   private focusRequest: {selector: string; scope: string; location?: {id:string;revision?:Revision}} | null = null;
+  private focusVersion = 0;
+  private readonly retireFocus = (): void => {this.focusRequest=null;this.focusVersion++;};
+  private readonly focusEvents = ['focusin','keydown','pointerdown','input'] as const;
 
   constructor() {
     super(); this.view=null; this.language='en'; this.addDraft=''; this.addError=null;
     this.renameDraft=''; this.renameError=null; this.editor=null; this.archivedOpen=false;
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    for(const event of this.focusEvents)this.ownerDocument.addEventListener(event,this.retireFocus,true);
+  }
+  disconnectedCallback(): void {
+    for(const event of this.focusEvents)this.ownerDocument.removeEventListener(event,this.retireFocus,true);
+    this.retireFocus();super.disconnectedCallback();
   }
 
   private text(key: InventoryMessage): string {return inventoryMessage(key,this.language);}
@@ -69,6 +81,7 @@ export class DomusStorageLocations extends LitElement {
   }
   private allowed(action: Action, item: StorageLocation): boolean {return action==='restore' ? item.archived : !item.archived;}
   private queueFocus(selector: string, location?: {id:string;revision?:Revision}): void {
+    this.focusVersion++;
     this.focusRequest={selector,scope:this.view!.scope.key,location};
   }
   private rowSelector(id: string): string {return '[data-location-id="'+id+'"]';}
@@ -78,7 +91,7 @@ export class DomusStorageLocations extends LitElement {
     const previous=changed.get('view'), current=this.view;
     if(previous?.scope.key!==current?.scope.key){
       this.addDraft='';this.addError=null;this.renameDraft='';this.renameError=null;
-      this.renameOwner=null;this.editor=null;this.archivedOpen=false;this.focusRequest=null;
+      this.renameOwner=null;this.editor=null;this.archivedOpen=false;this.retireFocus();
       this.addResetPending=false;
     }
     const result=current?.result;
@@ -93,14 +106,14 @@ export class DomusStorageLocations extends LitElement {
       }
       return;
     }
-    if(result.addedLocation && result.kind==='committed' && this.addDraft.trim()===result.addedLocation.name){
+    if(result.addedLocation && result.kind==='committed' && trimLocationName(this.addDraft)===result.addedLocation.name){
       this.addDraft='';this.addError=null;this.addResetPending=true;
       if(this.editor===null)this.queueFocus(this.rowSelector(result.addedLocation.id),result.addedLocation);
     }
     if(result.locationChanged){
       const {action,location}=result.locationChanged;
       if(this.editor?.id===location.id && action==='inventory.'+this.editor.action+'-location'){
-        if(result.kind==='historical' || (this.editor.action==='rename' && this.renameDraft.trim()!==location.name)){
+        if(result.kind==='historical' || (this.editor.action==='rename' && trimLocationName(this.renameDraft)!==location.name)){
           this.editor={...this.editor,reviewRequired:true};
         }else{
           if(this.editor.action==='rename'){this.renameDraft='';this.renameOwner=null;}
@@ -123,11 +136,11 @@ export class DomusStorageLocations extends LitElement {
       // Wait for that row/revision so archive focus follows it into the details.
       if(!current || (expected.revision!==undefined && BigInt(current.revision)<BigInt(expected.revision)))return;
     }
-    const request=this.focusRequest;this.focusRequest=null;
+    const request=this.focusRequest, version=this.focusVersion;this.focusRequest=null;
     // A newly recreated card exposes its body after native slot distribution.
-    // Focus after that render frame, while still checking the current scope.
+    // Continue only while this scope and interaction still own the queued focus.
     void this.updateComplete.then(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))).then(()=>{
-      if(this.view?.scope.key!==request.scope)return;
+      if(this.view?.scope.key!==request.scope || this.focusVersion!==version || !this.ownerDocument.hasFocus())return;
       const target=this.renderRoot.querySelector<HTMLElement>(request.selector);
       const details=target?.closest('details');
       if(details){this.archivedOpen=true;details.open=true;}
@@ -170,7 +183,7 @@ export class DomusStorageLocations extends LitElement {
   private add(event: SubmitEvent): void {
     event.preventDefault();if(this.blocked() || !this.mayManage())return;
     let name:string;
-    try{name=locationName(this.addDraft.trim());}
+    try{name=locationName(trimLocationName(this.addDraft));}
     catch{this.addError='invalid_inventory_location_name';this.renderRoot.querySelector<HTMLElement>('.location-add vyp-ha-field')?.focus();return;}
     this.intent({action:'inventory.add-location',name});
   }
@@ -180,7 +193,7 @@ export class DomusStorageLocations extends LitElement {
         || current.revision!==editor.revision || !this.allowed(editor.action,current))return;
     if(editor.action==='rename'){
       let name:string;
-      try{name=locationName(this.renameDraft.trim());}
+      try{name=locationName(trimLocationName(this.renameDraft));}
       catch{this.renameError='invalid_inventory_location_name';this.renderRoot.querySelector<HTMLElement>('.location-review vyp-ha-field')?.focus();return;}
       if(name===current.name)return;
       this.intent({action:'inventory.rename-location',location_id:editor.id,name,expected_revision:editor.revision});
@@ -218,7 +231,7 @@ export class DomusStorageLocations extends LitElement {
         ${this.button('reviewCurrentLocation',()=>this.reviewCurrent(),blocked||!available)}` : nothing}
       ${editor.action==='archive' && current?.archiveBlockedReason ? html`<p>${this.text(current.archiveBlockedReason)}</p>` : nothing}
       <div class="actions">${this.submit(editor.action==='rename'?'saveLocationName':editor.action==='archive'?'confirmArchiveLocation':'confirmRestoreLocation',
-        blocked||!available||stale||(editor.action==='rename'&&this.renameDraft.trim()===current?.name)
+        blocked||!available||stale||(editor.action==='rename'&&trimLocationName(this.renameDraft)===current?.name)
           ||(editor.action==='archive'&&current?.archiveBlockedReason!==null))}
         ${this.button('cancel',()=>this.cancel(),blocked)}</div>
     </form>`;

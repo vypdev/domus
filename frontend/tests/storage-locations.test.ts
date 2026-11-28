@@ -84,6 +84,22 @@ test('rename requires real bounded changes and preserves add and rename drafts t
   expect(f.field('add').value).toBe('Unrelated add');
 });
 
+test('backend-valid BOM names stay unchanged until a real edit and retain their literal prefix',async()=>{
+  const original={...cupboard,name:'\uFEFFCupboard'};
+  const f=await fixture('en',{...initial,report:{...initial.report!,locations:[original,shelf]}});
+  await f.press('Rename '+original.name);expect(f.field().value).toBe(original.name);
+  expect(f.button('Save name').disabled).toBe(true);await f.submit();expect(f.events).not.toHaveBeenCalled();
+  await f.input(' \uFEFFDrawer\u0085 ');await f.submit();
+  expect(f.events.mock.lastCall?.[0].detail.command).toEqual({...rename,name:'\uFEFFDrawer'});
+  const current={...original,name:'\uFEFFDrawer',revision:revisionValue('2')};
+  await f.assign({report:{...initial.report!,locations:[current,shelf]},result:f.changed('rename',current)});
+  expect(f.root.querySelector('.location-review')).toBeNull();
+  await f.input(' \uFEFFNew\u0085 ','add');await f.submit('add');
+  expect(f.events.mock.lastCall?.[0].detail.command).toEqual({action:'inventory.add-location',name:'\uFEFFNew'});
+  await f.assign({result:{kind:'committed',operationId:'add',productId:null,movement:null,addedLocation:{id:'new',name:'\uFEFFNew'}}});
+  expect(f.field('add').value).toBe('');
+});
+
 test('current revision changes and historical receipts require explicit review without replacing the later draft',async()=>{
   const f=await fixture();await f.press('Rename Cupboard');await f.input('Drawer');await f.submit();
   await f.input('Later draft');const current={...cupboard,name:'Drawer',revision:revisionValue('2')};
@@ -150,6 +166,67 @@ test('navigation immediately after rendering retires a queued location focus bef
   const rendered=f.node.updateComplete;
   void rendered.then(()=>{f.node.view={...initial,scope:{...scope,key:'next-home'},report:{...initial.report!,locations:[]}};});
   await rendered;await f.settle();expect(f.root.activeElement).toBeNull();expect(f.root.querySelector('[data-location-id]')).toBeNull();
+});
+
+test('a later control keeps focus while location feedback waits for its render frame',async()=>{
+  const f=await fixture();
+  const later=document.createElement('button');later.textContent='Continue stock intake';
+  document.body.append(later);mounted.push(later);
+  const queued:FrameRequestCallback[]=[];
+  const frames=vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{queued.push(callback);return queued.length;});
+  try{
+    f.node.view={...initial,result:f.changed('restore',shelf)};
+    await f.node.updateComplete;await Promise.resolve();
+    expect(queued).toHaveLength(1);
+    later.focus();expect(document.activeElement).toBe(later);
+    frames.mockRestore();queued[0]!(performance.now());await f.settle();
+    expect(document.activeElement).toBe(later);
+    expect(f.root.activeElement).toBeNull();
+  }finally{frames.mockRestore();}
+});
+
+test('new input without a focus change retires delayed archived-location feedback',async()=>{
+  const f=await fixture();
+  const later=document.createElement('input');document.body.append(later);mounted.push(later);later.focus();
+  const queued:FrameRequestCallback[]=[];
+  const frames=vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{queued.push(callback);return queued.length;});
+  try{
+    f.node.view={...initial,result:f.changed('restore',shelf)};
+    await f.node.updateComplete;await Promise.resolve();expect(queued).toHaveLength(1);
+    later.value='A later stock draft';later.dispatchEvent(new InputEvent('input',{bubbles:true,composed:true}));
+    frames.mockRestore();queued[0]!(performance.now());await f.settle();
+    expect(document.activeElement).toBe(later);expect(later.value).toBe('A later stock draft');
+    expect(f.root.querySelector('details')!.open).toBe(false);
+  }finally{frames.mockRestore();}
+});
+
+test('a newer location editor supersedes an older queued row focus',async()=>{
+  const f=await fixture(), queued:FrameRequestCallback[]=[];
+  const frames=vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{queued.push(callback);return queued.length;});
+  try{
+    f.node.view={...initial,result:f.changed('restore',shelf)};
+    await f.node.updateComplete;await Promise.resolve();expect(queued).toHaveLength(1);
+    f.button('Rename Cupboard').dispatchEvent(new Event('ha-press-request'));
+    await f.node.updateComplete;await Promise.resolve();expect(queued).toHaveLength(2);
+    frames.mockRestore();for(const callback of queued)callback(performance.now());await f.settle();
+    expect(f.root.activeElement).toBe(f.field());expect(f.field().value).toBe('Cupboard');
+    expect(f.root.querySelector('details')!.open).toBe(false);
+  }finally{frames.mockRestore();}
+});
+
+test('outer navigation keeps focus when the embedded app loses document focus before feedback',async()=>{
+  const f=await fixture(), outer=window.parent.document;
+  expect(outer).not.toBe(document);
+  const navigation=outer.createElement('button');navigation.textContent='Outer navigation';outer.body.append(navigation);
+  const queued:FrameRequestCallback[]=[];
+  const frames=vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{queued.push(callback);return queued.length;});
+  try{
+    f.node.view={...initial,result:f.changed('restore',shelf)};
+    await f.node.updateComplete;await Promise.resolve();expect(queued).toHaveLength(1);
+    navigation.focus();expect(document.hasFocus()).toBe(false);
+    frames.mockRestore();queued[0]!(performance.now());await f.settle();
+    expect(outer.activeElement).toBe(navigation);expect(f.root.querySelector('details')!.open).toBe(false);
+  }finally{frames.mockRestore();navigation.remove();(window.frameElement as HTMLElement).focus();}
 });
 
 test('a command receipt arriving before its catalog refresh keeps focus pending until the archived row is rendered',async()=>{

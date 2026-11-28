@@ -78,13 +78,17 @@ class StorageLocationView:
     archive_blocked_reason: LocationArchiveBlock | None
 
 
-def _location_view(unit: UnitOfWork, home: str, value: StorageLocation) -> StorageLocationView:
+def _location_view(
+    unit: UnitOfWork, home: str, value: StorageLocation, *, include_tasks: bool
+) -> StorageLocationView:
     return StorageLocationView(
         value.location_id,
         value.name,
         str(value.revision),
         value.archived,
-        None if value.archived else location_archive_block(unit, home, value.location_id),
+        None
+        if value.archived
+        else location_archive_block(unit, home, value.location_id, include_tasks=include_tasks),
     )
 
 
@@ -502,7 +506,10 @@ class InventoryQueries:
                 grants.request,
                 tuple(page),
                 next_cursor,
-                tuple(_location_view(unit, home, item) for item in stock.locations(home)),
+                tuple(
+                    _location_view(unit, home, item, include_tasks=grants.tasks)
+                    for item in stock.locations(home)
+                ),
             )
 
     def stock_attention(self) -> StockAttention:

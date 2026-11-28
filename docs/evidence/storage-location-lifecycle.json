@@ -229,5 +229,56 @@
     "retained": "All eight owning cases, the full browser inventories, original assertions, zero retries and all deadlines.",
     "runtimeCandidateChanged": false,
     "completeFreshSameHeadCIRequired": true
+  },
+  "successorCorrections": {
+    "status": "local source qualified; immutable successor pending",
+    "reviewedHead": "1b9b0534780e69145e0097f09b146a668958a3e9",
+    "reviewRun": 46194490398,
+    "reviewContext": {
+      "files": 103,
+      "partitions": 9,
+      "fragments": 123,
+      "omittedOrTruncated": 0
+    },
+    "validFindings": [
+      {
+        "url": "https://github.com/vypdev/domus/pull/183#discussion_r4729030434",
+        "correction": "Preserve backend-admitted U+FEFF literal location names in catalog, commands, original receipts and unchanged rename drafts; retain bounded/control/reserved-name validation."
+      },
+      {
+        "url": "https://github.com/vypdev/domus/pull/183#discussion_r4729030439",
+        "correction": "Gate task-derived catalog archive hints by current tasks.read. Archive writes still check all directly bound effects under the writer lock."
+      }
+    ],
+    "additionalFocusCorrection": "Retire queued feedback on later interaction, scope change or disconnection; preserve actual outer-document focus and newer editors. Original two failing focus observations retained.",
+    "localFrontend": {
+      "tests": 2329,
+      "authoredModules": 122,
+      "globalAndEveryFileAllFourMetrics": 100,
+      "independentInventoryAudit": true
+    },
+    "localCatalog": {
+      "tests": 70,
+      "allOriginalCasesPassedExactlyOnce": true
+    },
+    "pending": [
+      "Immutable successor source/wheel and package pin",
+      "Current-head substantive review and complete CI, including both CPU images",
+      "Actual successor installed native and standalone acceptance",
+      "Normal merge and exact destination verification"
+    ],
+    "scope": "The earlier installed Edge.96 journey and earlier review completion do not approve changed successor runtime bytes.",
+    "localBackend": {
+      "tests": 6125,
+      "authoredModules": 251,
+      "globalAndEveryFileLinesAndBranches": 100,
+      "independentSourceAudit": true
+    },
+    "localSourceBrowser": {
+      "tests": 177,
+      "allOriginalCasesPassedExactlyOnce": true,
+      "runtimeSourceAndUIHashesStable": true,
+      "executionPrecondition": "An initial occupied port stopped startup before any product case. The unchanged inventory then acquired the existing shared browser lease; original error retained. No fixture was reused or killed and no deadline or retry policy changed."
+    }
   }
 }

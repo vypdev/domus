@@ -140,3 +140,29 @@ before its first transfer. All four focused native/standalone and EN/ES journeys
 pass exactly once. The original assertions, case inventories, zero retries and
 deadlines remain intact. Edge.96 runtime, wheel, UI and package pins are unchanged;
 the next complete current-head CI remains required.
+
+## Review and focus corrections before the successor candidate
+
+The review of `1b9b0534780e69145e0097f09b146a668958a3e9` completed all
+103 files, nine partitions and 123 fragments with complete context. It raised
+two valid findings, so workflow success is not an approval. Original regressions
+reproduce both: JavaScript trimming rejected backend-valid U+FEFF location names,
+and the catalog exposed task-derived archive hints without `tasks.read`.
+The corrections preserve literal admitted names across catalog, commands and
+original receipts, and scope task-derived read hints to current task authority.
+Archive writes still check every directly bound effect under the writer lock.
+
+Separate deterministic browser regressions reproduce delayed location feedback
+taking focus from a later control and from the real outer document. Queued focus
+now retires on later interaction, scope change or disconnection and cannot reclaim
+focus after the app document loses it. A newer editor also supersedes older
+feedback. These are production corrections and require a successor immutable
+candidate; the earlier installed Edge.96 journey does not qualify changed bytes.
+
+The corrected local interface passes 2,329 tests with complete coverage in all
+122 authored modules and the independent inventory audit; all 70 built catalog
+journeys pass exactly once. All 177 application source journeys also pass once.
+The corrected backend passes 6,125 tests with 100% lines and branches in all
+251 authored modules, including its independent source audit. Source and built
+UI hashes remain unchanged throughout these campaigns. The successor package,
+current-head review and both image/installed entry-mode gates remain pending.

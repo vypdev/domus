@@ -2047,6 +2047,30 @@ const moveStock = {action:'inventory.transfer', product_id:'product', source_loc
 const namedLocation = {location_id:'cupboard', name:'Cupboard'};
 const wireLocation = {...namedLocation, revision:'1', archived:false, archive_blocked_reason:null};
 
+test.each(['\uFEFFShelf','Shelf\uFEFF','\uFEFF'])('backend-admitted location names survive catalog and original lifecycle receipts (%j)',async name=>{
+  for(const mode of ['native','standalone'] as const){
+    const catalog=http([[200,{...wire,locations:[{...wireLocation,name}]}]],mode);
+    expect((await catalog.server.read(scope,null).result).locations[0].name).toBe(name);
+    const archive={action:'inventory.archive-location',location_id:'cupboard',expected_revision:revisionValue('1')} as const;
+    const commands=[{action:'inventory.add-location',name} as const,
+      {action:'inventory.rename-location',location_id:'cupboard',name,expected_revision:revisionValue('1')} as const,
+      archive,{...archive,action:'inventory.restore-location'} as const];
+    for(const command of commands){
+      expect(inventoryCommand(command)).toEqual(command);
+      const archived=command.action==='inventory.archive-location';
+      const result=command.action==='inventory.add-location'?{location_id:'cupboard',name}
+        :{location_id:'cupboard',name,revision:'2',archived};
+      const expected=command.action==='inventory.add-location'?{addedLocation:{id:'cupboard',name}}
+        :{locationChanged:{action:command.action,location:{id:'cupboard',name,revision:'2',archived}}};
+      const {server}=http([[200,csrf],[200,receipt(result)],[200,receipt(result,'historical')]],mode);
+      expect(await server.send(scope,{...request,command}).result).toMatchObject({kind:'committed',...expected});
+      expect(await server.original(scope,{...request,command}).result).toMatchObject({kind:'historical',...expected});
+    }
+  }
+  for(const invalid of ['\u0085Shelf','Shelf\u0085','\u0085',' \uFEFFShelf'])
+    expect(()=>inventoryCommand({action:'inventory.add-location',name:invalid})).toThrow();
+});
+
 test.each(['native','standalone'] as const)('location lifecycle commands and narrow original receipts retain identity and revision (%s)',async mode=>{
   const rename = {action:'inventory.rename-location',location_id:'cupboard',name:'Drawer',expected_revision:revisionValue('1')} as const;
   const archive = {action:'inventory.archive-location',location_id:'cupboard',expected_revision:revisionValue('1')} as const;

@@ -280,8 +280,10 @@ towards the 32 named locations. A real change returns only `location_id`, `name`
 Catalog location rows additionally expose `archive_blocked_reason`, either
 `null`, `inventory_location_not_empty` or `inventory_location_pending_effects`.
 This hint covers all directly bound stock and live effects, including pending
-task-material effects, regardless of the current product page. The archive
-transaction checks those facts again under the writer lock. General unlocated
+task-material effects permitted by current task-read access, regardless of the
+current product page. Without `tasks.read`, task-derived pending status is omitted
+from this read hint. The archive transaction checks every directly bound effect
+again under the writer lock, independently of task-read access. General unlocated
 product demand and settled historical bindings do not block an empty location.
 Archiving never cancels anything automatically.
 
