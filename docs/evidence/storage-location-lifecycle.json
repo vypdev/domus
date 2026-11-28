@@ -1,5 +1,5 @@
 {
-  "status": "candidate-prepared; exact-head CI, actual images, substantive review and installed acceptance pending",
+  "status": "native installed acceptance and source/amd64 qualified; complete CI pending after the explicit recorded-intake test precondition",
   "issue": 90,
   "pullRequest": 183,
   "specification": "specs/household-inventory.md#manage-storage-location-names-and-archived-locations",
@@ -90,5 +90,144 @@
     "installedEdge": true,
     "normalMergeAndDestinationCI": true
   },
-  "scope": "Local source qualification and frozen candidate preparation only. No image, installed Home Assistant, destination or Stable acceptance claimed."
+  "scope": "Local/frozen qualification, original earlier CI observations, current ec29d95 review and actual native installed acceptance. No complete image matrix, standalone installed, destination or Stable acceptance claimed.",
+  "priorCI": {
+    "head": "8cbe43588a9600fd836ca43434fd4916c5d3e70a",
+    "run": 46168956312,
+    "url": "https://github.com/vypdev/domus/actions/runs/46168956312",
+    "conclusion": "failure",
+    "qualifiedSourceJobs": {
+      "backendModules": 251,
+      "lineAndBranchCoverage": 100,
+      "frontendModules": 122,
+      "allFourCoverageMetrics": 100,
+      "sourceJourneys": 177,
+      "catalogJourneys": 70,
+      "allBrowserCasesPassedExactlyOnce": true,
+      "originalArtifactDigestsVerified": 5,
+      "CIWheelMatchesCandidate": true
+    },
+    "amd64": "Runner lost communication before product tests; no image acceptance claimed.",
+    "aarch64": {
+      "selected": 68,
+      "passed": 64,
+      "failed": 4,
+      "cause": "The current later/restored phase of the compatible rollback fixture still expected schema37; actual candidate is schema38. Historical schema9 and all other assertions were unchanged.",
+      "correctionCommit": "ec29d95e558312ce152b853b8d3dba267220d164",
+      "correction": "One fixture assertion changes only later/restored 37 to38. The previous failure remains preserved; corrected head runs the complete matrix."
+    }
+  },
+  "qualifiedReview": {
+    "head": "ec29d95e558312ce152b853b8d3dba267220d164",
+    "run": 46188920456,
+    "url": "https://github.com/vypdev/domus/actions/runs/46188920456",
+    "conclusion": "success",
+    "changedFiles": 101,
+    "analysisPartitions": 9,
+    "completedAnalysisPartitions": 9,
+    "diffFragments": 121,
+    "contextCoverage": "complete with no omitted or truncated items in each recorded context source",
+    "candidateFindings": 0,
+    "publishedFindings": 0,
+    "openOrUnknownFindings": 0,
+    "scope": "Substantive review of ec29d95. Later documentation updates require their own current-head review."
+  },
+  "nativeInstalledAcceptance": {
+    "version": "0.0.0-edge.96",
+    "runtimeCommit": "0162a2c6e5fbdc964516f1c7c9fc88029110ac05",
+    "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c",
+    "executedThrough": "Home Assistant Supervisor and fresh Ingress, using actual authenticated owner access and synthetic QA data",
+    "englishKeyboard": [
+      "Recorded2pieces and moved1 to a named location.",
+      "Renamed populated location; physical stock stayed attached and history displayed its current name.",
+      "Duplicate name rejected with recovery guidance and entered rename draft retained.",
+      "Archive disabled while populated, with explicit stock-move guidance.",
+      "Moved1 back; archived the empty location despite settled paired transfer history.",
+      "Archived row received focus and disclosure opened; archived location omitted from new transfer choices."
+    ],
+    "spanishMobile": {
+      "viewportWidth": 390,
+      "viewportHeight": 844,
+      "contentScrollWidth": 390,
+      "confirmedByActualTouch": [
+        "Restore same archived location",
+        "Save80-character location name",
+        "Transfer1piece to restored location"
+      ],
+      "longNameButtonsAndRowWrappedWithinViewport": true
+    },
+    "restart": "Supervisor restart and fresh Open Web UI retained household/product/locations, all seven ledger rows and stock2total/0reserved/1Pantry/1restored location; no duplicate transfer.",
+    "finalState": "Stopped through Supervisor; startup, watchdog, automatic update and sidebar switches off.",
+    "cleanup": "Only owned synthetic app/source are scheduled for removal after the required action-time private-data deletion confirmation.",
+    "scope": "Native installed acceptance only; standalone and complete current-head CI remain independent required gates."
+  },
+  "pendingGateNotes": {
+    "substantiveReview": "Current ec29d95 passed; final published documentation head must also pass.",
+    "installedEdge": "Native96 passed. Standalone95-to96 owner startup migration passed with all original57tables/33rows and identity/selected generation preserved; actual signed-in lifecycle UI remains pending."
+  },
+  "correctedHeadCIObservation": {
+    "head": "ec29d95e558312ce152b853b8d3dba267220d164",
+    "run": 46188915931,
+    "conclusion": "failure",
+    "qualifiedSource": {
+      "backendTests": 6123,
+      "backendModules": 251,
+      "backendGlobalAndEveryFileLineAndBranchCoverage": 100,
+      "frontendTests": 2321,
+      "frontendModules": 122,
+      "frontendAllFourMetricsGlobalAndEveryFile": 100,
+      "sourceJourneys": 177,
+      "catalogJourneys": 70,
+      "allOriginalBrowserCasesPassedExactlyOnce": true,
+      "originalArtifactDigestsVerified": 5,
+      "CIWheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c",
+      "allWheelPythonAndUIFilesMatchCandidate": true
+    },
+    "amd64": {
+      "containerCases": 68,
+      "actualImageJourneys": 122,
+      "allOriginalBrowserCasesPassedExactlyOnce": true,
+      "nativeCalendarModules": 10,
+      "nativeCalendarGlobalAndEveryFileLineAndBranchCoverage": 100,
+      "lifecycleVariants": 4,
+      "lifecycleModes": [
+        "native",
+        "standalone"
+      ],
+      "lifecycleLocales": [
+        "en",
+        "es"
+      ],
+      "eachLifecycleOriginalReplyRecoveryPosts": 1,
+      "eachLifecycleFinalRevision": "4",
+      "lifecycleOriginalIdentityPreserved": true,
+      "lifecycleExternalRequests": 0,
+      "lifecyclePageErrors": 0
+    },
+    "pending": "Rooted correction, complete fresh current-head CI and installed standalone/cleanup/final publication gates.",
+    "aarch64": {
+      "containerCases": 68,
+      "containerPassed": 68,
+      "actualImageJourneys": 122,
+      "browserPassed": 121,
+      "browserUnexpected": 1,
+      "browserSkipped": 0,
+      "browserFlaky": 0,
+      "browserRetries": 0,
+      "failedCase": "storage location lifecycle standalone/en: initial transfer",
+      "observations": "Original trace records only add-location twice and register-product inventory command POSTs. Intake confirmation keypress returned; Move stock was invoked immediately. No inventory.intake POST occurred. Error context retains the 2-piece intake review, with0stock/0movements; transfer correctly rejects quantity1. Exact deferred-admission timing has not been instrumented.",
+      "investigation": "Make committed intake an explicit visible test precondition; do not change the runtime or retry unchanged based on this observation alone."
+    }
+  },
+  "sourceJourneyCorrection": {
+    "file": "frontend/tests/e2e/tasks.spec.ts",
+    "addedLines": 3,
+    "sourceTestSHA256": "4ab4f0e43525b5cce2c53fa2c8b38255f09f63a6219b10325ea12c6059bfa231",
+    "behavior": "Wait for the localized recorded-intake receipt and exact product stock 2/0/2 before the first transfer.",
+    "focusedSourceJourneys": 4,
+    "allOriginalResultsPassedExactlyOnce": true,
+    "retained": "All eight owning cases, the full browser inventories, original assertions, zero retries and all deadlines.",
+    "runtimeCandidateChanged": false,
+    "completeFreshSameHeadCIRequired": true
+  }
 }

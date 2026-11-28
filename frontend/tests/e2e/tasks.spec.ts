@@ -47,6 +47,9 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await press('Record stock intake','Registrar entrada de stock',product);
       await product.getByRole('textbox',{name:text('Quantity to add','Cantidad que se añadirá'),exact:true}).fill('2');
       await press('Review intake','Revisar entrada',product);await press('Confirm intake','Confirmar entrada',product);
+      // Moving stock requires the recorded intake, not just the confirmation keypress.
+      await expect(stock.getByText(text('Stock recorded in Pantry. 2 pieces','Stock registrado en la despensa. 2 unidades'),{exact:true})).toBeVisible();
+      await expect(product.locator('dd')).toHaveText(['2','0','2']);
       const history=stock.getByRole('region',{name:text('Movement history','Historial de movimientos')+' · QA90 Soap',exact:true});
       const choose=async(control:Locator,label:string)=>{
         await activate(control);

@@ -1,9 +1,10 @@
 # Storage location lifecycle qualification
 
-Issue #90 and draft PR #183 implement the eight `stock-location-lifecycle`
+Issue #90 and PR #183 implement the eight `stock-location-lifecycle`
 cases in the [owning specification](../../specs/household-inventory.md#manage-storage-location-names-and-archived-locations).
-Acceptance is in progress. This record does not claim an installed Edge result,
-completed image CI, substantive review or merge.
+Acceptance is in progress. Native installed acceptance and substantive review
+are recorded below; complete current-head image CI, standalone installed
+acceptance and merge remain independent gates.
 
 Named locations gain a revision and archived state in schema 38. Rename,
 archive and restore use the existing protected command, receipt and transaction
@@ -52,6 +53,90 @@ This exception does not remove product CI, review, migration or Edge gates.
 The [prepared candidate receipt](storage-location-lifecycle.json) pins Edge.96
 to source `0162a2c6e5fbdc964516f1c7c9fc88029110ac05`, schema 38 and wheel SHA-256
 `51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c`. All 251 Python and four UI files
-match the frozen published source and the qualified local build. Full same-head
-CI, actual images, substantive review and installed Edge acceptance remain
-pending. Edge.95 is retained as a compatible previous application/data pair.
+match the frozen published source and the qualified local build. Full same-head CI and both architecture image matrices remain required.
+Edge.95 is retained with a complete compatible cold owned-data copy and a
+separate business snapshot for rollback. The new schema-38 standalone owner
+launch uses a separate verified environment and awaits real sign-in acceptance.
+
+
+## Original image failure and corrected-head review
+
+The first final-pin [CI run](https://github.com/vypdev/domus/actions/runs/46168956312)
+failed. Its five source artifacts independently qualify the complete 251-module
+backend and 122-module frontend at 100% per-file/global coverage, all 177 source
+and 70 catalog journeys exactly once, and a CI wheel byte-equal to Edge.96.
+Those source results do not make the image jobs pass. The amd64 runner lost
+communication before product tests. ARM64 selected all 68 container cases,
+passed 64 and failed four variants of one compatible rollback fixture because
+its current later/restored guard still expected schema 37 instead of 38.
+
+Commit `ec29d95e558312ce152b853b8d3dba267220d164` corrects exactly that assertion.
+Historical schema 9, every other assertion and every selected case are retained.
+No runtime, candidate source, wheel or UI bytes changed. The complete normal CI
+runs on the corrected head; no unchanged earlier run was retried.
+Its [substantive review](https://github.com/vypdev/domus/actions/runs/46188920456)
+completed all 9 partitions, 101 files and 121 diff fragments with complete
+context and no omitted/truncated items, candidate findings or published findings.
+This qualifies that head; later documentation commits still require current-head
+review and CI. The known native SDD publication-evidence limitation is also
+[recorded separately](https://github.com/vypdev/copilot/issues/1005#issuecomment-7245481788).
+
+## Native installed Edge.96
+
+The actual Supervisor installation reported `0.0.0-edge.96`, then opened through
+Home Assistant Ingress using real authenticated access. In the English keyboard
+journey, recording two pieces and transferring one to a named location established
+real history. Renaming the populated location retained its stock and updated the
+history name. A duplicate name was rejected with specific recovery guidance and
+the rename draft retained. Archive was disabled until the stock was explicitly
+moved back; settled transfer history did not prevent archiving the empty location.
+The archived row received focus, its disclosure opened and it was absent from
+new transfer choices.
+
+At 390 by 844 pixels in Spanish, actual touch input confirmed restoration,
+saved an 80-character location name and confirmed a new transfer into the
+restored location. Long names and action labels wrapped within the 390-pixel
+content width. A Supervisor restart followed by a fresh Open Web UI retained the
+household, product, location metadata and seven ledger rows: one intake plus
+three paired transfers. Stock remained two total, zero reserved, one in Pantry
+and one in the restored location, with no duplicate movement. The temporary app
+is stopped, with all four optional startup/watchdog/update/sidebar switches off.
+Only its synthetic data and source are eligible for the requested scoped cleanup.
+
+This journey complements the source and image cases for permissions,
+concurrency, ambiguous-response recovery, migration, rollback and restoration;
+it does not replace them. Standalone installed acceptance remains pending real
+Home Assistant sign-in. Neither the whole increment nor Stable is accepted here.
+
+
+## Corrected-head CI observation
+
+On `ec29d95e558312ce152b853b8d3dba267220d164`, the complete source jobs pass
+6,123 backend tests, 2,321 frontend tests, 177 application journeys and 70 catalog
+journeys. Independent artifact checks match all 251 backend and 122 frontend
+modules to the immutable tree and complete per-file/global coverage, and match
+the CI wheel and all its Python/UI files to the installed candidate. No original
+browser case is retried, skipped, flaky or unexpected.
+
+The completed amd64 job passes all 68 container cases and 122 actual-image
+journeys, including all four native/standalone and EN/ES lifecycle variants.
+Their original attachments retain the same location identity, revision 4,
+one lost-reply POST and no external request or page error. Native calendar
+coverage is complete in all ten modules. ARM64 passed all 68 container cases, then its original browser inventory
+passed 121 and failed one new standalone/English lifecycle journey. The initial
+transfer saw zero stock: the original trace records no intake POST, retains the
+two-piece intake review and correctly rejects a transfer of one piece. Its
+confirmation keypress returned immediately before the test invoked Move stock.
+The published shared button defers native form submission and rechecks current
+availability; the exact timer ordering is not recorded by this trace. A
+committed-intake assertion is a necessary missing test precondition. No runtime
+change or unchanged retry is justified by this observation alone. Full corrected
+CI remains required; the original failure, screenshot and trace are preserved.
+
+
+The corrected source journey adds the localized recorded-intake receipt and exact
+product balances (2 recorded, 0 reserved, 2 available) as explicit preconditions
+before its first transfer. All four focused native/standalone and EN/ES journeys
+pass exactly once. The original assertions, case inventories, zero retries and
+deadlines remain intact. Edge.96 runtime, wheel, UI and package pins are unchanged;
+the next complete current-head CI remains required.

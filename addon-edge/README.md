@@ -3,6 +3,13 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.96 lets inventory managers rename, archive and restore named storage
+locations while retaining their identity and movement history. Move stock out
+and resolve directly bound pending effects before archiving. Archived locations
+remain available for an explicit restore and leave new transfer choices. Current
+permissions and revisions protect changes; rejected or interrupted requests keep
+their drafts and original-operation recovery.
+
 Edge.95 explains when standalone sign-in was not completed and offers one action to start again. English and Spanish guidance preserves household records, existing verified access and the original five-minute attempt limit.
 
 Edge.94 keeps recovered task results historical when restoration removed their effect. Checking the original request refreshes current tasks without opening rolled-away work or recreating it. New drafts and genuine read-retry guidance are preserved.
@@ -124,7 +131,7 @@ After verifying access, recover an interrupted request explicitly; reopening the
 interface never repeats it automatically. Granular permission denials still offer
 the corresponding workspace's current recovery action.
 
-This candidate uses SQLite schema 37. Keep a
+This candidate uses SQLite schema 38. Keep a
 compatible image and cold data backup before upgrading a previous preview.
 See [installation and operation](https://github.com/vypdev/domus/blob/develop/addon-edge/DOCS.md) for the source pin and rollback
 instructions.
