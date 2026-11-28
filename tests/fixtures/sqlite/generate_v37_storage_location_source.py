@@ -3,6 +3,7 @@
 Run with the wheel installed in an isolated environment. Every installed Python
 module must match BASE; a newer runtime cannot manufacture the previous schema.
 The input, identities, operations and output are synthetic public test fixtures.
+Optimized Python is rejected so historical runtime assertions remain active.
 """
 
 import argparse
@@ -48,7 +49,21 @@ def rows(path: Path) -> dict[str, list[tuple]]:
         }
 
 
+def write_new(path: Path, value: str) -> None:
+    with path.open("x", encoding="utf-8") as output:
+        output.write(value)
+
+
 def capture(root: Path, wheel: Path, destination: Path, work: Path) -> None:
+    if not __debug__:
+        raise RuntimeError(
+            "fixture capture requires Python assertions; disable -O and PYTHONOPTIMIZE"
+        )
+    target = destination / (FILENAME + ".sql")
+    provenance = destination / (FILENAME + ".provenance.json")
+    if target.exists() or provenance.exists() or target.is_symlink() or provenance.is_symlink():
+        raise FileExistsError("refusing to overwrite an existing fixture or provenance file")
+
     import domus
     from domus.application.inventory import CatalogAction, InventoryCommands
     from domus.domain.inventory import PANTRY, BaseUnit
@@ -85,9 +100,6 @@ def capture(root: Path, wheel: Path, destination: Path, work: Path) -> None:
         ["git", "show", BASE + ":" + prior_name], cwd=root
     )
     destination.mkdir(parents=True, exist_ok=True)
-    target = destination / (FILENAME + ".sql")
-    provenance = destination / (FILENAME + ".provenance.json")
-    assert not target.exists() and not provenance.exists()
     work.mkdir(parents=True, exist_ok=False)
     path = work / "source.sqlite3"
     with closing(sqlite3.connect(path, autocommit=True)) as connection:
@@ -166,8 +178,9 @@ def capture(root: Path, wheel: Path, destination: Path, work: Path) -> None:
     restored_path.chmod(0o600)
     SQLiteDatabase(restored_path, installation).initialize(require_existing=True)
     assert rows(path) == rows(restored_path)
-    target.write_text(dumped)
-    provenance.write_text(
+    write_new(target, dumped)
+    write_new(
+        provenance,
         json.dumps(
             {
                 "schemaVersion": 37,
@@ -197,7 +210,7 @@ def capture(root: Path, wheel: Path, destination: Path, work: Path) -> None:
             },
             indent=2,
         )
-        + "\n"
+        + "\n",
     )
     print(
         json.dumps(

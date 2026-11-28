@@ -169,3 +169,24 @@ UI hashes remain unchanged throughout these campaigns. Edge.97 is now frozen fro
 the genuine schema-20/30/37 migration, restart and snapshot/original-receipt
 restoration checks. Current-head review and both image/installed entry-mode gates
 remain pending.
+
+
+## Historical capture integrity
+
+The complete review of `225868cc3ce18783ee7a7a2370ebdd2e10f8b9f2` covers
+103 files, ten partitions and 125 fragments with no omitted/truncated context.
+It marks both earlier findings fixed and identifies one valid fixture-tooling
+issue. An actual isolated Edge.95 capture under optimized Python reproduced
+replacement of pre-existing synthetic output sentinels. Committed fixture inputs
+were not touched by that reproduction.
+
+Both new historical capture tools now reject optimized Python before input or
+output work, keeping their own and imported historical runtime assertions active.
+They explicitly reject existing fixture/provenance outputs and create each output
+exclusively. Six CLI regressions cover normal existing outputs, the optimization
+flag and the optimization environment variable across both tools. All 193 tooling
+tests pass, retaining complete line/branch coverage in all five tooling modules.
+Fresh ordinary captures through the unchanged schema-34 source and installed
+Edge.95 wheel reproduce both committed SQL and provenance files byte for byte.
+The immutable Edge.97 runtime, UI, package pins and earlier case assertions are
+unchanged. Final correction-head CI/review and installed acceptance remain required.

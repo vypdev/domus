@@ -80,6 +80,11 @@
       "provenance": "tests/fixtures/sqlite/v34-barcode-upgrade-source.provenance.json",
       "historicalRuntimeCommit": "1acd83cd8ee2aa1fd25a64b830a74c1413ab24c8",
       "freshCaptureReproducedByteForByte": true
+    },
+    "tooling": {
+      "tests": 193,
+      "authoredModules": 5,
+      "globalAndEveryFileLinesAndBranches": 100
     }
   },
   "pendingGates": {
@@ -308,5 +313,35 @@
     "sourceArchiveSHA256": "7fc92167aa112ac23e093f41f74987f06649cb431a72d6e69e2a508b5298a65a",
     "storageSchema": 38,
     "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c"
+  },
+  "latestReviewObservation": {
+    "head": "225868cc3ce18783ee7a7a2370ebdd2e10f8b9f2",
+    "run": 46198750136,
+    "completeFiles": 103,
+    "completePartitions": 10,
+    "fragments": 125,
+    "omittedOrTruncated": 0,
+    "priorFindingsFixed": 2,
+    "newValidFinding": "https://github.com/vypdev/domus/pull/183#discussion_r4729182233",
+    "approval": false
+  },
+  "fixtureCaptureProtection": {
+    "originalReproduction": "Actual unchanged installed Edge.95 invoked with optimization replaced isolated synthetic pre-existing SQL/provenance sentinels. Committed inputs and private owner state untouched.",
+    "correction": "Reject optimized Python before any input/output so all imported historical assertions stay active; explicit existing-pair guard and exclusive output creation.",
+    "regressions": {
+      "originalFailed": 6,
+      "correctedPassed": 6,
+      "cases": "Both34/37 generators under normal existing outputs, -O flag and PYTHONOPTIMIZE=2."
+    },
+    "genuineProducerCapture": {
+      "schemas": [
+        34,
+        37
+      ],
+      "SQLAndProvenanceByteEqualToCommittedInputs": true,
+      "existingPairRejectedBeforeWork": true
+    },
+    "immutable97RuntimeUIAndPinsUnchanged": true,
+    "pending": "Correction-head CI, substantive review and actual97 installed acceptance."
   }
 }

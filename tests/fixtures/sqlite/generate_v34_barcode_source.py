@@ -3,6 +3,7 @@
 Export BASE's backend/src with git archive and pass that directory as --runtime.
 Run in the repository's dependency environment; all imported historical source
 bytes are checked against Git before the old runtime creates any database.
+Optimized Python is rejected so historical runtime assertions remain active.
 """
 
 import argparse
@@ -18,7 +19,21 @@ BASE = "1acd83cd8ee2aa1fd25a64b830a74c1413ab24c8"
 FILENAME = "v34-barcode-upgrade-source"
 
 
+def write_new(path: Path, value: str) -> None:
+    with path.open("x", encoding="utf-8") as output:
+        output.write(value)
+
+
 def capture(root: Path, runtime: Path, destination: Path, work: Path) -> None:
+    if not __debug__:
+        raise RuntimeError(
+            "fixture capture requires Python assertions; disable -O and PYTHONOPTIMIZE"
+        )
+    target = destination / (FILENAME + ".sql")
+    provenance = destination / (FILENAME + ".provenance.json")
+    if target.exists() or provenance.exists() or target.is_symlink() or provenance.is_symlink():
+        raise FileExistsError("refusing to overwrite an existing fixture or provenance file")
+
     package = runtime / "domus"
     inventory = {}
     for line in subprocess.check_output(
@@ -81,11 +96,9 @@ def capture(root: Path, runtime: Path, destination: Path, work: Path) -> None:
     SQLiteDatabase(restored, installation).initialize(require_existing=True)
     with closing(sqlite3.connect(path)) as original, closing(sqlite3.connect(restored)) as copy:
         assert list(original.iterdump()) == list(copy.iterdump())
-    target = destination / (FILENAME + ".sql")
-    provenance = destination / (FILENAME + ".provenance.json")
-    assert not target.exists() and not provenance.exists()
-    target.write_text(dumped)
-    provenance.write_text(
+    write_new(target, dumped)
+    write_new(
+        provenance,
         json.dumps(
             {
                 "schemaVersion": 34,
@@ -106,7 +119,7 @@ def capture(root: Path, runtime: Path, destination: Path, work: Path) -> None:
             },
             indent=2,
         )
-        + "\n"
+        + "\n",
     )
     print(target)
 
