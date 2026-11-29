@@ -72,6 +72,34 @@ def test_metadata_patch_schema_keeps_omitted_fields_optional_without_defaults(ap
         assert "default" not in schema["properties"][name]
 
 
+def test_metadata_product_id_schemas_reject_trailing_line_terminators_like_the_runtime(api):
+    """C08: both new identifier schemas preserve the runtime's exact identifier boundary."""
+    api.user(USER, True)
+    response = api.client.get("/api/v1/openapi.json")
+    assert response.status_code == 200
+    schema = response.json()
+    body = schema["components"]["schemas"]["ProductMetadataBody"]["properties"]["product_id"]
+    parameters = schema["paths"][INVENTORY + "/products/{product_id}/metadata"]["get"]["parameters"]
+    path = next(parameter["schema"] for parameter in parameters if parameter["in"] == "path")
+    for field in (body, path):
+        for value in ("P", "P_.:-9", "P" * 128):
+            assert re.search(field["pattern"], value), value
+        for value in ("", ".", "P" * 129, "P ", "P\n", "P\r", "P\r\n", "P\u2028", "P\u2029"):
+            assert re.search(field["pattern"], value) is None, repr(value)
+    before = command_evidence(api.store)
+    for index, value in enumerate(("P\n", "P\r", "P\r\n", "P\u2028", "P\u2029")):
+        rejected = post(
+            api,
+            f"invalid-identifier-{index}",
+            "update-product-metadata",
+            product_id=value,
+            expected_revision="0",
+            changes={"brand": "Brand"},
+        )
+        assert rejected.status_code == 422
+    assert command_evidence(api.store) == before
+
+
 def test_changed_fields_preserve_literal_details_and_every_legacy_catalog_shape(api):
     """C01/C02/C03/C05/C08: lazy details never widen strict register/catalog contracts."""
     api.user(USER, True)

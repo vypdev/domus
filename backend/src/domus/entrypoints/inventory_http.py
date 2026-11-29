@@ -113,9 +113,17 @@ class ProductMetadataChangesBody(StrictModel):
         return product_description(value)
 
 
+MetadataProductIdentifier = Annotated[
+    Identifier,
+    # JSON Schema's ECMAScript `$` can precede a final line terminator.
+    # Preserve Identifier's runtime validation while declaring the exact boundary.
+    Field(json_schema_extra={"pattern": r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\s\S])"}),
+]
+
+
 class ProductMetadataBody(StrictModel):
     action: Literal["inventory.update-product-metadata"]
-    product_id: Identifier
+    product_id: MetadataProductIdentifier
     expected_revision: str = Field(
         pattern=revision_pattern(allow_zero=True),
         # JSON Schema uses search semantics; `$` can precede a final newline.
@@ -376,7 +384,9 @@ def create_inventory_router(
 
     @router.get("/products/{product_id}/metadata", response_model=ProductMetadataView)
     def metadata(
-        request: Request, product_id: Identifier, query: Annotated[_EmptyQuery, Query()]
+        request: Request,
+        product_id: MetadataProductIdentifier,
+        query: Annotated[_EmptyQuery, Query()],
     ) -> ProductMetadataView:
         return context(request).inventory().metadata(product_id)
 

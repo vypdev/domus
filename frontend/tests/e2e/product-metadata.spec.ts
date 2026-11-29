@@ -130,8 +130,40 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       expect(posts[7]).toEqual(command('6',{brand:'Later local draft'}));
       await brand.fill('');await description.fill('');await saveToServer();await expect(save).toBeDisabled();
       expect(posts[8]).toEqual(command('7',{brand:'',description:''}));
+      // An uncommitted original survives a failed current catalog read; only an
+      // explicit retry with current authority may resend that exact request.
+      let missingKey='';
+      await page.route(commands,async route=>{
+        missingKey=(await route.request().allHeaders())['idempotency-key'];
+        await route.abort('connectionclosed');
+      });
+      await brand.fill('Deliberate retry');await activate(save);await expect(recover).toBeEnabled();
+      expect(posts).toHaveLength(10);await page.unroute(commands);
+      const missing=base+'api/v1/inventory/requests/inventory.update-product-metadata/'+missingKey;
+      const missingResponse=page.waitForResponse(missing);await activate(recover);
+      expect((await missingResponse).status()).toBe(404);
+      const retry=stock.getByRole('button',{name:text('Retry the original save','Reintentar el guardado original'),exact:true});
+      await expect(retry).toBeEnabled();
+      const catalogURL=new URL(base+'api/v1/inventory');
+      const catalogRead=(url:URL)=>url.origin===catalogURL.origin&&url.pathname===catalogURL.pathname;
+      await page.route(catalogRead,route=>route.abort('connectionclosed'));
+      const refreshInventory=stock.getByRole('button',{name:text('Refresh inventory','Actualizar inventario'),exact:true});
+      await activate(refreshInventory);await expect(retry).toBeDisabled();
+      await expect(brand).toHaveValue('Deliberate retry');expect(posts).toHaveLength(10);
+      await expect(refreshInventory).toBeEnabled();await expect(recover).toBeEnabled();
+      await page.unroute(catalogRead);await activate(refreshInventory);await expect(retry).toBeEnabled();
+      await expect(brand).toHaveValue('Deliberate retry');expect(posts).toHaveLength(10);
+      const retried=page.waitForResponse(item=>item.url()===commands&&item.request().method()==='POST');
+      const retryFresh=page.waitForResponse(details);
+      await activate(retry);const retryResponse=await retried;expect(retryResponse.status()).toBe(200);
+      expect((await retryResponse.request().allHeaders())['idempotency-key']).toBe(missingKey);
+      expect(posts[10]).toEqual(posts[9]);
+      expect((await retryFresh).status()).toBe(200);await expect(refresh).toBeEnabled();
+      await expect(save).toBeDisabled();
+      await brand.fill('');await saveToServer();await expect(save).toBeDisabled();
+      expect(posts[11]).toEqual(command('9',{brand:''}));
       // Refresh, restart and re-open never manufacture a no-op save or stock movement.
-      await activate(refresh);await expect(save).toBeDisabled();expect(posts).toHaveLength(9);
+      await activate(refresh);await expect(save).toBeDisabled();expect(posts).toHaveLength(12);
       expect((await request.post(origin+'/__fixture__/operator',{data:{action:'restart'}})).ok()).toBe(true);
       await page.reload();
       if(mode==='standalone'){
@@ -142,9 +174,9 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await expect(stock.getByRole('article',{name:'QA metadata soap',exact:true})).toBeVisible();
       await page.getByLabel(/^(Language|Idioma)$/u,{exact:true}).selectOption(locale);
       await open('QA metadata soap');await expect(brand).toHaveValue('');await expect(description).toHaveValue('');
-      await expect(save).toBeDisabled();expect(posts).toHaveLength(9);
+      await expect(save).toBeDisabled();expect(posts).toHaveLength(12);
       const final=await page.request.get(details,{headers});expect(final.status()).toBe(200);
-      expect(await final.json()).toMatchObject({brand:'',description:'',revision:'8'});
+      expect(await final.json()).toMatchObject({brand:'',description:'',revision:'10'});
       const ledger=await page.request.get(base+'api/v1/inventory/products/'+soap+'/movements',{headers});
       expect(ledger.status()).toBe(200);expect((await ledger.json()).movements).toEqual([]);
       for(const colorScheme of ['light','dark'] as const){

@@ -208,6 +208,8 @@ nulls and unknown fields are rejected. Brand admits at most 160 Unicode
 codepoints on one line; description admits at most 1,000 and preserves HT, LF
 and CR. Brand also rejects Unicode line and paragraph separators U+2028/U+2029; description preserves them. Both reject malformed Unicode and other C0, DEL and C1 controls.
 No trimming, Unicode normalization or markup interpretation occurs.
+The metadata body and path identifier schemas reject trailing line terminators,
+matching the runtime identifier validation without changing legacy schemas.
 
 Current `inventory.manage`, household scope and expected metadata revision are
 rechecked in the writer transaction. Revisions range from `"0"` through the
@@ -225,6 +227,8 @@ even after later edits. Different content or field presence conflicts. Query
 explicitly retrying an unconfirmed save; a missing original never causes an
 automatic resend. A restored historical original is reported without reenacting
 the change. A result is not a substitute for a fresh protected details read.
+The UI keeps original-write retry disabled while current management eligibility
+is unavailable, revoked or read-only; explicit read recovery retains the request.
 
 Schema 39 stores nondefault metadata separately from product identity and stock.
 The migration preserves every original column and row from genuine schema

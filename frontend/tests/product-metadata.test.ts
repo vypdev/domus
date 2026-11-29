@@ -648,6 +648,30 @@ test('Inventory exposes product details, preserves independent registration inpu
   expect(f.root.activeElement?.id).toBe('product-soap');
 });
 
+test.each(['unavailable', 'revoked', 'read-only', 'busy'] as const)(
+  'an original retry waits for current write eligibility after %s and preserves refresh recovery', async scenario => {
+    const initial={...productView(),pending:true,originalMissing:true,notice:'uncertain' as const};
+    const f=await inventoryElement(initial);
+    const retry=() => [...f.root.querySelectorAll('vyp-ha-button')]
+      .find(button=>button.state.label==='Retry the original save')!;
+    expect(retry().disabled).toBe(false);
+    f.node.view=scenario==='unavailable' ? {...initial,report:null,retainedReport:initial.report}
+      : scenario==='revoked' ? {...initial,report:{...initial.report!,mayManage:false}}
+      : scenario==='read-only' ? {...initial,scope:{...initial.scope,readOnly:true}}
+      : {...initial,busy:true};
+    await f.node.updateComplete;
+    expect(retry().disabled).toBe(true);
+    const refresh=[...f.root.querySelectorAll('vyp-ha-button')].find(button=>button.state.label==='Refresh inventory')!;
+    expect(refresh.disabled).toBe(scenario==='busy');
+    expect(f.node.view.originalMissing).toBe(true);
+    expect(f.events).not.toHaveBeenCalled();
+    f.node.view=initial; await f.node.updateComplete;
+    expect(retry().disabled).toBe(false);
+    f.press('Retry the original save');
+    expect(f.events.mock.lastCall?.[0].detail).toEqual({type:'retry-original'});
+  },
+);
+
 test('a retained close button cannot dismiss a newer product editor before rendering', async () => {
   const f=await inventoryElement(productView());
   const close=f.root.querySelector<HTMLElementTagNameMap['vyp-ha-button']>('domus-product-metadata > vyp-ha-button')!;

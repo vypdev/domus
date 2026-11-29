@@ -6269,7 +6269,7 @@
             "type": "string"
           },
           "product_id": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])",
             "title": "Product Id",
             "type": "string"
           }
@@ -19590,7 +19590,7 @@
             "name": "product_id",
             "required": true,
             "schema": {
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])",
               "title": "Product Id",
               "type": "string"
             }

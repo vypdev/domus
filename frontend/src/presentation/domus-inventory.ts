@@ -669,7 +669,7 @@ export class DomusInventory extends LitElement {
           }}>${this.text('viewProduct')}</a>` : nothing)}
       <div class="actions inventory-actions">${this.button('refresh', () => this.intent({type:'refresh'}), busy)}
         ${pending ? this.button('recover', () => this.intent({type:'recover'}), busy) : nothing}
-        ${pending && view.originalMissing ? this.button('retryMetadataOriginal', () => this.intent({type:'retry-original'}), busy) : nothing}</div>
+        ${pending && view.originalMissing ? this.button('retryMetadataOriginal', () => this.intent({type:'retry-original'}), busy || !manage) : nothing}</div>
       ${pending && view.originalMissing ? html`<p role="status">${this.text('metadataOriginalMissing')}</p>` : nothing}
       ${busy && report === null ? html`<p role="status">${this.text('loading')}</p>` : nothing}
       ${report === null ? nothing : html`
