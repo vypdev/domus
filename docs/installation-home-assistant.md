@@ -7,9 +7,9 @@ Install Domus Edge through the durable Supervisor repository source
 offered by Supervisor to the artifact declaration. It records the preview version,
 source commit, source archive and installed file hashes. [Edge artifact](../addon-edge/artifact.json)
 
-The Edge.101 candidate provides optional product brand and description with independent
+The Edge.102 candidate provides optional product brand and description with independent
 drafts, explicit concurrent-change review and original-save recovery. Its exact
-runtime is `1397b674adb8e7a96e8ed043b32cf05c276ec935`, using schema 39 and the
+runtime is `953b84f30edc193258006bfdb614c5b65ef5ba90`, using schema 39 and the
 published ha-ui `0.1.0-next.5` cohort. The [qualification record](evidence/product-metadata-qualification.md)
 separates measured source, wheel and native UI checks from the final CPU-image,
 standalone and merge gates recorded in [PR #184](https://github.com/vypdev/domus/pull/184).

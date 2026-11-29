@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.102
+
+- Enable original-save retry only with current management access, retaining the request and explicit read recovery after an unavailable inventory refresh.
+- Reject trailing line terminators in published metadata product identifier schemas, matching runtime validation.
+- Preserve schema 39, product details and all stock and original-operation history.
+
 ## 0.0.0-edge.101
 
 - Publish optional product-change fields without empty-string defaults, so schema-driven clients preserve omitted values.

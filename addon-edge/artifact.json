@@ -1,10 +1,4 @@
 {
-  "schemaVersion": 1,
-  "version": "0.0.0-edge.101",
-  "sourceCommit": "1397b674adb8e7a96e8ed043b32cf05c276ec935",
-  "sourceArchiveSHA256": "ae1d412dde074b9a798fc5e77bfe89f5fb1cec043bbdf6ea29a627b1b7feeac4",
-  "storageSchema": 39,
-  "wheelSHA256": "ca1d97fefa8aaf7946e954bba463b90f3bf18822afff652293e15402e6fd5102",
   "pythonFiles": {
     "domus/__init__.py": "7182c88b92234b4328f94497f4e70222d4390d8093e4b62893dfa78ac5530ac6",
     "domus/application/__init__.py": "1e8c0c87bf2a8ca947112543070583c0cc55d9d40b56eab0d86ed59a4ec1e82c",
@@ -183,7 +177,7 @@
     "domus/entrypoints/http_errors.py": "600495d5d7a335fbf918377835861f3b16bce9df1127225637b8a8c6365900cf",
     "domus/entrypoints/ingress_boundary.py": "1aa1d684b8625464b5d36d272f71d94b4cd32b84819ff8765a821c9a722f8f28",
     "domus/entrypoints/ingress_http.py": "f6557eb5481d132131f66ad7691e30c223c63a66a6f0ae5754c9fba3bc7f3626",
-    "domus/entrypoints/inventory_http.py": "22e6f56a7bb6690a5d31b553e931665e762eee33d16b2175b6cc9c6f26d516e5",
+    "domus/entrypoints/inventory_http.py": "fc21553617060d9fcf8b879d524b744a2ec3ca456ac72b6803ba8b4db9ecd332",
     "domus/entrypoints/native_http.py": "6d779766d33cfd9b086ea3d4eaa3dbee9bdf248a5c2109f2a5cc4f99d83f7554",
     "domus/entrypoints/openapi.py": "01a3fab9e5890ebcc1fb9c70bce9ced43d45b9190afd134db7dd45e0c5eb28f1",
     "domus/entrypoints/point_allocation_http.py": "7339c88c083206c0778885b55793c80af219b15af7004c5a51d34dbc28f4da5c",
@@ -259,10 +253,16 @@
     "domus/infrastructure/task_cursor.py": "b21dbb915ce874b51008689d05abb4480cb7a65aabc5851f9500e51238bb6b5f",
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
+  "schemaVersion": 1,
+  "sourceArchiveSHA256": "97ee15b854c96c7ab0dc60a86cfdd1f539ea4b69243712b41558423fb9987e6a",
+  "sourceCommit": "953b84f30edc193258006bfdb614c5b65ef5ba90",
+  "storageSchema": 39,
   "uiFiles": {
-    ".vite/manifest.json": "429940d0a48f1ab3bbe1de5558283427cb67ed0ab7a7386e416b87183a39c513",
+    ".vite/manifest.json": "a2ee12a0428562afe84ac64965c6a5a775d21f2bb529ef3b2297c40248509ef5",
     "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-    "assets/index-DV8nngZX.js": "189804111c16e66380c7ed47d7af48d51f966837ad2a8c4ed4c3ef1a8604c1ae",
-    "index.html": "d0e58a8f54b5a85e4196b27bd729b56caa0ccc1d247eddb43727173f7725ed62"
-  }
+    "assets/index-DJjO6Kh9.js": "3f6dd87e6a346699232b309e2d0f274ce7873e895df04b0a91b723da8272cbeb",
+    "index.html": "3f597d06915b29d67840074940c44105a69a09a5ef8b9973405ed02e39fa15b9"
+  },
+  "version": "0.0.0-edge.102",
+  "wheelSHA256": "47d69c0675f991a3ec0985d3fca01c4801c6f425eefd4275da417ca4e874946e"
 }

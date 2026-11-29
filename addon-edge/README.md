@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.102 keeps original-save retry unavailable until current management access
+is confirmed, with explicit read recovery and the original draft retained. Its
+metadata identifier schemas match the API validation. It retains schema 39.
+
 Edge.101 aligns the public metadata change schema with omission-preserves
 behavior. An explicitly empty field still clears that value. It retains schema 39
 and the same product editor.

@@ -119,7 +119,7 @@ snapshots and existing omission/clear/replay/authorization cases. Both real
 compositions change only those two default annotations; every legacy schema
 and path remains unchanged.
 
-The new immutable runtime source is `1397b674adb8e7a96e8ed043b32cf05c276ec935`,
+The Edge.101 immutable runtime source is `1397b674adb8e7a96e8ed043b32cf05c276ec935`,
 archive SHA-256 `ae1d412dde074b9a798fc5e77bfe89f5fb1cec043bbdf6ea29a627b1b7feeac4`,
 and wheel SHA-256 `ca1d97fefa8aaf7946e954bba463b90f3bf18822afff652293e15402e6fd5102`.
 All 1,077 archived Git files and all 252 installed Python files match before
@@ -129,8 +129,35 @@ standalone schemas match their generated contracts with synthetic fixture
 transports. Genuine schema-20/30/37/38 migration, rollback, restart and snapshot
 recovery pass through that installed wheel. These observations do not establish
 actual image execution or real HA browser acceptance. Edge.100's installed UI
-observations above remain historical; final Edge.101 native/standalone, full
-same-head CI and review evidence is recorded separately in PR #184.
+observations above remain historical. Edge.101 was superseded before real HA
+UI acceptance; final Edge.102 acceptance is required separately in PR #184.
+
+Edge.102 corrects two further valid findings from the complete 108-file,
+nine-partition review of `cea50585bb0d8449b54aa238f9e67c087699bfe4`. Metadata
+product identifier schemas now reject trailing line terminators exactly like
+runtime validation; legacy schemas remain unchanged. Original-save retry is
+disabled until current management access is confirmed, retaining the request
+and explicit read recovery. The original failures are reproduced by two HTTP
+cases and three Chromium renderer cases. The correction passes **248 backend
+cases**, all **2,387 frontend tests** with complete global/per-file coverage,
+and all four enhanced native/standalone EN/ES source journeys exactly once.
+Those journeys preserve the draft through a failed current catalog read and
+verify that only an explicit eligible retry resends the exact original key/body.
+
+The complete preceding Edge.101 backend campaign passes **6,369 tests**, with
+all 252 Python files at 100% line/branch coverage and all 1,081 frozen inputs
+unchanged. Current Edge.102 full backend/source/catalog/CI qualification remains
+a separate final gate; the preceding campaign does not qualify new code.
+
+Current Edge.102 runtime source is `953b84f30edc193258006bfdb614c5b65ef5ba90`,
+archive SHA-256 `97ee15b854c96c7ab0dc60a86cfdd1f539ea4b69243712b41558423fb9987e6a`,
+and wheel SHA-256 `47d69c0675f991a3ec0985d3fca01c4801c6f425eefd4275da417ca4e874946e`.
+All 1,077 archive files and 252 installed Python files match their declarations
+before product import. Its four UI files match the corrected qualified build;
+they differ from Edge.101. Both installed composed schemas and genuine
+schema-20/30/37/38 migration, rollback, restart and snapshot/original recovery
+pass. Actual CPU images, full same-head CI/review and real installed
+native/standalone Edge.102 journeys remain separate required evidence in PR #184.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator
