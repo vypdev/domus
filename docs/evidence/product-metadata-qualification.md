@@ -214,6 +214,24 @@ both actual CPU images, substantive review without valid findings and real
 installed native/standalone Edge.104 acceptance remain separate required gates
 in PR #184. No final gate is inferred from preceding candidates.
 
+The first full CI attempt on `c8c29e261e1cdb1f115e2756788b6b2cc4638693`
+passes the 6,372 backend tests, 2,395 frontend tests, 181 complete source
+journeys, 85 catalog journeys and amd64's 75 container/126 image journeys.
+ARM64 passes its 75 container cases, but one of its 126 browser journeys fails
+when Playwright cannot retrieve a completed browser response body. Its original
+trace and screenshot retain the expected denial/completion view; that failed
+case does not prove the remaining persistence/recovery assertions. The other
+125 journeys pass, without skips or retries. This attempt is not a passing CI.
+
+The observer now reads the admitted save through its protected durable original
+key, asserting the committed values, revision and operation ID before checking
+private-data retirement and explicit read recovery. All existing assertions and
+14 observed POSTs remain. All four native/standalone EN/ES journeys pass once
+against the unchanged installed Edge.104 wheel with synthetic transports.
+Product code, wheel bytes and runtime pins do not change. Final complete CI and
+substantive review of the corrected head remain required in PR #184; no actual
+HA acceptance or unobserved protocol-error root cause is inferred here.
+
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator
 checks the accepted wheel digest and all 251 installed Python files against the

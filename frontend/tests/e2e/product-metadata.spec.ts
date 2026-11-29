@@ -189,7 +189,18 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       const committedBeforeDenial=page.waitForResponse(item=>item.url()===commands&&item.request().method()==='POST');
       const deniedDetails=page.waitForResponse(item=>item.url()===details&&item.status()===403);
       await activate(save);const committedResponse=await committedBeforeDenial;expect(committedResponse.status()).toBe(200);
-      const committedOperation=(await committedResponse.json()).operation_id;
+      // Browser response bodies may retire after restart/reauthentication. Read
+      // the admitted save through its durable original key without another write.
+      const committedKey=committedResponse.request().headers()['idempotency-key'];
+      expect(committedKey).toBeTruthy();
+      const committedOriginal=await page.request.get(
+        base+'api/v1/inventory/requests/inventory.update-product-metadata/'+encodeURIComponent(committedKey),{headers});
+      expect(committedOriginal.status()).toBe(200);
+      const committedReceipt=await committedOriginal.json();
+      expect(committedReceipt).toMatchObject({state:'committed',archived_by:null,
+        result:{product_id:soap,brand:'Saved before access changed',description:'',revision:'11'}});
+      const committedOperation=committedReceipt.operation_id;
+      expect(committedOperation).toMatch(/^domus_[A-Za-z0-9_-]+$/u);
       expect((await deniedDetails).status()).toBe(403);
       await expect(stock.getByText(completedBeforeDenial,{exact:true})).toBeVisible();
       await expect(brand).toHaveCount(0);

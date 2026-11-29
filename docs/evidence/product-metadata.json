@@ -227,5 +227,21 @@
     "explicitReadRecoveryDoesNotRepeatWrite": true,
     "browser403IsControlledWireFaultNotActualGrantRevocation": true,
     "malformedInitialEnvelopeFailuresExcludedFromAuthorizationEvidence": true
+  },
+  "browserReceiptObservationCorrection": {
+    "failedHead": "c8c29e261e1cdb1f115e2756788b6b2cc4638693",
+    "failedRun": 46244425512,
+    "originalARM64ContainerCasesPassed": 75,
+    "originalARM64BrowserPassed": 125,
+    "originalARM64BrowserFailed": 1,
+    "originalFailure": "Browser protocol response body unavailable to the test observer.",
+    "originalFailedCaseRemainingPersistenceRecoveryNotQualified": true,
+    "observerUsesProtectedDurableOriginalRequestKey": true,
+    "assertsCommittedValuesRevision11AndOperationID": true,
+    "correctedInstalled104JourneysPassedOnce": 4,
+    "existingPrivacyRecoveryAnd14POSTAssertionsRetained": true,
+    "runtimeWheelAndPinsUnchanged": true,
+    "newCompleteExactHeadCIAndReviewRequired": true,
+    "wholeOriginalCIQualified": false
   }
 }
