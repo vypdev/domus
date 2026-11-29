@@ -1,5 +1,5 @@
 {
-  "status": "Implementation and local qualification in progress; not accepted",
+  "status": "Measured candidate evidence; final exact-head acceptance and destination results are recorded in PR #184",
   "issue": 159,
   "pullRequest": 184,
   "specification": "specs/household-inventory-product-metadata.md",
@@ -36,9 +36,9 @@
       "es"
     ],
     "sourceBrowserRetriesSkipsUnexpectedAndFlaky": 0,
-    "backendFullCoverageQualified": false,
+    "backendFullCoverageQualified": true,
     "completeSourceBrowserInventoryQualified": true,
-    "completeCatalogInventoryQualified": true,
+    "completeCatalogInventoryQualified": false,
     "genuineMigrationSourceSchemas": [
       20,
       30,
@@ -56,7 +56,15 @@
     "toolingGlobalAndEveryFileLinesAndBranches": 100,
     "nodePolicyTests": 42,
     "sourceBrowserJourneys": 181,
-    "correctionBackendIncludingAutomationTests": 265
+    "correctionBackendIncludingAutomationTests": 265,
+    "backendTests": 6367,
+    "backendAuthoredPythonFiles": 252,
+    "backendGlobalAndEveryFileLinesAndBranches": 100,
+    "backendStatements": 19550,
+    "backendBranches": 5256,
+    "backendFrozenInputHashesUnchanged": 1081,
+    "backendIndependentSourceAuditPassed": true,
+    "catalogQualificationScope": "85 prior-candidate local catalog journeys; final current catalog and image reports are recorded in PR #184."
   },
   "genuinePreviousSchema": {
     "schema": 38,
@@ -70,15 +78,7 @@
     "originalSchema38LifecycleOperations": 6,
     "scope": "Public synthetic fixture captured through unchanged previous producer; not private HA owner state"
   },
-  "pendingGates": [
-    "Complete corrected-head backend/source/catalog qualification and independent coverage audits",
-    "Full same-head CI on self-hosted runners",
-    "Both actual CPU image matrices including all 126 household browser journeys",
-    "Complete substantive same-head review with no valid findings",
-    "Installed immutable Edge.100 native/standalone acceptance",
-    "Normal merge, exact destination CI and Branch Sync, native issue closure"
-  ],
-  "scope": "Implementation and qualified local evidence with historical native Edge.99 observations; corrected Edge.100 product gates, merge, Stable and distribution acceptance are not claimed.",
+  "scope": "Measured corrected source, immutable wheel, native Edge.100 UI and standalone startup observations. Final same-head CI, actual images, substantive review, standalone browser and destination results are separate in PR #184. No Stable or distribution publication is claimed.",
   "currentPackage": {
     "version": "0.0.0-edge.100",
     "sourceCommit": "6b64fb779e241a278e18e64192b6ec46648ded4f",
@@ -91,7 +91,7 @@
     "installedPythonFilesMatchedBeforeProductImport": 252,
     "installedUIFilesMatched": 4,
     "uiByteEqualToQualifiedCorrectedWorkspaceBuild": true,
-    "scope": "Actual installed immutable Edge.100 wheel; actual image and HA successor acceptance pending.",
+    "scope": "Actual installed immutable Edge.100 wheel; final actual image and installed browser evidence is separate in PR #184.",
     "genuinePriorSchemasPassed": [
       20,
       30,
@@ -120,6 +120,38 @@
       "frontend": 1,
       "builtBrowser": 1
     },
-    "sameCorrectedHeadReviewPending": true
-  }
+    "followUpReviewEvidence": "Final exact-head substantive review and dispositions are linked from PR #184."
+  },
+  "requiredMergeAndDestinationGates": [
+    "Complete backend/source/catalog qualification and independent coverage audits",
+    "Full same-head CI on self-hosted runners",
+    "Both actual CPU image matrices including all 126 household browser journeys",
+    "Complete substantive same-head review with no valid findings",
+    "Installed immutable Edge.100 native/standalone acceptance",
+    "Normal merge, exact destination CI and Branch Sync, native issue closure"
+  ],
+  "nativeEdge100UI": {
+    "offeredInstalledAndCurrentVersionVerified": true,
+    "updatedExisting99AndPreservedBothProducts": true,
+    "keyboardENAndSpanish390pxActualTouchBothThemes": true,
+    "lineParagraphSeparatorsRejectedAndInvalidDraftFocusedRetained": true,
+    "maxBrand160AndDescription1000SupplementarySavedReopened": true,
+    "literalMultilineDescriptionAndBrandOnlyPreservation": true,
+    "independentDraftsClearAndNoop": true,
+    "restartPersistence": true,
+    "allProductStockProjectionsRemainZero": true,
+    "newTasksMovementsIntakesAndShoppingWork": 0,
+    "stopped": true,
+    "browserOverridesReset": true
+  },
+  "standaloneEdge100Startup": {
+    "schemaFrom": 38,
+    "schemaTo": 39,
+    "allOriginalColumnsAndRowsPreservedInUserTables": 56,
+    "installationIdentityAndGenerationSelectionUnchanged": true,
+    "newMetadataRows": 0,
+    "compatibleEdge98ApplicationAndColdDataPairVerified": true,
+    "scope": "Actual immutable wheel startup only. Final real HA login/browser/restart evidence is separately recorded in PR #184."
+  },
+  "acceptanceEvidence": "https://github.com/vypdev/domus/pull/184"
 }

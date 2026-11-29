@@ -1,6 +1,6 @@
 # Editable product brand and description
 
-- Status: Draft under the maintainer-authorized recovery for issue #159
+- Status: Implemented candidate under maintainer-authorized recovery; acceptance is recorded in PR #184
 - Date: 2026-11-29
 - Catalog capability ID: household-inventory
 - Owners: Domus maintainers and Inventory

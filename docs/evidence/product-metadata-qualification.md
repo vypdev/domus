@@ -3,9 +3,11 @@
 Issue [#159](https://github.com/vypdev/domus/issues/159) and
 [PR #184](https://github.com/vypdev/domus/pull/184) implement the twelve cases of
 the [owning companion](../../specs/household-inventory-product-metadata.md).
-Qualification is in progress. The implementation is not accepted until the
-complete same-head CI, substantive review, both actual CPU images, immutable
-installed Edge journeys, normal merge and destination checks are complete.
+This record separates measured local and installed observations from the
+required merge gates. [PR #184](https://github.com/vypdev/domus/pull/184) records
+the final exact-head CI, substantive review, actual CPU images, installed
+standalone journey and destination results. Acceptance requires all those gates;
+local coverage or native UI success alone does not establish them.
 
 The maintainer explicitly authorized recovery of the exact branch from accepted
 `develop` commit `14451c596ebe4d15ef902702c3005e5bbb851fd0` after native branch
@@ -27,19 +29,25 @@ is created. The exact published `@vypdev/ha-ui` cohort remains `0.1.0-next.5`.
 | C07, C08 | Current authorization and transaction-time revocation, household isolation, strict old DTOs and lazy selected reads are exercised in both HTTP adapters. Controller and page integration cases fence canceled reads, retired ownership and pending original commands. |
 | C09 | Genuine schema-20/30/37/38 inputs preserve all original columns/rows, including previous location history. Migration failure restores original bytes. Restart and compatible snapshot activation retain metadata and historical original results without reenactment. |
 | C10, C11 | `frontend/tests/e2e/product-metadata.spec.ts` adds four complete native/standalone and EN/ES source journeys, keyboard desktop and touch at 390px. They check maximum supplementary values, omitted CRLF description, independent product drafts, actual competing writes, lost successful replies, deliberate recovery, clear/no-op, both themes and restart. The built catalog adds fifteen state, keyboard and mobile journeys. |
-| C12 | `tests/containers/test_product_metadata_image.py` selects genuine 20/30/37/38 inputs in each actual CPU image, with restart and snapshot/original recovery. Actual image execution and installed Edge acceptance remain pending. |
+| C12 | `tests/containers/test_product_metadata_image.py` selects genuine 20/30/37/38 inputs in each actual CPU image, with restart and snapshot/original recovery. Final actual image reports and installed acceptance are recorded separately in PR #184. |
 
-Local frontend validation passes 2,383 tests, retaining all prior scenarios, with
-100% statements, branches, functions and lines globally and in every authored
-runtime module. The four new source-browser journeys pass exactly once, with
-zero skips, retries, unexpected or flaky results. Those observations qualify the
-local built source, not a frozen installed candidate. All 181 complete source
-journeys also pass exactly once with zero skips, retries, unexpected or flaky
-results, retaining the original 177. Backend full coverage and both architecture
-campaigns remain separate gates until their original reports are qualified.
-All 85 built catalog journeys pass, retaining the original 70. The 201 tooling
-tests retain complete line/branch coverage in all five tooling modules, and all
-42 Node policy tests pass with complete coverage of both policy modules.
+The corrected source passes all 2,383 frontend tests, retaining every prior
+scenario, with 100% statements, branches, functions and lines globally and in
+every authored runtime module. The independent source audit passes. All 181
+complete source-browser journeys pass exactly once with zero skips, retries,
+unexpected or flaky results, retaining the original 177. These source journeys
+are separate from immutable wheel, image and Home Assistant observations.
+
+The complete corrected backend campaign passes **6,367 tests** across all **252**
+authored Python files with **100% global and per-file line/branch coverage**.
+Its dedicated coverage data contains 19,550 statements and 5,256 branches, none
+missing. All 1,081 frozen source, test, pin and compiled UI hashes remain unchanged;
+the independent source coverage audit passes. All 51 Python architecture cases,
+import boundaries and typing checks pass. The earlier candidate baseline also
+passed all 85 built catalog journeys, retaining the original 70, all 201 tooling
+tests with complete coverage of five modules, and all 42 Node policy tests with
+complete coverage of both policy modules. The final CI reports in PR #184 qualify
+the current catalog and both actual CPU image inventories.
 
 Edge.99 was frozen from published source `78acb422a09632294c71758d4bfa640f13a16df1`.
 Its complete independent backend campaign passed 6,353 tests across all 252
@@ -53,8 +61,10 @@ independent product drafts, clear/no-op, EN desktop keyboard and ES 390px actual
 touch in both themes. Restart preserved both products, saved details and the
 cleared second product. A read interrupted during an observed Home Assistant
 restart retained the draft and recovered through explicit Refresh details.
-That observation has no HTTP-level cause attribution. The stopped QA installation
-is retained for the corrected successor; standalone acceptance remains pending.
+That observation has no HTTP-level cause attribution. The same QA installation
+was updated to the corrected Edge.100 successor; no duplicate installation was
+created. The obsolete local Edge.99 runnable payload was retired after its
+necessary original qualification records were retained.
 
 Substantive review on `5280c95677ccf80356bf38c024456f791dd1fd5d` covered all 105
 files in nine complete partitions and found two valid defects: brand admitted
@@ -75,9 +85,29 @@ build. The schema remains 39 and wheel SHA-256 is
 `603ac3b6694050e45055af8cf5999d8c1397d23648d52b0885dd4d60d877b4ec`.
 The installed immutable wheel also passes genuine schema-20/30/37/38 migration,
 failed-migration rollback, actual write rollback, restart and compatible
-snapshot/historical-original recovery. This qualifies the wheel, not either
-actual image or the Home Assistant successor. Complete corrected-head backend/source/catalog CI,
-review and installed native/standalone acceptance remain required.
+snapshot/historical-original recovery. These wheel results are distinct from
+actual CPU image execution.
+
+The actual native **Edge.100** update preserves the two original product
+identities and details. Both U+2028/U+2029 brand failures retain the text and
+focus Brand; overlong 161/1,001-codepoint drafts remain correctable. Exact
+160/1,000-codepoint supplementary values save and reopen, including a literal
+description with LF, HT, Unicode line/paragraph separators and markup. A brand-only
+save preserves that description. Independent product drafts, explicit clear and
+unchanged Save behavior pass. The native journey uses English desktop keyboard
+and Spanish actual touch at 390px in both themes, with a 44px save target and
+390px document/scroll width. Restart preserves both product identities, the
+saved description and the second product's cleared fields. Both products retain
+zero recorded/reserved/available stock. The app is stopped and temporary browser
+overrides are reset; no task, movement, intake or Shopping work was created.
+
+The actual immutable standalone Edge.100 wheel starts against the existing
+schema-38 QA owner and upgrades to 39 while preserving every original column and
+row in all 56 user tables, installation identity and generation selection.
+Metadata remains absent without a default row. A verified byte-equal cold copy
+and the exact compatible Edge.98 wheel form the rollback pair. The real HA login,
+standalone browser journey and restart are separate required acceptance evidence
+recorded in PR #184, not inferred from this startup or synthetic fixtures.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator
@@ -96,5 +126,6 @@ fence retained controls against a newly verified member or product, preserve
 later focus and keep the selected product named during initial loading.
 
 The [machine-readable record](product-metadata.json) keeps completed local
-observations separate from pending image, review and installed evidence. No
+observations separate from the final image, review, installed and merge evidence
+linked from PR #184. No
 Stable or distribution publication is claimed or authorized here.

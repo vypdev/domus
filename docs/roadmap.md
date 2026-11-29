@@ -74,8 +74,8 @@ distinguishes completed source checks from the remaining installed and merge gat
   and lets managers review its association or removal. [Location editing and
   archiving](evidence/storage-location-lifecycle-qualification.md) are implemented.
   Optional [product brand and description](evidence/product-metadata-qualification.md)
-  are in implementation and qualification, with independent field drafts and
-  deliberate conflict/original-operation recovery.
+  provide independent field drafts and deliberate conflict/original-operation
+  recovery; their exact-head acceptance is recorded in PR #184.
   Multiple lists, prices, refunds, lot and package management and optional online lookup remain open.
 - M4 starts with the [manual automation preview](evidence/automation-preview-qualification.md)
   and includes the native Home Assistant calendar,
