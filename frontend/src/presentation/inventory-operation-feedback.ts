@@ -30,7 +30,9 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
   const {result, notice} = view;
   const saved = result !== null && result.kind !== 'rejected' ? result : null;
   const movement = saved?.movement;
-  const message = result?.kind === 'rejected'
+  const message = notice === 'unavailable' && view.report === null
+    ? view.accessDenied ? 'inventoryAccessDenied' : 'unavailable'
+    : result?.kind === 'rejected'
     ? result.reason === 'permission_denied' && result.command.action === 'shopping.add-extra'
       ? 'shoppingRequestDenied' : result.reason === 'permission_denied'
           && (result.command.action === 'shopping.correct-posted-receipt' || result.command.action === 'shopping.return-receipt')

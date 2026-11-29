@@ -315,14 +315,17 @@
     "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c"
   },
   "latestReviewObservation": {
-    "head": "225868cc3ce18783ee7a7a2370ebdd2e10f8b9f2",
-    "run": 46198750136,
+    "head": "8587a8e3b79c8d8c503802fb5a1f14711a433470",
+    "run": 46201139562,
     "completeFiles": 103,
     "completePartitions": 10,
     "fragments": 125,
     "omittedOrTruncated": 0,
-    "priorFindingsFixed": 2,
-    "newValidFinding": "https://github.com/vypdev/domus/pull/183#discussion_r4729182233",
+    "priorFindingsFixed": 3,
+    "newValidFindings": [
+      "https://github.com/vypdev/domus/pull/183#discussion_r4729265318",
+      "https://github.com/vypdev/domus/pull/183#discussion_r4729265323"
+    ],
     "approval": false
   },
   "fixtureCaptureProtection": {
@@ -343,5 +346,67 @@
     },
     "immutable97RuntimeUIAndPinsUnchanged": true,
     "pending": "Correction-head CI, substantive review and actual97 installed acceptance."
+  },
+  "catalogReadDraftRetention": {
+    "status": "Corrected local UI, catalog and expanded source qualified; immutable98 not prepared yet",
+    "originalDraftRegressionsFailed": 2,
+    "originalReadGuidanceRegressionsFailed": 2,
+    "correctedFocusedRegressionsPassed": 4,
+    "frontendTests": 2333,
+    "authoredModules": 122,
+    "allFourCoverageMetricsGlobalAndEveryFile": 100,
+    "catalogJourneys": 70,
+    "backendSourceModulesUnchangedFrom97": 251,
+    "scopeRetirement": "Same verified scope retains hidden drafts during unavailable reads. A competing revision requires explicit review; changed/absent scope clears drafts.",
+    "currentReadGuidance": "Prior write rejection no longer hides unavailable/denied current-read guidance; original result retained.",
+    "firstExpandedSourceCampaign": {
+      "passed": 173,
+      "failed": 4,
+      "originalFailureFamiliesRetained": true,
+      "cause": "Added read outage clears selected history. Existing localized Show movement history action must reopen details before the unchanged original history assertions.",
+      "correction": "Explicit public opening action; every original assertion and existing deadlines/retries/inventories retained."
+    },
+    "pending": [
+      "Immutable98 preparation and exact pin",
+      "Same-head full CI and substantive review",
+      "Actual installed successor native/standalone acceptance and normal merge/destination gates"
+    ],
+    "correctedSourceCampaign": {
+      "passed": 177,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0,
+      "allFourExpandedLifecycleAttachmentsVerified": true,
+      "failedCatalogGETsEach": 1,
+      "inventoryCommandPOSTsDuringRefreshEach": 0,
+      "independentDraftsRetained": true,
+      "sourceInputs125Stable": true,
+      "compiledUI4Stable": true
+    }
+  },
+  "completed97ProductCI": {
+    "head": "8587a8e3b79c8d8c503802fb5a1f14711a433470",
+    "run": 46201135222,
+    "url": "https://github.com/vypdev/domus/actions/runs/46201135222",
+    "conclusion": "success",
+    "actualProductJobs": 10,
+    "allActualJobsSelfHostedAndSuccessful": true,
+    "backendTests": 6125,
+    "frontendTests": 2329,
+    "sourceJourneys": 177,
+    "catalogJourneys": 70,
+    "allRequiredCoverageComplete": true,
+    "CIWheelByteEqualToFrozen97": true,
+    "bothArchitectures": {
+      "containerCasesEach": 68,
+      "actualImageJourneysEach": 122,
+      "allOriginalCasesPassedExactlyOnce": true,
+      "lifecycleVariantsEach": 4,
+      "nativeCalendarModulesEach": 10,
+      "calendarLineBranchCoverage": 100
+    },
+    "approval": false,
+    "limitation": "Two valid current review findings and successor installed acceptance remain. These originals do not qualify changed Edge98 bytes."
   }
 }

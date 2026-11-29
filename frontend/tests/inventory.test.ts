@@ -2141,6 +2141,63 @@ test.each(['en','es'] as const)('archived stock history retains current names an
   expect([...f.root.querySelectorAll('vyp-ha-button')].some(item=>item.state.label===(language==='es'?'Mover existencias':'Move stock'))).toBe(false);
 });
 
+test.each(['en','es'] as const)('location drafts survive failed current catalog reads until verified scope retires (%s)',async language=>{
+  const io=controller(), app=io.controller, f=component();f.node.language=language;
+  const cupboard={id:'cupboard',name:'Cupboard',revision:revisionValue('1'),archived:false,archiveBlockedReason:null};
+  const current={...report,locations:[cupboard]};io.load.mockReturnValue(read(current));
+  const publish=async()=>{f.node.view=io.current()??null;await f.node.updateComplete;
+    const child=f.root.querySelector('domus-storage-locations');await child?.updateComplete;return child;};
+  app.bind(scope);await vi.waitFor(()=>expect(io.current()?.busy).toBe(false));
+  const locations=(await publish())!, panel=locations.shadowRoot!;
+  const addDraft='Independent new location '+language, renameDraft='Independent renamed location '+language;
+  enterField(panel.querySelector<HaTextField>('.location-add vyp-ha-field')!,addDraft);
+  const rename=panel.querySelector<HTMLElementTagNameMap['vyp-ha-button']>('span[data-action="rename"] vyp-ha-button')!;
+  expect(rename.state.label).toBe((language==='es'?'Renombrar':'Rename')+' Cupboard');
+  rename.dispatchEvent(new Event('ha-press-request'));await locations.updateComplete;
+  enterField(panel.querySelector<HaTextField>('.location-review vyp-ha-field')!,renameDraft);
+  await locations.updateComplete;
+
+  io.load.mockReturnValueOnce(lost());await app.refresh();
+  expect(io.current()).toMatchObject({report:null,retainedReport:current,notice:'unavailable'});
+  expect(await publish()).toBe(locations);
+  expect(panel.querySelector('form')).toBeNull();
+  expect(panel.textContent).not.toContain('Cupboard');expect(panel.textContent).not.toContain(addDraft);
+  const changed={...current,locations:[{...cupboard,name:'Current cupboard',revision:revisionValue('2')}]};
+  io.load.mockReturnValueOnce(read(changed));await app.refresh();
+  expect(await publish()).toBe(locations);
+  expect(panel.querySelector<HaTextField>('.location-add vyp-ha-field')!.value).toBe(addDraft);
+  expect(panel.querySelector<HaTextField>('.location-review vyp-ha-field')!.value).toBe(renameDraft);
+  expect(panel.querySelector<HTMLElementTagNameMap['vyp-ha-button']>('.location-review vyp-ha-button[type="submit"]')!.disabled).toBe(true);
+  expect(io.send).not.toHaveBeenCalled();expect(f.events).not.toHaveBeenCalled();
+
+  app.bind({...scope,key:'another-verified-owner'});await vi.waitFor(()=>expect(io.current()?.busy).toBe(false));
+  expect(await publish()).toBe(locations);
+  expect(panel.querySelector<HaTextField>('.location-add vyp-ha-field')!.value).toBe('');
+  expect(panel.querySelector('.location-review')).toBeNull();
+  app.bind(null);expect(await publish()).toBeNull();
+});
+
+test.each(['en','es'] as const)('location read retry guidance takes precedence without losing the earlier rejected result (%s)',async language=>{
+  const f=component();f.node.language=language;
+  const rejected={kind:'rejected',reason:'invalid_inventory_location_name',command:{action:'inventory.rename-location',
+    location_id:'cupboard',expected_revision:revisionValue('1'),name:'X'.repeat(81)}} as const;
+  const unavailable={...initial,report:null,retainedReport:report,result:rejected,notice:'unavailable'} as const;
+  f.node.view=unavailable;await f.node.updateComplete;
+  const feedback=()=>f.root.querySelector('vyp-ha-feedback')!;
+  expect(feedback().state!.message).toBe(language==='es'
+    ?'El inventario no está disponible. Actualiza para consultar el stock.':'Inventory is unavailable. Refresh to check current stock.');
+  expect(f.node.view.result).toBe(rejected);
+  f.node.view={...unavailable,accessDenied:true};await f.node.updateComplete;
+  expect(feedback().state!.message).toBe(language==='es'
+    ?'Se ha denegado el acceso actual a Inventario y Compras. Actualiza el acceso al hogar.'
+    :'Current access to Inventory and Shopping was denied. Refresh your household access.');
+  expect(f.node.view.result).toBe(rejected);
+  f.node.view={...initial,report,result:rejected};await f.node.updateComplete;
+  expect(feedback().state!.message).toBe(language==='es'
+    ?'Introduce un nombre de hasta 80 caracteres, como Armario.':'Enter a location name of up to 80 characters, such as Cupboard.');
+  expect(f.node.view.result).toBe(rejected);expect(f.events).not.toHaveBeenCalled();
+});
+
 test('location and transfer commands validate closed payloads and recover exact outcomes', async () => {
   expect(inventoryCommand(addLocation)).toEqual(addLocation);
   expect(inventoryCommand(moveStock)).toEqual(moveStock);

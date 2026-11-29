@@ -1,6 +1,6 @@
 # Installation and operation
 
-Edge 0.0.0-edge.96 packages the immutable runtime declared in
+The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
 In **Inventory / Inventario**, managers can **Rename / Renombrar** a named

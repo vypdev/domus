@@ -661,8 +661,9 @@ export class DomusInventory extends LitElement {
       ${busy && report === null ? html`<p role="status">${this.text('loading')}</p>` : nothing}
       ${report === null ? nothing : html`
         ${this.barcodeSearch(manage, busy, blocked)}
-        ${manage ? this.registration(blocked) : nothing}
-        <domus-storage-locations .view=${view} .language=${this.language}></domus-storage-locations>
+        ${manage ? this.registration(blocked) : nothing}`}
+      <domus-storage-locations .view=${view} .language=${this.language}></domus-storage-locations>
+      ${report === null ? nothing : html`
         <vyp-ha-card .state=${cardState({title:this.text('pantry'), headingLevel:3})}>
           ${report.products.length === 0 ? html`<p>${this.text('empty')}</p>`
             : html`<div class="products">${report.products.map(product => this.product(product, manage, busy, blocked))}</div>`}

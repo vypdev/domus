@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-import type {BrowserContext, Locator, Page} from '@playwright/test';
+import type {BrowserContext, Locator, Page, Request} from '@playwright/test';
 
 for(const mode of ['native','standalone'] as const)for(const locale of ['en','es'] as const){
   test.describe(`storage location lifecycle ${mode}/${locale}`,()=>{
@@ -80,6 +80,20 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       const long='𐐀'.repeat(80);await name().fill(long+'X');await press('Save name','Guardar nombre',review);
       await expect(name()).toHaveValue(long+'X');await expect(name()).toHaveAttribute('aria-invalid','true');
       await name().fill(long);await add.getByRole('textbox').fill('Independent location draft');
+      const catalogRead=(url:URL)=>url.origin===origin(mode)&&url.pathname===new URL(api).pathname;
+      let failedCatalogReads=0,refreshPosts=0;
+      const observeRefresh=(value:Request)=>{if(value.method()==='POST'&&value.url()===commands)refreshPosts++;};
+      page.on('request',observeRefresh);
+      await page.route(catalogRead,route=>{failedCatalogReads++;return route.abort('failed');});
+      await press('Refresh inventory','Actualizar inventario');
+      await expect(locations).toHaveCount(1);await expect(locations.locator('form')).toHaveCount(0);
+      await expect(stock.getByText(text('Inventory is unavailable. Refresh to check current stock.',
+        'El inventario no está disponible. Actualiza para consultar el stock.'),{exact:true})).toBeVisible();
+      expect(failedCatalogReads).toBe(1);
+      await page.unroute(catalogRead);await press('Refresh inventory','Actualizar inventario');
+      await expect(name()).toHaveValue(long);
+      await expect(add.getByRole('textbox')).toHaveValue('Independent location draft');
+      page.off('request',observeRefresh);expect(refreshPosts).toBe(0);
       let originalBody:Record<string,unknown>|undefined,key='';let posts=0;
       await page.route(commands,async route=>{
         posts++;expect(route.request().postDataJSON()).toEqual({action:'inventory.rename-location',location_id:original.location_id,name:long,expected_revision:'1'});
@@ -94,6 +108,8 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await expect(add.getByRole('textbox')).toHaveValue('Independent location draft');
       const recovered=await readApi(api+'/requests/inventory.rename-location/'+key);
       expect(recovered.operation_id).toBe(originalBody!.operation_id);
+      // A failed catalog read closes selected history; reopen it through the product action.
+      await press('Show movement history','Mostrar historial de movimientos',product);
       await expect(history.getByText(text('Pantry','Despensa')+' → '+long,{exact:true})).toHaveCount(2);
       const layout=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(locale==='es'?390:1280);
       await layout();await locations.screenshot({path:info.outputPath('locations-renamed-'+locale+'.png')});
@@ -115,7 +131,8 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
         .toEqual({location_id:original.location_id,name:long,revision:'4',archived:false,archive_blocked_reason:'inventory_location_not_empty'});
       await expect(add.getByRole('textbox')).toHaveValue('Independent location draft');await layout();
       await info.attach('storage-location-lifecycle-evidence',{body:JSON.stringify({mode,locale,originalID:original.location_id,
-        revision:'4',lostReplyPosts:posts,originalReceipt:originalBody,external,errors}),contentType:'application/json'});
+        revision:'4',lostReplyPosts:posts,originalReceipt:originalBody,failedCatalogReads,refreshPosts,
+        independentLocationDraftsRetained:true,external,errors}),contentType:'application/json'});
       expect(external).toEqual([]);expect(errors).toEqual([]);
     });
   });

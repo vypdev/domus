@@ -190,3 +190,62 @@ Fresh ordinary captures through the unchanged schema-34 source and installed
 Edge.95 wheel reproduce both committed SQL and provenance files byte for byte.
 The immutable Edge.97 runtime, UI, package pins and earlier case assertions are
 unchanged. Final correction-head CI/review and installed acceptance remain required.
+
+
+## Catalog-read draft recovery
+
+The review of `8587a8e3b79c8d8c503802fb5a1f14711a433470` completed all
+103 files, ten partitions and 125 fragments with no omitted/truncated context.
+It marks the three earlier findings fixed and identifies two valid findings:
+a stale current-version sentence and location drafts lost on a failed current
+catalog read. Workflow success is not approval.
+
+The current-version sentence now points to the canonical artifact manifest.
+The parent keeps the location draft owner mounted within the same verified scope
+during unavailable catalog reads; its existing unavailable rendering exposes no
+forms or retained location facts. Two regressions reproduce the original loss
+through the real controller and Lit parent. Their correction preserves independent
+add/rename drafts after retry, requires explicit review of a competing revision,
+and still clears drafts when the verified scope changes or disappears.
+
+Two further original regressions reproduce an earlier write rejection hiding
+current catalog retry guidance. The correction prioritizes unavailable or denied
+current-read guidance without replacing the original result. All 2,333 interface
+tests pass, with all four coverage metrics complete globally and in every one of
+the 122 authored modules; the independent inventory audit and all 70 built catalog
+journeys pass. All 251 backend source modules remain unchanged from Edge.97.
+
+The four existing lifecycle journeys now fail one actual catalog GET, check
+localized retry guidance, restore both drafts and require zero inventory-command
+POSTs during refresh before continuing the original lifecycle assertions. The
+first expanded source campaign passes 173 and fails four: the newly added outage
+correctly closes selected movement history, so the original history assertion
+needs its public opening action again. All four original reports, screenshots
+and traces are retained. The changed journey reopens history through that action
+and preserves every original history, recovery, transfer, archive/restore, identity
+and overflow assertion. The full corrected campaign passes all 177 journeys
+exactly once, including all four expanded lifecycle attachments with one failed
+catalog GET, both drafts retained and no inventory-command POST during refresh.
+All 125 source/test inputs and all four compiled UI files remain unchanged during
+execution. No timeout, retry policy or case inventory changed. Immutable Edge.98 preparation, complete
+current-head CI/review and actual installed acceptance remain separate gates.
+
+
+## Completed Edge.97 source and image CI
+
+[Run 46201135222](https://github.com/vypdev/domus/actions/runs/46201135222)
+completes successfully on `8587a8e3b79c8d8c503802fb5a1f14711a433470`.
+All ten actual product jobs succeed on the `vypdev` self-hosted pool. Original
+artifact digests and exact-head bindings independently qualify 6,125 backend
+tests, 2,329 interface tests, all 177 source and 70 catalog journeys, and complete
+global/per-file coverage. Its CI wheel is byte-equal to the frozen Edge.97 wheel
+and matches all 251 Python and four UI files.
+
+Both amd64 and ARM64 pass all 68 container cases and 122 actual-image journeys
+exactly once. All four lifecycle attachments in each image retain the original
+identity, revision 4 and original receipt with one lost-reply POST, no external
+request and no page error. Native calendar line/branch coverage is complete in
+all ten modules on both architectures. The known native SDD-evidence verification
+exception remains recorded separately in Copilot #1005. These successful product
+results qualify that unchanged Edge.97 runtime. They do not approve the two valid
+review findings, the changed Edge.98 runtime or pending installed acceptance.
