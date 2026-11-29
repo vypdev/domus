@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.100 corrects single-line brand validation and the published metadata revision
+range. It retains schema 39 and the product details introduced below.
+
 Edge.99 adds optional brand and plain-text description under **Product details**
 in Inventory. Save only real changes, retain independent drafts and deliberately
 review concurrent changes or recover an unconfirmed original save. A brand-only

@@ -21,8 +21,8 @@
   "storageSchema": 39,
   "sharedUICohort": "0.1.0-next.5",
   "localSourceChecks": {
-    "focusedBackendPolicyAndStorageTests": 182,
-    "focusedBackendHTTPTests": 46,
+    "focusedBackendPolicyAndStorageTests": 188,
+    "focusedBackendHTTPTests": 54,
     "frontendTests": 2383,
     "frontendAuthoredRuntimeModules": 125,
     "allFourFrontendCoverageMetricsGlobalAndEveryFile": 100,
@@ -46,16 +46,17 @@
       38
     ],
     "compiledUI": {
-      ".vite/manifest.json": "fc96d644db21ef51c3a34c9e9a25d9bef5773d3042714b3a70e74941f450c49d",
+      ".vite/manifest.json": "429940d0a48f1ab3bbe1de5558283427cb67ed0ab7a7386e416b87183a39c513",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "assets/index-DoZBsuKn.js": "66edae69e0e7252c9276d4fc416274ea5f2a7962d74dbd68a03b6e2e8a1e2c0e",
-      "index.html": "6ca2848fabb3ffae5c872b654c325bf91b21a0275a42e30438fc758428fce9ff"
+      "assets/index-DV8nngZX.js": "189804111c16e66380c7ed47d7af48d51f966837ad2a8c4ed4c3ef1a8604c1ae",
+      "index.html": "d0e58a8f54b5a85e4196b27bd729b56caa0ccc1d247eddb43727173f7725ed62"
     },
     "catalogJourneys": 85,
     "toolingTests": 201,
     "toolingGlobalAndEveryFileLinesAndBranches": 100,
     "nodePolicyTests": 42,
-    "sourceBrowserJourneys": 181
+    "sourceBrowserJourneys": 181,
+    "correctionBackendIncludingAutomationTests": 265
   },
   "genuinePreviousSchema": {
     "schema": 38,
@@ -70,27 +71,27 @@
     "scope": "Public synthetic fixture captured through unchanged previous producer; not private HA owner state"
   },
   "pendingGates": [
-    "Complete local backend/source/catalog qualification and independent coverage audits",
+    "Complete corrected-head backend/source/catalog qualification and independent coverage audits",
     "Full same-head CI on self-hosted runners",
     "Both actual CPU image matrices including all 126 household browser journeys",
     "Complete substantive same-head review with no valid findings",
-    "Immutable Edge candidate and installed native/standalone acceptance",
+    "Installed immutable Edge.100 native/standalone acceptance",
     "Normal merge, exact destination CI and Branch Sync, native issue closure"
   ],
-  "scope": "Local source observations only. No immutable metadata package, image, installed, merge, Stable or distribution acceptance claimed.",
+  "scope": "Implementation and qualified local evidence with historical native Edge.99 observations; corrected Edge.100 product gates, merge, Stable and distribution acceptance are not claimed.",
   "currentPackage": {
-    "version": "0.0.0-edge.99",
-    "sourceCommit": "78acb422a09632294c71758d4bfa640f13a16df1",
-    "sourceArchiveSHA256": "21cde6eec4cf25e1ee01e9319be4ae1a3dee13197978098912acfde0708df5fa",
+    "version": "0.0.0-edge.100",
+    "sourceCommit": "6b64fb779e241a278e18e64192b6ec46648ded4f",
+    "sourceArchiveSHA256": "4f5498e0c6ee373979334c71d389613963066d95dba67589e66020a9a290bdb8",
     "storageSchema": 39,
-    "wheelSHA256": "2d24452b8006052a9a5c05243f369d8dcdfbbb884e2591407dbec93e7b7695ed"
+    "wheelSHA256": "603ac3b6694050e45055af8cf5999d8c1397d23648d52b0885dd4d60d877b4ec"
   },
   "immutableWheelQualification": {
     "archivedGitFilesMatched": 1077,
     "installedPythonFilesMatchedBeforeProductImport": 252,
     "installedUIFilesMatched": 4,
-    "byteEqualToQualifiedWorkspaceWheel": true,
-    "scope": "Source archive and installed immutable wheel only; actual images and Home Assistant remain pending.",
+    "uiByteEqualToQualifiedCorrectedWorkspaceBuild": true,
+    "scope": "Actual installed immutable Edge.100 wheel; actual image and HA successor acceptance pending.",
     "genuinePriorSchemasPassed": [
       20,
       30,
@@ -98,5 +99,27 @@
       38
     ],
     "migrationRollbackRestartSnapshotAndHistoricalOriginalRecovery": true
+  },
+  "priorCandidateBackendQualification": {
+    "version": "0.0.0-edge.99",
+    "head": "5280c95677ccf80356bf38c024456f791dd1fd5d",
+    "tests": 6353,
+    "authoredPythonFiles": 252,
+    "globalAndEveryFileLinesAndBranches": 100,
+    "frozenInputHashesUnchanged": 1081,
+    "independentAuditPassed": true
+  },
+  "validReviewCorrections": {
+    "reviewedHead": "5280c95677ccf80356bf38c024456f791dd1fd5d",
+    "files": 105,
+    "completePartitions": 9,
+    "findings": 2,
+    "correctedRuntimeSource": "6b64fb779e241a278e18e64192b6ec46648ded4f",
+    "originalFailuresReproduced": {
+      "backend": 12,
+      "frontend": 1,
+      "builtBrowser": 1
+    },
+    "sameCorrectedHeadReviewPending": true
   }
 }

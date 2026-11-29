@@ -1,6 +1,6 @@
 # Product metadata qualification
 
-Issue [#159](https://github.com/vypdev/domus/issues/159) and draft
+Issue [#159](https://github.com/vypdev/domus/issues/159) and
 [PR #184](https://github.com/vypdev/domus/pull/184) implement the twelve cases of
 the [owning companion](../../specs/household-inventory-product-metadata.md).
 Qualification is in progress. The implementation is not accepted until the
@@ -41,21 +41,43 @@ All 85 built catalog journeys pass, retaining the original 70. The 201 tooling
 tests retain complete line/branch coverage in all five tooling modules, and all
 42 Node policy tests pass with complete coverage of both policy modules.
 
-Edge.99 is frozen from published source
-`78acb422a09632294c71758d4bfa640f13a16df1`. Its archive matches all 1,077 Git
-files; its wheel is byte-equal to the qualified local build. All 252 installed
-Python files and four compiled UI files match before any product import. The
-candidate uses schema 39 and wheel SHA-256
-`2d24452b8006052a9a5c05243f369d8dcdfbbb884e2591407dbec93e7b7695ed`.
-This is local immutable wheel evidence, not actual Docker or Home Assistant
-acceptance. That installed wheel passes the actual genuine schema-20/30/37/38
-migration, failed-migration rollback, real atomic write rollback, restart and
-compatible snapshot/historical-original recovery fixtures. The earlier backend
-campaign encountered a transient UI-bundle read
-while a local rebuild replaced those files; its combined coverage data also
-included another local tooling campaign. Its 6,352 passes and one setup error
-are retained as diagnostic evidence. A complete independent campaign with
-frozen inputs and its own coverage data file is required.
+Edge.99 was frozen from published source `78acb422a09632294c71758d4bfa640f13a16df1`.
+Its complete independent backend campaign passed 6,353 tests across all 252
+Python files with 100% global and per-file line/branch coverage. All 1,081 frozen
+source, test, pin and compiled UI hashes remained unchanged. An independent
+source coverage audit passed. Both architecture checks also passed.
+
+The actual native Edge.99 installation passed maximum supplementary values,
+invalid-draft retention, plain-text rendering, brand-only preservation,
+independent product drafts, clear/no-op, EN desktop keyboard and ES 390px actual
+touch in both themes. Restart preserved both products, saved details and the
+cleared second product. A read interrupted during an observed Home Assistant
+restart retained the draft and recovered through explicit Refresh details.
+That observation has no HTTP-level cause attribution. The stopped QA installation
+is retained for the corrected successor; standalone acceptance remains pending.
+
+Substantive review on `5280c95677ccf80356bf38c024456f791dd1fd5d` covered all 105
+files in nine complete partitions and found two valid defects: brand admitted
+Unicode line/paragraph separators, and the metadata revision schema admitted
+strings above the runtime maximum. Original regressions reproduced 12 backend
+failures, one frontend policy failure and one native/en built-browser failure.
+The correction rejects U+2028/U+2029 only in Brand, preserves them in Description,
+and reuses the exact HTTP revision-range generator without changing any legacy
+schema. Published patterns also reject trailing line terminators under JSON
+Schema search semantics. The focused correction campaign passes 265 backend
+tests, including existing automation coverage; all 2,383 frontend tests pass.
+
+Edge.100 is frozen from published source
+`6b64fb779e241a278e18e64192b6ec46648ded4f`. Its archive matches all 1,077 Git
+files. All 252 installed Python files and four compiled UI files match before
+product import, and the UI is byte-equal to the qualified corrected workspace
+build. The schema remains 39 and wheel SHA-256 is
+`603ac3b6694050e45055af8cf5999d8c1397d23648d52b0885dd4d60d877b4ec`.
+The installed immutable wheel also passes genuine schema-20/30/37/38 migration,
+failed-migration rollback, actual write rollback, restart and compatible
+snapshot/historical-original recovery. This qualifies the wheel, not either
+actual image or the Home Assistant successor. Complete corrected-head backend/source/catalog CI,
+review and installed native/standalone acceptance remain required.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator

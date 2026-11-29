@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.100
+
+- Keep Brand on one line by rejecting Unicode line and paragraph separators while retaining the invalid draft for correction.
+- Publish the exact signed-64-bit metadata revision range and strict single-line brand schema.
+- Retain schema 39, existing product details and all stock and original-operation history.
+
 ## 0.0.0-edge.99
 
 - Read and edit optional product brand and plain-text description from Inventory.
