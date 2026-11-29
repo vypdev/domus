@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.103
+
+- Require explicit review when restored product details differ from a dirty draft baseline, even if the revision is unchanged.
+- Preserve later input and untouched fields through historical original recovery; clean editors adopt current values.
+- Retain schema 39 and all product, stock and original-operation history.
+
 ## 0.0.0-edge.102
 
 - Enable original-save retry only with current management access, retaining the request and explicit read recovery after an unavailable inventory refresh.

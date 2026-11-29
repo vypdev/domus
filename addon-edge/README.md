@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.103 requires explicit review if restored saved details differ from a retained
+draft baseline, including when the revision number is unchanged. Your draft stays
+intact, and only a deliberate save after review can apply it. Schema 39 is retained.
+
 Edge.102 keeps original-save retry unavailable until current management access
 is confirmed, with explicit read recovery and the original draft retained. Its
 metadata identifier schemas match the API validation. It retains schema 39.

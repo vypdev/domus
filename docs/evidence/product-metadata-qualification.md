@@ -130,7 +130,7 @@ transports. Genuine schema-20/30/37/38 migration, rollback, restart and snapshot
 recovery pass through that installed wheel. These observations do not establish
 actual image execution or real HA browser acceptance. Edge.100's installed UI
 observations above remain historical. Edge.101 was superseded before real HA
-UI acceptance; final Edge.102 acceptance is required separately in PR #184.
+UI acceptance; final Edge.103 acceptance is required separately in PR #184.
 
 Edge.102 corrects two further valid findings from the complete 108-file,
 nine-partition review of `cea50585bb0d8449b54aa238f9e67c087699bfe4`. Metadata
@@ -146,10 +146,10 @@ verify that only an explicit eligible retry resends the exact original key/body.
 
 The complete preceding Edge.101 backend campaign passes **6,369 tests**, with
 all 252 Python files at 100% line/branch coverage and all 1,081 frozen inputs
-unchanged. Current Edge.102 full backend/source/catalog/CI qualification remains
+unchanged. Edge.102 full backend/source/catalog/CI qualification remains
 a separate final gate; the preceding campaign does not qualify new code.
 
-Current Edge.102 runtime source is `953b84f30edc193258006bfdb614c5b65ef5ba90`,
+The Edge.102 runtime source is `953b84f30edc193258006bfdb614c5b65ef5ba90`,
 archive SHA-256 `97ee15b854c96c7ab0dc60a86cfdd1f539ea4b69243712b41558423fb9987e6a`,
 and wheel SHA-256 `47d69c0675f991a3ec0985d3fca01c4801c6f425eefd4275da417ca4e874946e`.
 All 1,077 archive files and 252 installed Python files match their declarations
@@ -157,7 +157,29 @@ before product import. Its four UI files match the corrected qualified build;
 they differ from Edge.101. Both installed composed schemas and genuine
 schema-20/30/37/38 migration, rollback, restart and snapshot/original recovery
 pass. Actual CPU images, full same-head CI/review and real installed
-native/standalone Edge.102 journeys remain separate required evidence in PR #184.
+native/standalone journeys were superseded by Edge.103 before real HA acceptance.
+
+Edge.103 addresses the valid restoration finding from the complete 108-file,
+ten-partition, 127-fragment review of `aae38596acc95bbc8f475136af7d35606237acb5`.
+A dirty draft now requires explicit review if current brand or description
+differs from its baseline, even at the same revision. Clean editors still adopt
+fresh values; later edits and untouched fields remain distinct. Three original
+Chromium regressions reproduce the defect. A genuine two-snapshot/two-activation
+SQLite scenario demonstrates divergent metadata at revision 1 and a historical
+later receipt without reenactment; no private owner or HA installation is used.
+
+The correction passes **249 focused backend cases**, all **2,390 frontend tests**
+with 100% global/per-file statements, branches, functions and lines plus the
+independent audit, and all four enhanced native/standalone EN/ES source journeys
+exactly once. The current immutable runtime source is `ab79853bea7c3b5d17959d296d672819c0337af3`,
+archive SHA-256 `037d80ae42c469f1a46023b437589c9879df44ee82e0d15be7e36970f2882916`,
+and wheel SHA-256 `20d2796b94d5676edb0a69f4491f2e6bf37ffb03a7334c38524839fbacaa0d30`.
+All 1,077 archive files and all 252 installed Python plus four UI files match.
+The Python bytes equal Edge.102; compiled UI bytes change. Both installed
+composed schemas and genuine schema-20/30/37/38 migration, rollback, restart
+and snapshot/original recovery pass. Full same-head CI, both actual CPU images,
+substantive review and real installed native/standalone Edge.103 acceptance
+remain separate required evidence in PR #184.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator

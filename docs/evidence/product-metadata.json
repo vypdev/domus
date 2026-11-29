@@ -21,9 +21,9 @@
   "storageSchema": 39,
   "sharedUICohort": "0.1.0-next.5",
   "localSourceChecks": {
-    "focusedBackendPolicyAndStorageTests": 188,
+    "focusedBackendPolicyAndStorageTests": 189,
     "focusedBackendHTTPTests": 58,
-    "frontendTests": 2387,
+    "frontendTests": 2390,
     "frontendAuthoredRuntimeModules": 125,
     "allFourFrontendCoverageMetricsGlobalAndEveryFile": 100,
     "focusedSourceBrowserJourneys": 4,
@@ -46,10 +46,10 @@
       38
     ],
     "compiledUI": {
-      ".vite/manifest.json": "a2ee12a0428562afe84ac64965c6a5a775d21f2bb529ef3b2297c40248509ef5",
+      ".vite/manifest.json": "236892a2d4106d8eb8e69ad26771c210d7147e7c8d2f117bad6852d6adaf2000",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "assets/index-DJjO6Kh9.js": "3f6dd87e6a346699232b309e2d0f274ce7873e895df04b0a91b723da8272cbeb",
-      "index.html": "3f597d06915b29d67840074940c44105a69a09a5ef8b9973405ed02e39fa15b9"
+      "assets/index-Kb4Juwcn.js": "8996df2d985fc3672c7c08012632152f9ba86b6fd029ec24e7e99f48fb10c754",
+      "index.html": "4adeb4cccbb8c9ec0428d082350a083bf843676f31c7f2c325e842351f952cd5"
     },
     "catalogJourneys": 85,
     "toolingTests": 201,
@@ -68,10 +68,11 @@
     "fullBackendQualificationRuntimeSource": "1397b674adb8e7a96e8ed043b32cf05c276ec935",
     "fullSourceBrowserQualificationRuntimeSource": "6b64fb779e241a278e18e64192b6ec46648ded4f",
     "focusedSchemaDefaultCorrectionAndLegacyTests": 269,
-    "expectedCurrentCompleteBackendInventory": 6371,
-    "qualificationScope": "Latest complete6369 backend campaign refers to Edge101/source1397 and all1081 frozen inputs. Current102 has248 focused backend,2387 full frontend and4 enhanced composed-source journeys; full exact-head backend/source/catalog/CI remains required.",
-    "fullFrontendQualificationRuntimeSource": "953b84f30edc193258006bfdb614c5b65ef5ba90",
-    "focusedIdentifierCorrectionAndLegacyTests": 248
+    "expectedCurrentCompleteBackendInventory": 6372,
+    "qualificationScope": "Complete6369 backend campaign remains historical101/source1397 with1081 frozen hashes. Current103 has249 focused backend,2390 full frontend and4 enhanced composed-source journeys; final exact-head backend/source/catalog/CI remains required.",
+    "fullFrontendQualificationRuntimeSource": "ab79853bea7c3b5d17959d296d672819c0337af3",
+    "focusedIdentifierCorrectionAndLegacyTests": 248,
+    "focusedRestoredValueCorrectionAndLegacyTests": 249
   },
   "genuinePreviousSchema": {
     "schema": 38,
@@ -85,22 +86,20 @@
     "originalSchema38LifecycleOperations": 6,
     "scope": "Public synthetic fixture captured through unchanged previous producer; not private HA owner state"
   },
-  "scope": "Historical100 native/full-source evidence, complete101 backend evidence and measured current102 focused/schema/wheel/frontend observations. Final same-head CI/images/review and real native/standalone102 acceptance remain separate required gates in PR184. No merge, Stable or distribution publication claimed.",
+  "scope": "Historical100 native/full-source and101 complete backend evidence; current103 focused backend/full frontend/schema/installed-wheel observations. Final exact-head CI/images/review and real native/standalone103 acceptance remain separate required gates in PR184. No merge, Stable or distribution publication claimed.",
   "currentPackage": {
-    "version": "0.0.0-edge.102",
-    "sourceCommit": "953b84f30edc193258006bfdb614c5b65ef5ba90",
-    "sourceArchiveSHA256": "97ee15b854c96c7ab0dc60a86cfdd1f539ea4b69243712b41558423fb9987e6a",
+    "version": "0.0.0-edge.103",
+    "sourceCommit": "ab79853bea7c3b5d17959d296d672819c0337af3",
+    "sourceArchiveSHA256": "037d80ae42c469f1a46023b437589c9879df44ee82e0d15be7e36970f2882916",
     "storageSchema": 39,
-    "wheelSHA256": "47d69c0675f991a3ec0985d3fca01c4801c6f425eefd4275da417ca4e874946e"
+    "wheelSHA256": "20d2796b94d5676edb0a69f4491f2e6bf37ffb03a7334c38524839fbacaa0d30"
   },
   "immutableWheelQualification": {
-    "version": "0.0.0-edge.102",
+    "version": "0.0.0-edge.103",
     "archivedGitFilesMatched": 1077,
     "installedPythonFilesMatchedBeforeProductImport": 252,
     "installedUIFilesMatched": 4,
-    "exactChangedPythonFilesFrom101": [
-      "domus/entrypoints/inventory_http.py"
-    ],
+    "allPythonBytesEqualTo102": true,
     "uiByteEqualToQualifiedWorkspace": true,
     "genuinePriorSchemasPassed": [
       20,
@@ -110,7 +109,7 @@
     ],
     "migrationRollbackRestartSnapshotAndHistoricalOriginalRecovery": true,
     "actualInstalledCompositionsMatchGeneratedSchemas": true,
-    "scope": "Installed immutable102 wheel and synthetic fixture transports only; actual images and real HA/UI remain separate required gates in PR184."
+    "scope": "Installed immutable103 wheel and synthetic fixture transports only; actual images and real HA/UI remain separate required gates in PR184."
   },
   "priorCandidateBackendQualification": {
     "version": "0.0.0-edge.99",
@@ -139,7 +138,7 @@
     "Full same-head CI on self-hosted runners",
     "Both actual CPU image matrices including all 126 household browser journeys",
     "Complete substantive same-head review with no valid findings",
-    "Installed immutable Edge.102 native/standalone acceptance",
+    "Installed immutable Edge.103 native/standalone acceptance",
     "Normal merge, exact destination CI and Branch Sync, native issue closure"
   ],
   "nativeEdge100UI": {
@@ -194,5 +193,19 @@
     "enhancedNativeStandaloneENESJourneysPassedOnce": 4,
     "allLegacySchemasAndPathsUnchanged": true,
     "sameKeyExplicitRetryAfterFailedCurrentReadQualified": true
+  },
+  "restoredValueReviewCorrection": {
+    "reviewedHead": "aae38596acc95bbc8f475136af7d35606237acb5",
+    "completeFiles": 108,
+    "completePartitions": 10,
+    "completeFragments": 127,
+    "previousFindingsFixed": 6,
+    "validFindings": 1,
+    "correctionSource": "ab79853bea7c3b5d17959d296d672819c0337af3",
+    "originalChromiumRegressionFailures": 3,
+    "correctedMetadataTests": 53,
+    "genuineTwoSnapshotTwoActivationEqualRevisionScenarioPassed": true,
+    "currentValuesAndRevisionComparedBeforeDirtyDraftCanSave": true,
+    "cleanEditorAdoptsFreshFacts": true
   }
 }
