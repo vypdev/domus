@@ -130,7 +130,7 @@ transports. Genuine schema-20/30/37/38 migration, rollback, restart and snapshot
 recovery pass through that installed wheel. These observations do not establish
 actual image execution or real HA browser acceptance. Edge.100's installed UI
 observations above remain historical. Edge.101 was superseded before real HA
-UI acceptance; final Edge.103 acceptance is required separately in PR #184.
+UI acceptance; final Edge.104 acceptance is required separately in PR #184.
 
 Edge.102 corrects two further valid findings from the complete 108-file,
 nine-partition review of `cea50585bb0d8449b54aa238f9e67c087699bfe4`. Metadata
@@ -171,7 +171,7 @@ later receipt without reenactment; no private owner or HA installation is used.
 The correction passes **249 focused backend cases**, all **2,390 frontend tests**
 with 100% global/per-file statements, branches, functions and lines plus the
 independent audit, and all four enhanced native/standalone EN/ES source journeys
-exactly once. The current immutable runtime source is `ab79853bea7c3b5d17959d296d672819c0337af3`,
+exactly once. The Edge.103 immutable runtime source is `ab79853bea7c3b5d17959d296d672819c0337af3`,
 archive SHA-256 `037d80ae42c469f1a46023b437589c9879df44ee82e0d15be7e36970f2882916`,
 and wheel SHA-256 `20d2796b94d5676edb0a69f4491f2e6bf37ffb03a7334c38524839fbacaa0d30`.
 All 1,077 archive files and all 252 installed Python plus four UI files match.
@@ -179,7 +179,40 @@ The Python bytes equal Edge.102; compiled UI bytes change. Both installed
 composed schemas and genuine schema-20/30/37/38 migration, rollback, restart
 and snapshot/original recovery pass. Full same-head CI, both actual CPU images,
 substantive review and real installed native/standalone Edge.103 acceptance
-remain separate required evidence in PR #184.
+were superseded by Edge.104 before real HA acceptance.
+
+Edge.104 addresses the valid denied-read completion finding from the complete
+108-file, ten-partition, 128-fragment review of
+`756adbca0c1b2f52b96a692fa5b2033c8247458f`. A newly completed metadata save now
+retains only generic in-memory completion wording if protected reads are denied.
+All product projections, drafts and detailed private receipts still retire;
+no product facts or operation identifiers are retained for that wording. A new
+admitted command or scope change retires it. Historical results never claim a
+current completed effect. Four original Chromium controller/renderer cases and
+one valid-denial browser regression through the installed Edge.103 wheel
+reproduce the defect; a historical-result counterexample already passed.
+
+All **2,395 frontend tests** pass with 100% global/per-file statements, branches,
+functions and lines and the independent audit. All **58 metadata tests** and
+four complete native/standalone EN/ES source journeys pass once. Those journeys
+confirm a real successful write, simulate only its following browser read with
+a valid protected-API 403 envelope, check generic confirmation and private-data
+retirement, and recover through explicit reading without another write. This
+wire fault does not claim an actual grant revocation; real backend permission
+cases remain separate. The initial malformed-envelope browser attempts are
+retained as harness failures and excluded from authorization evidence.
+
+The current immutable runtime source is `262b952a2de644cb0f4e49871c0f684ab6cc1954`,
+archive SHA-256 `65bac6ed55ff09aa4b2d4b4894f6e87af5b18489caf09db5fde5f5ece7d40998`,
+and wheel SHA-256 `d6eed570746fd250b1c42e81255c68588924635150406f3feb29fc7ab26b5d30`.
+All 1,077 archive files and all 252 installed Python plus four UI files match
+before product import. Python bytes equal Edge.103; compiled UI bytes change.
+Both installed composed schemas and genuine schema-20/30/37/38 migration,
+rollback, restart and snapshot/original recovery pass. Ten manifest/package
+checks and one actual built-wheel/UI/notices check pass. Full same-head CI,
+both actual CPU images, substantive review without valid findings and real
+installed native/standalone Edge.104 acceptance remain separate required gates
+in PR #184. No final gate is inferred from preceding candidates.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator

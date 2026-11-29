@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.104 keeps a generic confirmation if access changes after a completed save.
+Product and receipt details close; restore access and refresh Inventory to check
+current details without repeating the write. Schema 39 is retained.
+
 Edge.103 requires explicit review if restored saved details differ from a retained
 draft baseline, including when the revision number is unchanged. Your draft stays
 intact, and only a deliberate save after review can apply it. Schema 39 is retained.

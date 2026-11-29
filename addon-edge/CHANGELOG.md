@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.104
+
+- Keep a generic completed-save confirmation when current Inventory access changes, while closing product and receipt details.
+- Restore access and refresh to read current details without repeating the save.
+- Retain schema 39 and all product, stock and original-operation history.
+
 ## 0.0.0-edge.103
 
 - Require explicit review when restored product details differ from a dirty draft baseline, even if the revision is unchanged.
