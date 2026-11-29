@@ -13,6 +13,11 @@ available for new transfers. An unconfirmed write must be recovered through
 **Recover original request / Recuperar la solicitud original** before another
 write. A changed revision requires deliberate review and retains the draft.
 
+Edge.98 retains schema 38. Failed inventory reads keep independent location
+drafts within the same verified household. **Refresh inventory / Actualizar
+inventario** reads current facts without repeating a change. If a recovered
+location has a newer revision, review it explicitly before saving.
+
 Edge.97 retains schema 38. Literal admitted names survive saved results and
 unchanged drafts, and later typing or navigation keeps focus. Task-derived archive
 hints require current task-read access; an archive still checks all directly bound

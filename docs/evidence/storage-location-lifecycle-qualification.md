@@ -22,7 +22,7 @@ reserved. No background cancellation or stock adjustment is implied.
 | C07 | `frontend/tests/e2e/tasks.spec.ts` adds four keyboard/touch journeys across native/standalone and English/Spanish. They retain independent drafts, lose an actual successful reply, recover its original operation and archive/restore the same identity with retained movement history. All four source journeys and the complete 177-journey application suite pass with zero retries, skips, flaky or unexpected results; actual-image execution is pending. |
 | C08 | Both architecture images and the exact installed Edge candidate remain acceptance gates. No Stable deployment is authorized by this increment. |
 
-Local interface qualification currently passes 2,329 tests with 100% lines,
+Local interface qualification currently passes 2,333 tests with 100% lines,
 statements, functions and branches globally and in all 122 authored modules.
 The independent source-inventory check also passes. All 70 catalog journeys pass. The backend campaign passes 6,125 tests with 100% lines and branches globally
 and in all 251 authored modules, including its independent coverage audit.
@@ -50,13 +50,13 @@ recovery were explicitly authorized; the diagnostic is recorded in
 [Copilot #1005](https://github.com/vypdev/copilot/issues/1005#issuecomment-7241629733).
 This exception does not remove product CI, review, migration or Edge gates.
 
-The [prepared candidate receipt](storage-location-lifecycle.json) pins Edge.97
-to source `58a1331c43228fac2b596d91328f9dc392300978`, schema 38 and wheel SHA-256
-`a0e000f70cc941779189b9494eb2f8cec09b3497785f4b5ae03bcad0ca53a31f`. All 251 Python and four UI files
+The [prepared candidate receipt](storage-location-lifecycle.json) pins Edge.98
+to source `2263646e179b493c7792b0e1e6378c9be3d7dfec`, schema 38 and wheel SHA-256
+`3c39409543114a069c3c74499736441023cf3a4eb35d6cf4398b43468f188a90`. All 251 Python and four UI files
 match the frozen published source and the qualified local build. Full same-head CI and both architecture image matrices remain required.
 Edge.95 is retained with a complete compatible cold owned-data copy and a
 separate business snapshot for rollback. The standalone owner was upgraded by Edge.96 with its original data retained
-and remains on that installation while sign-in control is pending. Edge.97 has
+and remains on that installation while sign-in control is pending. Edge.98 has
 a separate verified environment; its installed acceptance has not started.
 
 
@@ -249,3 +249,22 @@ all ten modules on both architectures. The known native SDD-evidence verificatio
 exception remains recorded separately in Copilot #1005. These successful product
 results qualify that unchanged Edge.97 runtime. They do not approve the two valid
 review findings, the changed Edge.98 runtime or pending installed acceptance.
+
+
+## Prepared Edge.98 successor
+
+The exact published correction is frozen into a separate verified wheel; its
+1,059 archived Git files match the published tree, and all 251 Python and four UI
+files match the qualified local source/build. The frozen build reuses the existing
+unchanged dependency SDK explicitly; it is not an independent dependency install.
+The installed immutable wheel passes genuine schema-20, schema-30 and schema-37
+upgrade, fresh-process original receipt replay, snapshot activation and historical
+restore checks without replacing original business columns. The schema remains
+38. Full current-pin CI, substantive review with no valid findings, and actual
+native/standalone installed acceptance remain required. Historical Edge.97 image
+results and the native Edge.96 observation do not qualify this changed UI.
+
+All 11 package checks pass for the prepared Edge.98 pin. The current checkout
+wheel is byte-equal to the independently built frozen wheel; historical image
+recipes, schema-38 breaking warnings and the existing package constraints remain
+intact. Documentation links also pass their required checks.

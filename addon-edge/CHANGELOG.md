@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.98
+
+- Keep independent new-location and rename drafts through a failed inventory refresh.
+- Show current read-retry or access guidance while preserving the earlier save result.
+- Require fresh review when a recovered location has a newer revision; retain schema 38 and original operations.
+
 ## 0.0.0-edge.97
 
 - Preserve every admitted literal location name in saved results and unchanged drafts.

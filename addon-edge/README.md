@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.98 keeps independent location drafts through a failed inventory refresh and
+shows current recovery guidance while preserving the earlier save result. A newer
+location revision still requires explicit review. It retains schema 38.
+
 Edge.97 preserves literal location names and lets later typing or navigation keep
 focus after location feedback. Archive hints respect current task access; every
 archive still checks stock and directly bound effects. It retains schema 38.
