@@ -87,6 +87,76 @@ def test_historical_capture_refuses_overwrite_and_optimization_before_io(tmp_pat
     assert {path.name: path.read_bytes() for path in destination.iterdir()} == original
 
 
+@pytest.mark.parametrize("failure", ["wheel", "installed-code"])
+def test_historical_wheel_capture_rejects_unverified_runtime_before_import(tmp_path, failure):
+    """Reject provenance mismatches before a selected package initializer can execute."""
+    runtime = tmp_path / "unverified-runtime"
+    package = runtime / "domus"
+    package.mkdir(parents=True)
+    sentinel = tmp_path / "initializer-executed"
+    (package / "__init__.py").write_text(
+        "from pathlib import Path\n"
+        f"Path({str(sentinel)!r}).write_text('Unverified initializer executed')\n"
+        "raise RuntimeError('unverified initializer executed')\n"
+    )
+    wheel = tmp_path / "synthetic-trusted-wheel.whl"
+    wheel.write_bytes(b"Synthetic wheel bytes pinned by the test metadata")
+    # Only trusted Git metadata is replaced. The actual capture and Python import
+    # system execute in a fresh process with an independently observable initializer.
+    harness = dedent("""
+        import hashlib, json, runpy, sys
+        from pathlib import Path
+        from unittest.mock import patch
+
+        script, root, wheel, destination, work, failure = sys.argv[1:]
+        namespace = runpy.run_path(script)
+        expected = b'# Verified historical initializer.\\n'
+        blob = hashlib.sha1(b'blob ' + str(len(expected)).encode() + b'\\0' + expected).hexdigest()
+        wheel_digest = hashlib.sha256(Path(wheel).read_bytes()).hexdigest()
+        artifact = {"storageSchema": 37,
+            "wheelSHA256": "0" * 64 if failure == "wheel" else wheel_digest}
+        def metadata(command, **kwargs):
+            if command == ["git", "show", namespace["BASE"] + ":addon-edge/artifact.json"]:
+                return json.dumps(artifact).encode()
+            assert command == ["git", "ls-tree", "-r", namespace["BASE"], "--", "backend/src/domus"]
+            assert kwargs["text"] is True
+            return "100644 blob " + blob + "\\tbackend/src/domus/__init__.py\\n"
+        with patch("subprocess.check_output", side_effect=metadata):
+            namespace["capture"](*(Path(value) for value in [root, wheel, destination, work]))
+    """)
+    destination, work = tmp_path / "outputs", tmp_path / "capture-work"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            harness,
+            str(ROOT / "tests/fixtures/sqlite/generate_v37_storage_location_source.py"),
+            str(ROOT),
+            str(wheel),
+            str(destination),
+            str(work),
+            failure,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+        env={
+            **{key: value for key, value in os.environ.items() if key in {"PATH", "TMPDIR"}},
+            "PYTHONPATH": str(runtime),
+        },
+    )
+    assert result.returncode != 0
+    expected_error = (
+        "wheel does not match the accepted artifact"
+        if failure == "wheel"
+        else "installed runtime does not match the accepted source"
+    )
+    assert expected_error in result.stderr
+    assert not sentinel.exists(), result.stderr
+    assert not destination.exists() and not work.exists()
+
+
 def test_ci_runs_on_every_branch_push_without_accepting_pr_events() -> None:
     config = workflow()
     assert config["name"] == "CI Check"

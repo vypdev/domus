@@ -12,6 +12,7 @@ import json
 import sqlite3
 import subprocess
 from contextlib import closing
+from importlib.util import find_spec
 from pathlib import Path
 
 BASE = "0a8c2939909bd849cdef60e711eb0796b3da3863"
@@ -64,20 +65,18 @@ def capture(root: Path, wheel: Path, destination: Path, work: Path) -> None:
     if target.exists() or provenance.exists() or target.is_symlink() or provenance.is_symlink():
         raise FileExistsError("refusing to overwrite an existing fixture or provenance file")
 
-    import domus
-    from domus.application.inventory import CatalogAction, InventoryCommands
-    from domus.domain.inventory import PANTRY, BaseUnit
-    from domus.domain.storage import Installation
-    from domus.domain.task_material_values import MaterialQuantity
-    from domus.infrastructure.sqlite import APPLICATION_ID, SCHEMA_VERSION, SQLiteDatabase
-    from domus.infrastructure.sqlite_snapshots import _verify_database
-
     artifact = json.loads(
         subprocess.check_output(["git", "show", BASE + ":addon-edge/artifact.json"], cwd=root)
     )
-    assert artifact["storageSchema"] == SCHEMA_VERSION == 37
-    assert hashlib.sha256(wheel.read_bytes()).hexdigest() == artifact["wheelSHA256"]
-    package = Path(domus.__file__).resolve().parent
+    assert artifact["storageSchema"] == 37
+    assert hashlib.sha256(wheel.read_bytes()).hexdigest() == artifact["wheelSHA256"], (
+        "wheel does not match the accepted artifact"
+    )
+    # Resolve this top-level package without executing its initializer. Verify
+    # every selected runtime source before allowing any product import.
+    specification = find_spec("domus")
+    assert specification is not None and specification.origin is not None
+    package = Path(specification.origin).resolve().parent
     assert package != root / "backend/src/domus"
     inventory = {}
     for line in subprocess.check_output(
@@ -90,10 +89,23 @@ def capture(root: Path, wheel: Path, destination: Path, work: Path) -> None:
         path = package / name.removeprefix("backend/src/domus/")
         assert mode == "100644" and kind == "blob" and not path.is_symlink()
         raw = path.read_bytes()
-        assert hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() == expected
+        assert (
+            hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() == expected
+        ), "installed runtime does not match the accepted source"
         inventory[str(path.relative_to(package))] = hashlib.sha256(raw).hexdigest()
     assert set(inventory) == {str(path.relative_to(package)) for path in package.rglob("*.py")}
     assert len(inventory) == 250
+
+    import domus
+    from domus.application.inventory import CatalogAction, InventoryCommands
+    from domus.domain.inventory import PANTRY, BaseUnit
+    from domus.domain.storage import Installation
+    from domus.domain.task_material_values import MaterialQuantity
+    from domus.infrastructure.sqlite import APPLICATION_ID, SCHEMA_VERSION, SQLiteDatabase
+    from domus.infrastructure.sqlite_snapshots import _verify_database
+
+    assert Path(domus.__file__).resolve().parent == package
+    assert SCHEMA_VERSION == 37
     prior_name = "tests/fixtures/sqlite/v36-shopping-annotations-source.sql"
     prior = root / prior_name
     assert prior.read_bytes() == subprocess.check_output(

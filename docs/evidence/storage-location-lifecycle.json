@@ -82,7 +82,7 @@
       "freshCaptureReproducedByteForByte": true
     },
     "tooling": {
-      "tests": 193,
+      "tests": 195,
       "authoredModules": 5,
       "globalAndEveryFileLinesAndBranches": 100
     }
@@ -315,17 +315,15 @@
     "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c"
   },
   "latestReviewObservation": {
-    "head": "8587a8e3b79c8d8c503802fb5a1f14711a433470",
-    "run": 46201139562,
+    "head": "555b6284808ece717fe87a1a54441c4e36a528b7",
+    "run": 46206695099,
     "completeFiles": 103,
     "completePartitions": 10,
     "fragments": 125,
     "omittedOrTruncated": 0,
-    "priorFindingsFixed": 3,
-    "newValidFindings": [
-      "https://github.com/vypdev/domus/pull/183#discussion_r4729265318",
-      "https://github.com/vypdev/domus/pull/183#discussion_r4729265323"
-    ],
+    "priorFindingsFixed": 2,
+    "totalFixedFindings": 5,
+    "newValidFinding": "https://github.com/vypdev/domus/pull/183#discussion_r4729466107",
     "approval": false
   },
   "fixtureCaptureProtection": {
@@ -432,5 +430,24 @@
     },
     "approval": false,
     "limitation": "Two valid current review findings and successor installed acceptance remain. These originals do not qualify changed Edge98 bytes."
+  },
+  "captureImportVerification": {
+    "originalNegativeCasesFailed": 2,
+    "originalUnverifiedInitializersExecuted": 2,
+    "correctedNegativeCasesPassed": 2,
+    "correctedInitializersNotExecuted": true,
+    "correction": "Verify pinned wheel, resolve top-level package without initializing it and verify every selected historical Python file before product imports; imported package identity/schema still checked afterward.",
+    "fullToolingTests": 195,
+    "toolingModules": 5,
+    "globalAndEveryFileLinesAndBranches": 100,
+    "genuine95Capture": {
+      "SQLAndProvenanceByteEqualToCommittedInputs": true,
+      "installedPythonFilesMatched": 250,
+      "pairedTransfers": 4,
+      "originalRowsPreserved": true,
+      "roundtripRowsEqual": true
+    },
+    "immutable98RuntimeUIAndPinsUnchanged": true,
+    "pending": "Correction-head full CI, substantive review and actual installed98 acceptance."
   }
 }

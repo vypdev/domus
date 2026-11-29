@@ -268,3 +268,31 @@ All 11 package checks pass for the prepared Edge.98 pin. The current checkout
 wheel is byte-equal to the independently built frozen wheel; historical image
 recipes, schema-38 breaking warnings and the existing package constraints remain
 intact. Documentation links also pass their required checks.
+
+
+## Verify historical runtime before importing it
+
+The review of `555b6284808ece717fe87a1a54441c4e36a528b7` completes all
+103 files, ten partitions and 125 fragments with complete context. It marks both
+previous findings fixed and identifies one valid tooling finding: the schema-37
+capture imported the selected runtime before verifying its supplied wheel and
+installed Python tree. Workflow success is not approval.
+
+Two fresh-process negative cases reproduce execution of an unverified package
+initializer before rejection, for a mismatched wheel and for mismatched installed
+code despite matching wheel metadata. The correction first checks the pinned
+wheel, resolves the top-level package without initializing it, and verifies all
+250 selected Python files against accepted Git before any product import. The
+imported package must still match that verified location and schema 37. Specific
+provenance rejection messages replace accidental initializer execution; all
+existing integrity assertions, optimization and overwrite guards remain intact.
+
+All 195 tooling tests pass with 100% global/per-file lines and branches in all
+five tooling modules. Both negative cases report the intended provenance rejection
+without executing their initializer or creating output/work data. A fresh normal
+capture through the unchanged, isolated Edge.95 wheel reproduces both the
+committed schema-37 SQL and provenance byte for byte, including all four paired
+transfers, original rows and the complete SQL roundtrip. The immutable Edge.98
+source pin, wheel, all 251 production Python files, four UI files and 122 frontend
+modules are unchanged. Current correction-head full CI, substantive review with
+no valid findings and actual installed Edge.98 acceptance remain required.
