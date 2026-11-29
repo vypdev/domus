@@ -846,7 +846,8 @@
       "lastVerified": "2026-11-11",
       "specs": [
         "specs/household-inventory.md",
-        "specs/stock-local-barcode.md"
+        "specs/stock-local-barcode.md",
+        "specs/household-inventory-product-metadata.md"
       ],
       "workflows": [],
       "entrypoints": [
