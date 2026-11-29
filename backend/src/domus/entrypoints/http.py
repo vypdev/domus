@@ -39,7 +39,7 @@ from domus.entrypoints.household_http import HouseholdHTTPContext, create_househ
 from domus.entrypoints.http_contract import ErrorResponse, StrictModel
 from domus.entrypoints.http_errors import (
     CALENDAR_RANGE_GUIDANCE,
-    SHOPPING_ANNOTATION_GUIDANCE,
+    INPUT_GUIDANCE,
     classify,
 )
 from domus.entrypoints.inventory_http import create_inventory_router
@@ -130,8 +130,8 @@ def _prefers_html(request: Request) -> bool:
 
 def _error(status: int, code: str, correlation: str) -> JSONResponse:
     restart_login = code in ("invalid_login_attempt", "login_attempt_expired")
-    if code in SHOPPING_ANNOTATION_GUIDANCE:
-        action = SHOPPING_ANNOTATION_GUIDANCE[code]
+    if code in INPUT_GUIDANCE:
+        action = INPUT_GUIDANCE[code]
     elif code == "invalid_calendar_range":
         action = CALENDAR_RANGE_GUIDANCE
     elif restart_login:

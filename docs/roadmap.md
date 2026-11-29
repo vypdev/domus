@@ -71,8 +71,11 @@ distinguishes completed source checks from the remaining installed and merge gat
   increment](evidence/stock-location-transfer-qualification.md) shows the stock at each location and
   records a move as two linked ledger entries. [Manual local barcode
   lookup](evidence/local-barcode-qualification.md) finds a household product from printed digits
-  and lets managers review its association or removal. Location editing and archiving are
-  [in implementation and qualification](evidence/storage-location-lifecycle-qualification.md).
+  and lets managers review its association or removal. [Location editing and
+  archiving](evidence/storage-location-lifecycle-qualification.md) are implemented.
+  Optional [product brand and description](evidence/product-metadata-qualification.md)
+  are in implementation and qualification, with independent field drafts and
+  deliberate conflict/original-operation recovery.
   Multiple lists, prices, refunds, lot and package management and optional online lookup remain open.
 - M4 starts with the [manual automation preview](evidence/automation-preview-qualification.md)
   and includes the native Home Assistant calendar,

@@ -293,6 +293,82 @@ function fixture(deployment: 'native' | 'standalone' = 'standalone', locale = 'e
     member:(value:string)=>{memberId=value;},preferencesReadable:(value:boolean)=>{preferencesReadable=value;},
     phase: (value: string) => {phase = value;}};
 }
+test.each(['native','standalone'] as const)('metadata %s composition keeps one original across an explicit missing-result retry', async mode => {
+  const f = fixture(mode); f.phase('active'); f.page.location.href += '#inventory';
+  const original = f.fetch.getMockImplementation()!, posts: {key:string|null; body:unknown}[] = [];
+  let brand = '', revision = '0', originals = 0;
+  const reply = (path:string, value:unknown, status=200) => {
+    const response = new Response(JSON.stringify(value), {status, headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+    Object.defineProperty(response, 'url', {value:corpus[mode].endpoint.origin+path}); return response;
+  };
+  f.fetch.mockImplementation(async (path, init) => {
+    if (path.endsWith('/inventory/products/product/metadata')) return reply(path, {
+      product_id:'product',product_name:'Salt',may_manage:true,brand,description:'',revision,
+    });
+    if (path.includes('/inventory/requests/inventory.update-product-metadata/')) {
+      originals++; return reply(path, {state:'blocked',code:'operation_missing',message:'Not recorded',
+        action_required:'Check original request',correlation_id:'cor_metadata'},404);
+    }
+    if (path.endsWith('/inventory/commands') && init.method === 'POST') {
+      const body = JSON.parse(String(init.body));
+      posts.push({key:new Headers(init.headers).get('Idempotency-Key'),body});
+      if (posts.length === 1) throw new Error('lost reply');
+      brand=body.changes.brand; revision='1';
+      return reply(path,{state:'committed',archived_by:null,operation_id:'metadata-original',created_at:100,
+        result:{product_id:'product',brand,description:'',revision},message:'Saved',action_required:'Review current details'});
+    }
+    return original(path,init);
+  });
+  const {app} = await f.open();
+  await vi.waitFor(() => expect(app.inventory?.report?.mayManage).toBe(true));
+  const emit = (detail:unknown) => app.dispatchEvent(new CustomEvent('domus-inventory-intent',{detail,bubbles:true,composed:true}));
+  emit({type:'retry-original'}); emit({type:'metadata',productId:'product'});
+  await vi.waitFor(() => expect(app.inventory?.metadata?.current?.revision).toBe('0'));
+  emit({type:'close-metadata'}); expect(app.inventory?.metadata).toBeNull();
+  emit({type:'metadata',productId:'product'});
+  await vi.waitFor(() => expect(app.inventory?.metadata?.current?.revision).toBe('0'));
+  const command={action:'inventory.update-product-metadata',product_id:'product',expected_revision:'0',changes:{brand:'Brand'}};
+  emit({type:'submit',command});
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({pending:true,busy:false,notice:'uncertain'}));
+  const frozen = f.values.get(INVENTORY_JOURNAL_KEY)!;
+  emit({type:'recover'});
+  await vi.waitFor(() => expect(app.inventory?.originalMissing).toBe(true));
+  expect(posts).toHaveLength(1); expect(originals).toBe(1);
+  expect(f.values.get(INVENTORY_JOURNAL_KEY)).toBe(frozen);
+  emit({type:'retry-original'});
+  await vi.waitFor(() => expect(app.inventory?.pending).toBe(false));
+  await vi.waitFor(() => expect(app.inventory?.metadata?.current?.brand).toBe('Brand'));
+  expect(posts).toHaveLength(2); expect(posts[1]).toEqual(posts[0]);
+  expect(posts[0].body).toEqual(command); expect(f.values.has(INVENTORY_JOURNAL_KEY)).toBe(false);
+  expect(decodeInventoryIntent({type:'metadata',productId:'../outside'})).toBeNull();
+  expect(decodeInventoryIntent({type:'close-metadata',productId:'forged'})).toBeNull();
+  expect(decodeInventoryIntent({type:'retry-original',key:'replacement'})).toBeNull();
+});
+
+test.each(['native','standalone'] as const)('metadata %s original requests retire when the verified member changes', async mode => {
+  const f = fixture(mode); f.phase('active'); f.page.location.href += '#inventory';
+  f.values.set('unrelated-owner-state','keep');
+  const original = f.fetch.getMockImplementation()!;
+  f.fetch.mockImplementation(async (path,init) => {
+    if (path.endsWith('/inventory/commands') && init.method === 'POST') throw new Error('lost reply');
+    return original(path,init);
+  });
+  const {app} = await f.open(); await vi.waitFor(() => expect(app.inventory?.report?.mayManage).toBe(true));
+  const emit = (detail:unknown) => app.dispatchEvent(new CustomEvent('domus-inventory-intent',{detail,bubbles:true,composed:true}));
+  emit({type:'submit',command:{action:'inventory.update-product-metadata',product_id:'product',
+    expected_revision:'0',changes:{description:'Private former member draft'}}});
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({pending:true,busy:false,notice:'uncertain'}));
+  expect(f.values.has(INVENTORY_JOURNAL_KEY)).toBe(true);
+  f.member('replacement'); administrationIntent(app,{type:'refresh'});
+  await vi.waitFor(() => expect(app.administration?.access?.member?.memberId).toBe('replacement'));
+  await vi.waitFor(() => expect(app.inventory?.report?.mayManage).toBe(true));
+  expect(app.inventory?.pending).toBe(false); expect(app.inventory?.metadata).toBeUndefined();
+  expect(f.values.has(INVENTORY_JOURNAL_KEY)).toBe(false);
+  const start=f.fetch.mock.calls.length; emit({type:'recover'}); emit({type:'retry-original'}); await Promise.resolve();
+  expect(f.fetch.mock.calls.slice(start).some(([path,init]) => path.includes('/inventory/requests/') || init.method === 'POST')).toBe(false);
+  expect(f.values.get('unrelated-owner-state')).toBe('keep');
+});
+
 function intent(app: DomusApp, detail: unknown) {app.dispatchEvent(new CustomEvent('domus-intent', {detail, bubbles: true, composed: true}));}
 function administrationIntent(app:DomusApp,detail:unknown){app.dispatchEvent(new CustomEvent('domus-administration-intent',{detail,bubbles:true,composed:true}));}
 

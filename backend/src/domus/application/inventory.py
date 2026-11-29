@@ -39,6 +39,7 @@ from domus.domain.inventory import (
     validate_location_name,
     validate_stock_reason,
 )
+from domus.domain.product_metadata import ProductMetadataChanges, validate_metadata_revision
 from domus.domain.shopping import (
     MAX_SESSION_ITEMS,
     MIN_SESSION_ITEMS,
@@ -157,6 +158,7 @@ class InventorySettlement:
 
 class CatalogAction(StrEnum):
     REGISTER = "inventory.register-product"
+    UPDATE_PRODUCT_METADATA = "inventory.update-product-metadata"
     LINK_BARCODE = "inventory.link-barcode"
     REMOVE_BARCODE = "inventory.remove-barcode"
     ADD_LOCATION = "inventory.add-location"
@@ -330,6 +332,44 @@ class InventoryCommands:
             return JsonDocument.from_value({"product_id": product.product_id, **payload.decode()})
 
         return self._execute(CatalogAction.REGISTER.value, key, payload, apply)
+
+    def update_product_metadata(
+        self,
+        key: str,
+        product_id: str,
+        expected_revision: int,
+        changes: ProductMetadataChanges,
+    ) -> Receipt:
+        validate_identifier(product_id)
+        validate_metadata_revision(expected_revision)
+        payload = JsonDocument.from_value(
+            {
+                "product_id": product_id,
+                "expected_revision": str(expected_revision),
+                "changes": {
+                    name: value for name, value in asdict(changes).items() if value is not None
+                },
+            }
+        )
+
+        def apply(unit: UnitOfWork, member: str, command: CommandKey) -> JsonDocument:
+            stock, home = unit.inventory, self.household_id
+            self._product(stock, product_id)
+            current = stock.metadata(home, product_id)
+            if current.revision != expected_revision:
+                raise Conflict("revision_conflict")
+            updated = current.change(changes)
+            stock.save_metadata(home, product_id, updated, expected_revision)
+            return JsonDocument.from_value(
+                {
+                    "product_id": product_id,
+                    "brand": updated.brand,
+                    "description": updated.description,
+                    "revision": str(updated.revision),
+                }
+            )
+
+        return self._execute(CatalogAction.UPDATE_PRODUCT_METADATA.value, key, payload, apply)
 
     def add_location(self, key: str, name: str) -> Receipt:
         validate_location_name(name)

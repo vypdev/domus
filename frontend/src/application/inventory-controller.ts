@@ -2,10 +2,14 @@
 import {canonicalGtin, inventoryCommand, shoppingItemKey} from '../domain/inventory';
 import type {BarcodeLookup, BaseUnit, InventoryCommand, InventoryReport, MovementHistory, PurchaseReceipts, Purchases, PurchaseSessionDetail, PurchaseSessions, ShoppingAction, ShoppingList, ShoppingSources, StorageLocation} from '../domain/inventory';
 import type {JournalContext} from '../domain/journal';
+import type {MetadataRevision, ProductMetadata, ProductMetadataChanges} from '../domain/product-metadata';
+import type {Revision} from '../domain/administration';
 import type {EntryEntropy, EntryRead} from './ports';
 import {EntryReadError} from './ports';
 
 export const INVENTORY_ERRORS = ['permission_denied', 'idempotency_conflict', 'invalid_request',
+  'invalid_product_brand', 'invalid_product_description', 'invalid_product_metadata_changes',
+  'invalid_product_metadata_revision', 'inventory_product_metadata_unchanged', 'inventory_product_metadata_revision_exhausted',
   'invalid_inventory_barcode', 'inventory_barcode_linked', 'inventory_barcode_changed',
   'invalid_inventory_location_name', 'inventory_location_exists', 'inventory_location_limit',
   'inventory_location_missing', 'inventory_same_location',
@@ -35,6 +39,8 @@ export interface InventoryRequest {readonly key: string; readonly scope: string;
 export type InventoryResult = Readonly<{
   kind: 'committed' | 'historical'; operationId: string; productId: string | null;
   replenishmentSaved?: true;
+  metadataSaved?: Readonly<{productId: string; brand: string; description: string; revision: Revision;
+    expectedRevision: MetadataRevision; changes: ProductMetadataChanges}>;
   locationSaved?: true;
   addedLocation?: Readonly<{id: string; name: string}>;
   locationChanged?: Readonly<{
@@ -48,6 +54,7 @@ export type InventoryResult = Readonly<{
     action: 'inventory.intake' | 'inventory.adjust' | 'inventory.correct-intake' | 'inventory.transfer'}> | null;
 }> | Readonly<{kind: 'rejected'; reason: InventoryError; command: InventoryCommand}>;
 export interface InventoryServer {
+  metadata(scope: InventoryScope, productId: string): EntryRead<ProductMetadata>;
   barcode(scope: InventoryScope, value: string): EntryRead<BarcodeLookup>;
   read(scope: InventoryScope, cursor: string | null): EntryRead<InventoryReport>;
   history(scope: InventoryScope, productId: string, cursor: string | null): EntryRead<MovementHistory>;
@@ -65,6 +72,12 @@ export interface InventoryJournal {
   save(request: InventoryRequest): void;
   clear(request: InventoryRequest): void;
 }
+export interface ProductMetadataReadState {
+  readonly productId: string;
+  readonly current: ProductMetadata | null;
+  readonly unavailable: boolean;
+  readonly loading: boolean;
+}
 export interface InventoryState {
   readonly scope: InventoryScope;
   readonly report: InventoryReport | null;
@@ -73,6 +86,8 @@ export interface InventoryState {
   readonly retainedShopping?: ShoppingReadModel | null;
   readonly accessDenied?: boolean;
   readonly history: MovementHistory | null;
+  readonly metadata?: ProductMetadataReadState | null;
+  readonly originalMissing?: boolean;
   readonly barcode?: Readonly<{code: string; lookup: BarcodeLookup | null; unavailable: boolean}> | null;
   readonly purchases?: Purchases | null;
   readonly purchaseReceipts?: PurchaseReceipts | null;
@@ -117,6 +132,7 @@ function mayWrite(report: InventoryReport | null, action: InventoryCommand['acti
 export class InventoryController {
   private view: InventoryState | null = null;
   private owned: EntryRead<unknown> | null = null;
+  private metadataOwned: EntryRead<ProductMetadata> | null = null;
   private request: InventoryRequest | null = null;
   private shoppingTarget: string | null = null;
   private shoppingActive = true;
@@ -132,6 +148,7 @@ export class InventoryController {
         && scope?.shoppingTarget === previous?.shoppingTarget && scope?.authorityKey === previous?.authorityKey) return;
     this.owned?.cancel();
     this.owned = null;
+    this.metadataOwned = null;
     this.request = null;
     this.shoppingTarget = scope?.shoppingTarget ?? null;
     this.shoppingRefreshNeeded = false;
@@ -173,6 +190,34 @@ export class InventoryController {
     if (!currentShopping()) this.shoppingRefreshNeeded = true;
     if (state?.barcode && this.view?.scope === state.scope && this.view.report)
       await this.showBarcode(state.barcode.code);
+    if (state?.metadata && this.view?.scope === state.scope && this.view.report)
+      await this.showMetadata(state.metadata.productId);
+  }
+
+  async showMetadata(productId: string): Promise<void> {
+    const state = this.view;
+    if (state === null || state.report === null || this.owned !== null) return;
+    const selection: ProductMetadataReadState = {productId, current:null, unavailable:false, loading:true};
+    this.set({metadata:selection});
+    const owned = this.server.metadata(state.scope, productId);
+    this.metadataOwned = owned;
+    const loaded = await this.run(owned, current => {
+      this.set({metadata:{productId, current, unavailable:false, loading:false}});
+    }, state.pending ? state.notice : null);
+    if (this.metadataOwned === owned) this.metadataOwned = null;
+    if (!loaded && this.view?.scope === state.scope && this.view.metadata === selection)
+      this.set({metadata:{...selection, unavailable:true, loading:false}});
+  }
+
+  closeMetadata(): void {
+    if (this.view === null) return;
+    if (this.owned !== null) {
+      if (this.owned !== this.metadataOwned) return;
+      this.owned.cancel();
+      this.owned = null;
+      this.metadataOwned = null;
+    }
+    this.set({metadata:null, busy:false});
   }
 
   /** Presentation changes never replace the scope, draft or original command. */
@@ -355,7 +400,7 @@ export class InventoryController {
       this.journal.save(request);
     } catch {this.set({notice: 'unavailable'}); return;}
     this.request = request;
-    this.set({pending: true, notice: null, result: null});
+    this.set({pending: true, notice: null, result: null, originalMissing:false});
     await this.send(state.scope, request);
   }
 
@@ -364,10 +409,22 @@ export class InventoryController {
     if (!scope || request === null || this.owned !== null) return;
     const read = await this.run(this.server.original(scope, request), result => {
       if (result !== null) this.finish(request, result);
+      else if (request.command.action === 'inventory.update-product-metadata')
+        this.set({originalMissing:true, notice:'uncertain'});
     }, 'uncertain');
     if (!read || this.view?.scope !== scope) return;
     if (this.request === null) await this.refresh();
-    else if (!scope.readOnly && mayWrite(this.view.report, request.command.action, this.view.retainedReport != null)) await this.send(scope, request);
+    else if (request.command.action !== 'inventory.update-product-metadata'
+        && !scope.readOnly && mayWrite(this.view.report, request.command.action, this.view.retainedReport != null)) await this.send(scope, request);
+  }
+
+  async retryOriginal(): Promise<void> {
+    const state = this.view, request = this.request;
+    if (state === null || request === null || request.command.action !== 'inventory.update-product-metadata'
+        || state.originalMissing !== true || state.scope.readOnly || this.owned !== null
+        || !mayWrite(state.report, request.command.action, state.retainedReport != null)) return;
+    this.set({originalMissing:false});
+    await this.send(state.scope, request);
   }
 
   private set(patch: Partial<InventoryState>): void {
@@ -394,6 +451,7 @@ export class InventoryController {
     if (!loaded && this.view?.scope === state.scope) {
       const denied = this.view.accessDenied === true;
       this.set({report:null, history:null, purchases:null, purchaseReceipts:null, shoppingList:null,
+        metadata:denied || !state.metadata ? null : {...state.metadata, current:null, unavailable:true, loading:false},
         shoppingSources:null, shoppingFocus:undefined, purchaseSessions:null, purchaseSession:null, barcode:null,
         retainedReport:denied ? null : state.report ?? state.retainedReport ?? null,
         retainedShopping:denied ? null : state.retainedShopping ?? {
@@ -442,7 +500,7 @@ export class InventoryController {
   private finish(request: InventoryRequest, result: InventoryResult): void {
     this.journal.clear(request);
     this.request = null;
-    this.set({pending: false, notice: null, result});
+    this.set({pending: false, notice: null, result, originalMissing:false});
     if ('barcode' in request.command)
       this.set({barcode: {code: request.command.barcode, lookup: null, unavailable: false}});
   }
@@ -459,7 +517,8 @@ export class InventoryController {
     } catch (error) {
       if (this.owned === owned) {
         if (error instanceof EntryReadError && (error.code === 'authentication_required' || error.code === 'forbidden'))
-          this.set({report:null, retainedReport:null, retainedShopping:null, accessDenied:true, history:null, purchases:null, purchaseReceipts:null,
+          this.set({report:null, retainedReport:null, retainedShopping:null, accessDenied:true, history:null, metadata:null,
+            originalMissing:false, purchases:null, purchaseReceipts:null,
             shoppingList:null, shoppingSources:null, purchaseSessions:null, purchaseSession:null,
             shoppingFocus:undefined, barcode:null, result:null, notice:this.view!.pending ? 'uncertain' : 'unavailable'});
         else this.set({notice});

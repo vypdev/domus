@@ -53,6 +53,11 @@ def previous_image(request):
             "aa5baf97b938a0450f07d6b13a49f2e696795ca3",
             "0.0.0-edge.95",
         ),
+        "schema38": (
+            "DOMUS_SCHEMA38_IMAGE",
+            "2263646e179b493c7792b0e1e6378c9be3d7dfec",
+            "0.0.0-edge.98",
+        ),
         "schema36": (
             "DOMUS_SCHEMA36_IMAGE",
             "31553dda1f3782b916c16b13818154cdc66ec520",
@@ -177,7 +182,9 @@ def protected_compatible_pair(previous_image, volume, schema, *, capture):
 
 @pytest.mark.parametrize("restore_runtime", ["native", "standalone"], indirect=True)
 @pytest.mark.parametrize(
-    "previous_image", ["edge2", "edge3", "edge5", "schema8", "schema36", "schema37"], indirect=True
+    "previous_image",
+    ["edge2", "edge3", "edge5", "schema8", "schema36", "schema37", "schema38"],
+    indirect=True,
 )
 def test_actual_older_image_refuses_selected_generation_without_changing_any_file(
     image, previous_image, restore_runtime
@@ -214,11 +221,12 @@ def test_actual_older_image_refuses_selected_generation_without_changing_any_fil
         ("schema35", 35),
         ("schema36", 36),
         ("schema37", 37),
+        ("schema38", 38),
     ],
     indirect=["previous_image"],
 )
 def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot(
-    image, previous_image, data_volume, old_schema, expected_schema=38
+    image, previous_image, data_volume, old_schema, expected_schema=39
 ):
     old = "domus-upgrade-old-" + uuid.uuid4().hex
     new = "domus-upgrade-new-" + uuid.uuid4().hex

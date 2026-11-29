@@ -6,6 +6,7 @@ from typing import cast
 
 from domus.application.inventory_ports import LedgerEntry
 from domus.domain.errors import Conflict, InvalidInput, StorageFailure
+from domus.domain.identity import MAX_REVISION
 from domus.domain.inventory import (
     MAX_NAMED_LOCATIONS,
     MAX_STOCK_UNITS,
@@ -24,6 +25,7 @@ from domus.domain.inventory import (
     stock_units,
     validate_stock_reason,
 )
+from domus.domain.product_metadata import ProductMetadata
 from domus.domain.storage import JsonDocument, validate_identifier
 from domus.domain.task_material_values import MaterialBinding
 from domus.domain.task_values import validate_task_time
@@ -102,6 +104,26 @@ CATALOG_STATEMENTS = (
     "FOREIGN KEY(household_id,reference_id) "
     "REFERENCES inventory_materials(household_id,reference_id)) STRICT",
 )
+
+PRODUCT_METADATA_TABLE = "inventory_product_metadata"
+PRODUCT_METADATA_STATEMENT = (
+    "CREATE TABLE inventory_product_metadata(household_id TEXT NOT NULL, "
+    "product_id TEXT NOT NULL, brand TEXT NOT NULL CHECK(length(brand)<=160), "
+    "description TEXT NOT NULL CHECK(length(description)<=1000), "
+    f"revision INTEGER NOT NULL CHECK(revision BETWEEN 1 AND {MAX_REVISION}), "
+    "PRIMARY KEY(household_id,product_id), FOREIGN KEY(household_id,product_id) "
+    "REFERENCES inventory_products(household_id,product_id)) STRICT"
+)
+
+
+def _metadata(row: sqlite3.Row) -> ProductMetadata:
+    try:
+        if row["revision"] < 1:
+            raise InvalidInput("invalid_product_metadata_revision")
+        return ProductMetadata(row["brand"], row["description"], row["revision"])
+    except InvalidInput:
+        raise StorageFailure("invalid_product_metadata") from None
+
 
 BARCODE_TABLE = "inventory_barcodes"
 BARCODE_STATEMENT = (
@@ -282,6 +304,41 @@ class SQLiteInventory:
             (home, product_id),
         ).fetchone()
         return ReplenishmentPolicy() if row is None else ReplenishmentPolicy(*row)
+
+    def metadata(self, home: str, product_id: str) -> ProductMetadata:
+        row = self.connection.execute(
+            "SELECT brand,description,revision FROM inventory_product_metadata "
+            "WHERE household_id=? AND product_id=?",
+            (home, product_id),
+        ).fetchone()
+        return ProductMetadata() if row is None else _metadata(row)
+
+    def save_metadata(
+        self, home: str, product_id: str, value: ProductMetadata, expected_revision: int
+    ) -> None:
+        if value.revision != expected_revision + 1:
+            raise Conflict("revision_conflict")
+        if expected_revision == 0:
+            changed = self.connection.execute(
+                "INSERT INTO inventory_product_metadata VALUES (?,?,?,?,?) "
+                "ON CONFLICT(household_id,product_id) DO NOTHING",
+                (home, product_id, value.brand, value.description, value.revision),
+            ).rowcount
+        else:
+            changed = self.connection.execute(
+                "UPDATE inventory_product_metadata SET brand=?,description=?,revision=? "
+                "WHERE household_id=? AND product_id=? AND revision=?",
+                (
+                    value.brand,
+                    value.description,
+                    value.revision,
+                    home,
+                    product_id,
+                    expected_revision,
+                ),
+            ).rowcount
+        if changed != 1:
+            raise Conflict("revision_conflict")
 
     def save_replenishment(self, home: str, product_id: str, policy: ReplenishmentPolicy) -> None:
         self.connection.execute(
@@ -622,6 +679,13 @@ def verify_replenishment(connection: sqlite3.Connection) -> None:
     ):
         if minimum % 1_000_000 or target % 1_000_000:
             raise StorageFailure("invalid_replenishment_bounds")
+
+
+def verify_product_metadata(connection: sqlite3.Connection) -> None:
+    for row in connection.execute("SELECT * FROM inventory_product_metadata"):
+        validate_identifier(row["household_id"])
+        validate_identifier(row["product_id"])
+        _metadata(row)
 
 
 def verify_inventory_locations(connection: sqlite3.Connection, *, lifecycle: bool = True) -> None:

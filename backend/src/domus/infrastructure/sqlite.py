@@ -63,6 +63,8 @@ from domus.infrastructure.sqlite_inventory import (
     LOCATION_STATEMENTS,
     LOCATION_TABLES,
     MOVEMENT_HISTORY_STATEMENTS,
+    PRODUCT_METADATA_STATEMENT,
+    PRODUCT_METADATA_TABLE,
     REPLENISHMENT_STATEMENT,
     SQLiteInventory,
 )
@@ -123,7 +125,7 @@ from domus.infrastructure.sqlite_task_schema import (
 )
 from domus.infrastructure.sqlite_tasks import SQLiteTasks
 
-SCHEMA_VERSION = 38
+SCHEMA_VERSION = 39
 APPLICATION_ID = 0x444F4D55
 BASE_STATEMENTS = (
     "CREATE TABLE installation(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
@@ -218,6 +220,7 @@ SCHEMA_STATEMENTS = (
     *SHOPPING_ANNOTATION_STATEMENTS,
     *LOCATION_LIFECYCLE_STATEMENTS,
     PENDING_LOCATION_STATEMENT,
+    PRODUCT_METADATA_STATEMENT,
 )
 BASE_TABLES = {"installation", "households", "receipts", "audit", "outbox"}
 IDENTITY_TABLES = BASE_TABLES | {"members", "household_policy"}
@@ -248,7 +251,8 @@ LOCATION_SCHEMA_TABLES = RETURN_SCHEMA_TABLES | LOCATION_TABLES
 DRAFT_SCHEMA_TABLES = LOCATION_SCHEMA_TABLES | {AUTOMATION_DRAFT_TABLE}
 CONTROL_SCHEMA_TABLES = DRAFT_SCHEMA_TABLES | {AUTOMATION_CONTROL_TABLE}
 BARCODE_SCHEMA_TABLES = CONTROL_SCHEMA_TABLES | {BARCODE_TABLE}
-TABLES = BARCODE_SCHEMA_TABLES | SCHEDULED_AUTOMATION_TABLES
+SCHEDULED_SCHEMA_TABLES = BARCODE_SCHEMA_TABLES | SCHEDULED_AUTOMATION_TABLES
+TABLES = SCHEDULED_SCHEMA_TABLES | {PRODUCT_METADATA_TABLE}
 
 
 def _schema(connection: sqlite3.Connection) -> tuple[tuple[str, str], ...]:
@@ -302,6 +306,7 @@ def _expected_schema(version: int) -> tuple[tuple[str, str], ...]:
             *(SHOPPING_ANNOTATION_STATEMENTS if version >= 37 else ()),
             *(LOCATION_LIFECYCLE_STATEMENTS if version >= 38 else ()),
             *((PENDING_LOCATION_STATEMENT,) if version >= 38 else ()),
+            *((PRODUCT_METADATA_STATEMENT,) if version >= 39 else ()),
         )
         for statement in statements:
             connection.execute(statement)
@@ -590,6 +595,9 @@ class SQLiteDatabase:
                 33: CONTROL_SCHEMA_TABLES,
                 34: CONTROL_SCHEMA_TABLES,
                 35: BARCODE_SCHEMA_TABLES,
+                36: SCHEDULED_SCHEMA_TABLES,
+                37: SCHEDULED_SCHEMA_TABLES,
+                38: SCHEDULED_SCHEMA_TABLES,
             }.get(version, TABLES)
             if application_id != APPLICATION_ID or objects != expected_tables:
                 raise DatabaseRejected("unrelated_database")
@@ -674,6 +682,7 @@ class SQLiteDatabase:
                         *(SHOPPING_ANNOTATION_STATEMENTS if version < 37 else ()),
                         *(LOCATION_LIFECYCLE_STATEMENTS if version < 38 else ()),
                         *((PENDING_LOCATION_STATEMENT,) if version < 38 else ()),
+                        *((PRODUCT_METADATA_STATEMENT,) if version < 39 else ()),
                     )
                     for statement in migration:
                         connection.execute(statement)

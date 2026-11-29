@@ -251,11 +251,12 @@ export function decodeInventoryIntent(value: unknown): InventoryIntent | null {
     const {type} = fields(value, ['type'], ['command', 'productId', 'purchaseId', 'sessionId', 'barcode']);
     if (type === 'barcode') return {type, barcode:canonicalGtin(fields(value, ['type','barcode'], []).barcode)};
     if (type === 'submit') return {type, command: inventoryCommand(fields(value, ['type','command'], []).command)};
-    if (type === 'history' || type === 'shopping-sources') return {type, productId: identifier(fields(value, ['type','productId'], []).productId)};
+    if (type === 'history' || type === 'metadata' || type === 'shopping-sources') return {type, productId: identifier(fields(value, ['type','productId'], []).productId)};
     if (type === 'purchase-receipts') return {type, purchaseId: identifier(fields(value, ['type','purchaseId'], []).purchaseId)};
     if (type === 'purchase-session') return {type, sessionId: identifier(fields(value, ['type','sessionId'], []).sessionId)};
     fields(value, ['type'], []);
     check(type === 'refresh' || type === 'more' || type === 'recover' || type === 'more-history' || type === 'close-history'
+      || type === 'close-metadata' || type === 'retry-original'
       || type === 'purchases' || type === 'more-purchases' || type === 'more-purchase-receipts'
       || type === 'shopping-list' || type === 'more-shopping-list' || type === 'more-shopping-sources'
       || type === 'purchase-sessions' || type === 'more-purchase-sessions');
@@ -555,6 +556,9 @@ export function mountEntry(page: EntryPage): PageMount {
       if (intent?.type === 'refresh') await inventoryController.refresh();
       if (intent?.type === 'more') await inventoryController.more();
       if (intent?.type === 'recover') await inventoryController.recover();
+      if (intent?.type === 'retry-original') await inventoryController.retryOriginal();
+      if (intent?.type === 'metadata') await inventoryController.showMetadata(intent.productId);
+      if (intent?.type === 'close-metadata') inventoryController.closeMetadata();
       if (intent?.type === 'barcode') await inventoryController.showBarcode(intent.barcode);
       if (intent?.type === 'history') await inventoryController.showHistory(intent.productId);
       if (intent?.type === 'more-history') await inventoryController.moreHistory();

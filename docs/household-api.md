@@ -176,6 +176,60 @@ both synthetic fixtures and real offline activations in both HTTP compositions. 
 console exposes restore preparation/activation/resume; local Edge.3 image cases pass. Complete
 deployment and live acceptance remain pending.
 
+## Selected product metadata
+
+The [product metadata companion](../specs/household-inventory-product-metadata.md)
+adds one protected selected read and one action to the existing Inventory
+command endpoint. Legacy catalog, product registration, stock and receipt shapes
+are unchanged; listing products does not query metadata per row.
+
+`GET /api/v1/inventory/products/{product_id}/metadata` requires current
+`household.read`. Its closed response contains `product_id`, `product_name`,
+`may_manage`, `brand`, `description` and string `revision`. A product without a
+metadata record returns empty strings and revision `"0"` without inserting a row.
+Foreign identifiers disclose no product facts.
+
+`POST /api/v1/inventory/commands` accepts this strict new variant, with the
+existing verified context, origin, CSRF and idempotency protections:
+
+```json
+{
+  "action": "inventory.update-product-metadata",
+  "product_id": "existing-household-product",
+  "expected_revision": "0",
+  "changes": {"brand": "Example brand"}
+}
+```
+
+`changes` is a nonempty closed object containing `brand`, `description`, or both.
+An omitted field is preserved; an explicit empty string clears it. Explicit
+nulls and unknown fields are rejected. Brand admits at most 160 Unicode
+codepoints on one line; description admits at most 1,000 and preserves HT, LF
+and CR. Both reject malformed Unicode and other C0, DEL and C1 controls.
+No trimming, Unicode normalization or markup interpretation occurs.
+
+Current `inventory.manage`, household scope and expected metadata revision are
+rechecked in the writer transaction. Revisions range from `"0"` through the
+shared signed-64-bit ceiling, with each real change adding one. A stale writer
+receives `revision_conflict`. A new identical save receives
+`inventory_product_metadata_unchanged`; it creates no revision, receipt, audit,
+outbox entry or stock effect. An exhausted changed revision receives
+`inventory_product_metadata_revision_exhausted`.
+
+The original receipt result contains only `product_id`, `brand`, `description`
+and the new string `revision`. Field presence is part of the command fingerprint.
+Exact original-key replay returns that immutable result under current authority,
+even after later edits. Different content or field presence conflicts. Query
+`GET /api/v1/inventory/requests/inventory.update-product-metadata/{key}` before
+explicitly retrying an unconfirmed save; a missing original never causes an
+automatic resend. A restored historical original is reported without reenacting
+the change. A result is not a substitute for a fresh protected details read.
+
+Schema 39 stores nondefault metadata separately from product identity and stock.
+The migration preserves every original column and row from genuine schema
+38, 37, 30 and 20 fixtures. The [qualification record](evidence/product-metadata-qualification.md)
+distinguishes local source checks from immutable image and installed Edge gates.
+
 ## Manual local barcode lookup
 
 Inventory accepts manually entered ASCII GTIN-8, GTIN-12, GTIN-13 and GTIN-14

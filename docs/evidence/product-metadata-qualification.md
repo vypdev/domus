@@ -1,0 +1,58 @@
+# Product metadata qualification
+
+Issue [#159](https://github.com/vypdev/domus/issues/159) and draft
+[PR #184](https://github.com/vypdev/domus/pull/184) implement the twelve cases of
+the [owning companion](../../specs/household-inventory-product-metadata.md).
+Qualification is in progress. The implementation is not accepted until the
+complete same-head CI, substantive review, both actual CPU images, immutable
+installed Edge journeys, normal merge and destination checks are complete.
+
+The maintainer explicitly authorized recovery of the exact branch from accepted
+`develop` commit `14451c596ebe4d15ef902702c3005e5bbb851fd0` after native branch
+preparation failed. The diagnostic is recorded in
+[Copilot #1004](https://github.com/vypdev/copilot/issues/1004#issuecomment-7249843072).
+This records a publication-method exception; it does not qualify product gates.
+
+Metadata is separate from product identity and stock. Optional literal brand
+and description use their own optimistic revision, with absent data at revision
+zero and no default row. The existing Inventory dispatcher, journal and atomic
+command owner handle writes and original recovery. No stock movement or demand
+is created. The exact published `@vypdev/ha-ui` cohort remains `0.1.0-next.5`.
+
+| Owning cases | Executable evidence |
+|---|---|
+| C01, C02 | `tests/backend/test_product_metadata.py` and `test_product_metadata_http.py` cover Unicode, literal bounds, controls, wrong types and both strict HTTP compositions. `frontend/tests/product-metadata.test.ts` covers correctable drafts, exact field presence and inert rendering. |
+| C03, C04 | Backend real SQLite commands check absence without writes, changed-only/clear revisions and atomic receipt/audit/outbox effects. Eight injected failures follow actual new/existing metadata, receipt, audit or outbox writes; rollback restores all evidence. |
+| C05, C06 | Independent writer connections race at one revision and original key. Replay preserves immutable results and presence fingerprints. The form requires deliberate review and keeps later input independent from recovered receipts. |
+| C07, C08 | Current authorization and transaction-time revocation, household isolation, strict old DTOs and lazy selected reads are exercised in both HTTP adapters. Controller and page integration cases fence canceled reads, retired ownership and pending original commands. |
+| C09 | Genuine schema-20/30/37/38 inputs preserve all original columns/rows, including previous location history. Migration failure restores original bytes. Restart and compatible snapshot activation retain metadata and historical original results without reenactment. |
+| C10, C11 | `frontend/tests/e2e/product-metadata.spec.ts` adds four complete native/standalone and EN/ES source journeys, keyboard desktop and touch at 390px. They check maximum supplementary values, omitted CRLF description, independent product drafts, actual competing writes, lost successful replies, deliberate recovery, clear/no-op, both themes and restart. The built catalog adds fifteen state, keyboard and mobile journeys. |
+| C12 | `tests/containers/test_product_metadata_image.py` selects genuine 20/30/37/38 inputs in each actual CPU image, with restart and snapshot/original recovery. Actual image execution and installed Edge acceptance remain pending. |
+
+Local frontend validation passes 2,383 tests, retaining all prior scenarios, with
+100% statements, branches, functions and lines globally and in every authored
+runtime module. The four new source-browser journeys pass exactly once, with
+zero skips, retries, unexpected or flaky results. Those observations qualify the
+local built source, not a frozen installed candidate. Backend full coverage,
+complete source/catalog inventories and both architecture campaigns remain
+separate gates until their original reports are qualified.
+
+The genuine schema-38 fixture was captured and reproduced byte for byte using
+the unchanged installed Edge.98 wheel. Before any product import, its generator
+checks the accepted wheel digest and all 251 installed Python files against the
+accepted source. The public synthetic fixture retains three locations, four
+paired transfers and six genuine schema-38 lifecycle operations. No current
+schema was downgraded to manufacture this evidence. Existing schema-20/30/37
+fixtures and older image recipes remain intact; a separate immutable schema-38
+recipe pins the actual previous source and archive.
+
+The first browser attempt exposed a real integration error: the editor listened
+for `ha-value-changed` while the published controls emit `ha-value-request`.
+Both fields now use the actual public event, and the complete four-way source
+journey verifies native input reaches the protected command. Separate regressions
+fence retained controls against a newly verified member or product, preserve
+later focus and keep the selected product named during initial loading.
+
+The [machine-readable record](product-metadata.json) keeps completed local
+observations separate from pending image, review and installed evidence. No
+Stable or distribution publication is claimed or authorized here.

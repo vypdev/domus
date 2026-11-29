@@ -30,7 +30,7 @@ from domus.entrypoints.http import CSRFResponse, SessionResponse
 from domus.entrypoints.http_contract import ErrorResponse, StrictModel
 from domus.entrypoints.http_errors import (
     CALENDAR_RANGE_GUIDANCE,
-    SHOPPING_ANNOTATION_GUIDANCE,
+    INPUT_GUIDANCE,
     classify,
 )
 from domus.entrypoints.ingress_boundary import require_ingress_source
@@ -79,7 +79,7 @@ def _error(status: int, code: str, correlation: str) -> Response:
                 if uncertain
                 else "The request was not accepted. No household change was made."
             ),
-            "action_required": SHOPPING_ANNOTATION_GUIDANCE.get(code)
+            "action_required": INPUT_GUIDANCE.get(code)
             or (
                 CALENDAR_RANGE_GUIDANCE
                 if code == "invalid_calendar_range"

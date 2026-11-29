@@ -1,0 +1,53 @@
+{
+  "status": "Implementation and local qualification in progress; not accepted",
+  "issue": 159,
+  "pullRequest": 184,
+  "specification": "specs/household-inventory-product-metadata.md",
+  "acceptedBase": "14451c596ebe4d15ef902702c3005e5bbb851fd0",
+  "caseIDs": [
+    "household-inventory-product-metadata-C01", "household-inventory-product-metadata-C02",
+    "household-inventory-product-metadata-C03", "household-inventory-product-metadata-C04",
+    "household-inventory-product-metadata-C05", "household-inventory-product-metadata-C06",
+    "household-inventory-product-metadata-C07", "household-inventory-product-metadata-C08",
+    "household-inventory-product-metadata-C09", "household-inventory-product-metadata-C10",
+    "household-inventory-product-metadata-C11", "household-inventory-product-metadata-C12"
+  ],
+  "storageSchema": 39,
+  "sharedUICohort": "0.1.0-next.5",
+  "localSourceChecks": {
+    "focusedBackendPolicyAndStorageTests": 182,
+    "focusedBackendHTTPTests": 46,
+    "frontendTests": 2383,
+    "frontendAuthoredRuntimeModules": 125,
+    "allFourFrontendCoverageMetricsGlobalAndEveryFile": 100,
+    "focusedSourceBrowserJourneys": 4,
+    "sourceBrowserModes": ["native", "standalone"],
+    "sourceBrowserLocales": ["en", "es"],
+    "sourceBrowserRetriesSkipsUnexpectedAndFlaky": 0,
+    "backendFullCoverageQualified": false,
+    "completeSourceBrowserInventoryQualified": false,
+    "completeCatalogInventoryQualified": false,
+    "genuineMigrationSourceSchemas": [20, 30, 37, 38]
+  },
+  "genuinePreviousSchema": {
+    "schema": 38,
+    "producerVersion": "0.0.0-edge.98",
+    "producerSource": "2263646e179b493c7792b0e1e6378c9be3d7dfec",
+    "wheelSHA256": "3c39409543114a069c3c74499736441023cf3a4eb35d6cf4398b43468f188a90",
+    "installedPythonFilesMatchedBeforeProductImport": 251,
+    "fixtureSHA256": "ce2c3670f68d503fcec7ad439aca7e77fb01b30d58a502e80c3ba0148d1e9458",
+    "freshSQLAndProvenanceReproductionByteEqual": true,
+    "pairedTransfers": 4,
+    "originalSchema38LifecycleOperations": 6,
+    "scope": "Public synthetic fixture captured through unchanged previous producer; not private HA owner state"
+  },
+  "pendingGates": [
+    "Complete local backend/source/catalog qualification and independent coverage audits",
+    "Full same-head CI on self-hosted runners",
+    "Both actual CPU image matrices including all 126 household browser journeys",
+    "Complete substantive same-head review with no valid findings",
+    "Immutable Edge candidate and installed native/standalone acceptance",
+    "Normal merge, exact destination CI and Branch Sync, native issue closure"
+  ],
+  "scope": "Local source observations only. No immutable metadata package, image, installed, merge, Stable or distribution acceptance claimed."
+}

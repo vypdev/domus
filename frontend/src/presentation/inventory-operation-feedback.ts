@@ -48,7 +48,8 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
       ? 'historical' : movement ? MOVEMENT_SAVED[movement.action] : saved.shoppingAction
         ? SHOPPING_SAVED[saved.shoppingAction] : saved.barcodeSaved
           ? saved.barcodeSaved.linked ? 'barcodeLinkedSaved' : 'barcodeRemovedSaved'
-          : saved.replenishmentSaved ? 'replenishmentSaved' : saved.locationSaved ? 'locationSaved'
+          : saved.metadataSaved ? 'productMetadataSaved'
+            : saved.replenishmentSaved ? 'replenishmentSaved' : saved.locationSaved ? 'locationSaved'
             : saved.locationChanged ? LOCATION_SAVED[saved.locationChanged.action] : 'registered')}
       ${saved.barcodeSaved ? html`<code>${saved.barcodeSaved.barcode}</code>` : nothing}
       ${movement ? html`${language === 'es' ? movement.quantity.replace('.', ',') : movement.quantity} ${text(inventoryUnitMessage(movement.unit, movement.quantity))}` : nothing}</p>

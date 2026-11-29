@@ -132,6 +132,16 @@ class BarcodeLookup:
 
 
 @dataclass(frozen=True, slots=True)
+class ProductMetadataView:
+    product_id: str
+    product_name: str
+    may_manage: bool
+    brand: str
+    description: str
+    revision: str
+
+
+@dataclass(frozen=True, slots=True)
 class InstallationLowStock:
     transactions: Transactions
     scope: MaintenanceScope
@@ -413,6 +423,22 @@ class InventoryQueries:
     scope: MaintenanceScope
     human: HumanIdentity
     cursors: TaskCursors
+
+    def metadata(self, product_id: str) -> ProductMetadataView:
+        with self.store.read() as unit:
+            home, grants, _ = self._access(unit, "inventory-product-metadata-v1", 1, product_id)
+            product = unit.inventory.product(home, product_id)
+            if product is None:
+                raise NotFound("inventory_product_missing")
+            value = unit.inventory.metadata(home, product_id)
+            return ProductMetadataView(
+                product_id,
+                product.name,
+                grants.manage,
+                value.brand,
+                value.description,
+                str(value.revision),
+            )
 
     def barcode(self, value: str) -> BarcodeLookup:
         canonical = canonical_gtin(value)

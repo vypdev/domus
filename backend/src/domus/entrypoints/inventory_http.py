@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.params import Depends
-from pydantic import Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from domus.application.inventory import CatalogAction
 from domus.application.inventory_queries import (
@@ -13,6 +13,7 @@ from domus.application.inventory_queries import (
     InventoryView,
     MovementHistory,
     PhysicalReceiptsView,
+    ProductMetadataView,
     PurchaseSessionDetail,
     PurchaseSessionsView,
     PurchasesView,
@@ -24,6 +25,13 @@ from domus.application.shopping_annotations import (
 )
 from domus.application.shopping_list import ShoppingAttention, ShoppingListView, ShoppingSourcesView
 from domus.domain.inventory import MAX_LOCATION_NAME, MAX_STOCK_REASON, BaseUnit
+from domus.domain.product_metadata import (
+    MAX_PRODUCT_BRAND,
+    MAX_PRODUCT_DESCRIPTION,
+    ProductMetadataChanges,
+    product_brand,
+    product_description,
+)
 from domus.domain.shopping import (
     MAX_PURCHASE_STORE_NAME,
     MAX_SESSION_ITEMS,
@@ -55,6 +63,60 @@ class ProductBody(StrictModel):
     action: Literal["inventory.register-product"]
     name: str = Field(min_length=1, max_length=160)
     base_unit: Annotated[BaseUnit, Field(strict=False)]
+
+
+class ProductMetadataChangesBody(StrictModel):
+    model_config = ConfigDict(json_schema_extra={"minProperties": 1})
+    brand: Annotated[
+        str,
+        Field(
+            description=(
+                "Optional literal brand; omission preserves it and an empty string clears it. "
+                "At most 160 Unicode codepoints on one line; no C0, DEL, C1 or malformed Unicode."
+            ),
+            json_schema_extra={
+                "maxLength": MAX_PRODUCT_BRAND,
+                "pattern": (
+                    r"^(?:[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]"
+                    r"|[\ud800-\udbff][\udc00-\udfff])*$"
+                ),
+            },
+        ),
+    ] = ""
+    description: Annotated[
+        str,
+        Field(
+            description=(
+                "Optional literal plain text; omission preserves it and an empty string clears "
+                "it. At most 1,000 Unicode codepoints. HT, LF and CR are preserved; other C0, "
+                "DEL, C1 and malformed Unicode are rejected."
+            ),
+            json_schema_extra={
+                "maxLength": MAX_PRODUCT_DESCRIPTION,
+                "pattern": (
+                    r"^(?:[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ud800-\udfff]"
+                    r"|[\ud800-\udbff][\udc00-\udfff])*$"
+                ),
+            },
+        ),
+    ] = ""
+
+    @field_validator("brand", mode="before")
+    @classmethod
+    def validate_brand(cls, value: object) -> str:
+        return product_brand(value)
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def validate_description(cls, value: object) -> str:
+        return product_description(value)
+
+
+class ProductMetadataBody(StrictModel):
+    action: Literal["inventory.update-product-metadata"]
+    product_id: Identifier
+    expected_revision: str = Field(pattern=r"^(?:0|[1-9][0-9]{0,18})$")
+    changes: ProductMetadataChangesBody
 
 
 class LocationBody(StrictModel):
@@ -249,6 +311,7 @@ class ReturnReceiptBody(ReceiptCorrectionBody):
 
 CatalogBody = Annotated[
     ProductBody
+    | ProductMetadataBody
     | LinkBarcodeBody
     | RemoveBarcodeBody
     | LocationBody
@@ -302,6 +365,12 @@ def create_inventory_router(
         return (
             context(request).inventory().history(product_id, limit=query.limit, cursor=query.cursor)
         )
+
+    @router.get("/products/{product_id}/metadata", response_model=ProductMetadataView)
+    def metadata(
+        request: Request, product_id: Identifier, query: Annotated[_EmptyQuery, Query()]
+    ) -> ProductMetadataView:
+        return context(request).inventory().metadata(product_id)
 
     @router.get("/purchases", response_model=PurchasesView)
     def purchases(request: Request, query: Annotated[PageQuery, Query()]) -> PurchasesView:
@@ -389,6 +458,17 @@ def create_inventory_router(
         inventory, key = context(request).inventory_commands, _key(request)
         if isinstance(body, ProductBody):
             receipt = inventory.register(key, body.name, body.base_unit)
+        elif isinstance(body, ProductMetadataBody):
+            fields = body.changes.model_fields_set
+            receipt = inventory.update_product_metadata(
+                key,
+                body.product_id,
+                int(body.expected_revision),
+                ProductMetadataChanges(
+                    brand=body.changes.brand if "brand" in fields else None,
+                    description=body.changes.description if "description" in fields else None,
+                ),
+            )
         elif isinstance(body, LinkBarcodeBody):
             receipt = inventory.link_barcode(key, body.barcode, body.product_id)
         elif isinstance(body, RemoveBarcodeBody):
