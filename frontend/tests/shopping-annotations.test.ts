@@ -31,7 +31,7 @@ function storage() {
     removeItem:vi.fn((key:string) => {values.delete(key);})};
 }
 function server(): InventoryServer {
-  return {read:() => read(report), barcode:vi.fn(), history:vi.fn(), purchases:vi.fn(), purchaseReceipts:vi.fn(),
+  return {metadata:vi.fn(), read:() => read(report), barcode:vi.fn(), history:vi.fn(), purchases:vi.fn(), purchaseReceipts:vi.fn(),
     purchaseSessions:vi.fn(), purchaseSession:vi.fn(), shoppingList:vi.fn(), shoppingSources:vi.fn(),
     send:vi.fn(() => read(saved)), original:vi.fn(() => read(null))};
 }

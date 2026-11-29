@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.0.0-edge.105
+
+- Let Refresh product details recover current Inventory before rereading the selected product after an unavailable catalog read.
+- Retain drafts, require current access before writes and never resend a save during read recovery.
+- Retain schema 39 and all product, stock and original-operation history.
+
+## 0.0.0-edge.104
+
+- Keep a generic completed-save confirmation when current Inventory access changes, while closing product and receipt details.
+- Restore access and refresh to read current details without repeating the save.
+- Retain schema 39 and all product, stock and original-operation history.
+
+## 0.0.0-edge.103
+
+- Require explicit review when restored product details differ from a dirty draft baseline, even if the revision is unchanged.
+- Preserve later input and untouched fields through historical original recovery; clean editors adopt current values.
+- Retain schema 39 and all product, stock and original-operation history.
+
+## 0.0.0-edge.102
+
+- Enable original-save retry only with current management access, retaining the request and explicit read recovery after an unavailable inventory refresh.
+- Reject trailing line terminators in published metadata product identifier schemas, matching runtime validation.
+- Preserve schema 39, product details and all stock and original-operation history.
+
+## 0.0.0-edge.101
+
+- Publish optional product-change fields without empty-string defaults, so schema-driven clients preserve omitted values.
+- Keep explicit clear, literal field validation, revision checks and original-operation recovery unchanged.
+- Retain schema 39 and existing product, stock and history data.
+
+## 0.0.0-edge.100
+
+- Keep Brand on one line by rejecting Unicode line and paragraph separators while retaining the invalid draft for correction.
+- Publish the exact signed-64-bit metadata revision range and strict single-line brand schema.
+- Retain schema 39, existing product details and all stock and original-operation history.
+
+## 0.0.0-edge.99
+
+- Read and edit optional product brand and plain-text description from Inventory.
+- Preserve independent drafts, untouched description line endings and deliberate concurrent-change review.
+- Recover an unconfirmed original save without an automatic resend or a duplicate change.
+- Upgrade to schema 39 while preserving product, location, stock and original-operation history; retain the prior app and its compatible cold data for rollback.
+
 ## 0.0.0-edge.98
 
 - Keep independent new-location and rename drafts through a failed inventory refresh.

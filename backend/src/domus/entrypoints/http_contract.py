@@ -4,6 +4,26 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domus.domain.identity import MAX_REVISION
+
+
+def revision_pattern(*, allow_zero: bool) -> str:
+    # JSON Schema applies a numeric maximum to numbers only. For a decimal
+    # string, match shorter values and each prefix that first falls below the limit.
+    maximum = str(MAX_REVISION)
+    alternatives = ["0"] if allow_zero else []
+    alternatives.extend((f"[1-9][0-9]{{0,{len(maximum) - 2}}}", maximum))
+    for index, digit in enumerate(maximum):
+        first_digit = 1 if index == 0 else 0
+        last_digit = int(digit) - 1
+        if first_digit <= last_digit:
+            remaining = len(maximum) - index - 1
+            alternatives.append(
+                f"{maximum[:index]}[{first_digit}-{last_digit}][0-9]{{{remaining}}}"
+            )
+    return "^(?:" + "|".join(alternatives) + ")$"
+
+
 PositiveRevision = Annotated[
     int,
     Field(

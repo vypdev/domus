@@ -27,7 +27,7 @@ def workflow() -> dict:
     return yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
 
-@pytest.mark.parametrize("version", [34, 37])
+@pytest.mark.parametrize("version", [34, 37, 38])
 @pytest.mark.parametrize("mode", ["normal", "flag", "environment"])
 def test_historical_capture_refuses_overwrite_and_optimization_before_io(tmp_path, version, mode):
     """C06: capture must retain its checks and never replace published fixture inputs."""
@@ -35,7 +35,7 @@ def test_historical_capture_refuses_overwrite_and_optimization_before_io(tmp_pat
     repository.mkdir()
     destination = tmp_path / "outputs"
     destination.mkdir()
-    name = "v34-barcode-upgrade-source" if version == 34 else "v37-storage-location-source"
+    name = "v34-barcode-upgrade-source" if version == 34 else f"v{version}-storage-location-source"
     original = {
         name + ".sql": b"Existing synthetic fixture\n",
         name + ".provenance.json": b"Existing synthetic provenance\n",
@@ -48,7 +48,7 @@ def test_historical_capture_refuses_overwrite_and_optimization_before_io(tmp_pat
         / (
             "generate_v34_barcode_source.py"
             if version == 34
-            else "generate_v37_storage_location_source.py"
+            else f"generate_v{version}_storage_location_source.py"
         )
     )
     environment = {key: value for key, value in os.environ.items() if key in {"PATH", "TMPDIR"}}
@@ -88,7 +88,10 @@ def test_historical_capture_refuses_overwrite_and_optimization_before_io(tmp_pat
 
 
 @pytest.mark.parametrize("failure", ["wheel", "installed-code"])
-def test_historical_wheel_capture_rejects_unverified_runtime_before_import(tmp_path, failure):
+@pytest.mark.parametrize("version", [37, 38])
+def test_historical_wheel_capture_rejects_unverified_runtime_before_import(
+    tmp_path, failure, version
+):
     """Reject provenance mismatches before a selected package initializer can execute."""
     runtime = tmp_path / "unverified-runtime"
     package = runtime / "domus"
@@ -108,12 +111,12 @@ def test_historical_wheel_capture_rejects_unverified_runtime_before_import(tmp_p
         from pathlib import Path
         from unittest.mock import patch
 
-        script, root, wheel, destination, work, failure = sys.argv[1:]
+        script, root, wheel, destination, work, failure, version = sys.argv[1:]
         namespace = runpy.run_path(script)
         expected = b'# Verified historical initializer.\\n'
         blob = hashlib.sha1(b'blob ' + str(len(expected)).encode() + b'\\0' + expected).hexdigest()
         wheel_digest = hashlib.sha256(Path(wheel).read_bytes()).hexdigest()
-        artifact = {"storageSchema": 37,
+        artifact = {"storageSchema": int(version),
             "wheelSHA256": "0" * 64 if failure == "wheel" else wheel_digest}
         def metadata(command, **kwargs):
             if command == ["git", "show", namespace["BASE"] + ":addon-edge/artifact.json"]:
@@ -130,12 +133,13 @@ def test_historical_wheel_capture_rejects_unverified_runtime_before_import(tmp_p
             sys.executable,
             "-c",
             harness,
-            str(ROOT / "tests/fixtures/sqlite/generate_v37_storage_location_source.py"),
+            str(ROOT / f"tests/fixtures/sqlite/generate_v{version}_storage_location_source.py"),
             str(ROOT),
             str(wheel),
             str(destination),
             str(work),
             failure,
+            str(version),
         ],
         capture_output=True,
         text=True,
@@ -353,6 +357,7 @@ def test_new_runtime_sources_require_an_explicit_coverage_scope() -> None:
         "frontend/stories/tasks.stories.ts",
         "frontend/stories/automation-daily.stories.ts",
         "frontend/stories/shopping.stories.ts",
+        "frontend/stories/product-metadata.stories.ts",
         "frontend/playwright.config.ts",
         "frontend/playwright.entry.config.ts",
         "frontend/vite.config.ts",
@@ -556,7 +561,7 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
         "playwright.entry.config.ts tests/e2e/administration.spec.ts tests/e2e/tasks.spec.ts"
         " tests/e2e/workspace-navigation.spec.ts tests/e2e/shopping-annotations.spec.ts"
         " tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/sign-in-recovery.spec.ts"
-        in actual["run"]
+        " tests/e2e/product-metadata.spec.ts" in actual["run"]
     )
     assert actual["run"].startswith(
         'lockf -k -t 600 "${HOME:?}/.cache/domus-ci/entry-browser.lock" '
@@ -569,10 +574,10 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
     audit = next(
         step
         for step in steps
-        if step.get("name") == "Require all 122 actual-image household journeys"
+        if step.get("name") == "Require all 126 actual-image household journeys"
     )
     assert all(field in audit["run"] for field in ["expected", "unexpected", "skipped", "flaky"])
-    assert "expected']==122" in audit["run"]
+    assert "expected']==126" in audit["run"]
     cleanup = next(
         step for step in steps if step.get("name") == "Require no surviving image browser fixtures"
     )
@@ -602,6 +607,31 @@ def test_both_cpu_images_require_and_retire_the_actual_schema36_rollback_pair() 
     assert steps.index(build) < steps.index(verify)
     cleanup = next(step for step in steps if step.get("name") == "Remove this job's image tags")
     assert "schema35 schema36" in cleanup["run"]
+
+
+def test_both_cpu_images_require_and_retire_the_previous_schema38_application() -> None:
+    steps = workflow()["jobs"]["containers"]["steps"]
+    build = next(
+        step
+        for step in steps
+        if step.get("name") == "Build the immutable previous schema-38 application"
+    )
+    assert '--platform "$DOCKER_DEFAULT_PLATFORM"' in build["run"]
+    assert '-t "$DOMUS_IMAGE_PREFIX:schema38" tests/fixtures/schema38-app' in build["run"]
+    verify = next(
+        step for step in steps if step.get("name") == "Verify the real image, listener and cleanup"
+    )
+    assert verify["env"]["DOMUS_SCHEMA38_IMAGE"] == "${{ env.DOMUS_IMAGE_PREFIX }}:schema38"
+    assert steps.index(build) < steps.index(verify)
+    cleanup = next(step for step in steps if step.get("name") == "Remove this job's image tags")
+    assert "schema37 schema38" in cleanup["run"]
+    recipe = (ROOT / "tests/fixtures/schema38-app/Dockerfile").read_text()
+    assert recipe.count("DOMUS_SOURCE_COMMIT=2263646e179b493c7792b0e1e6378c9be3d7dfec") == 2
+    assert (
+        "DOMUS_SOURCE_SHA256=1b8c9b23de5b7ed29d915d7a425b8d9ff5c5fa7aefae84218327d1df92ce6744"
+        in recipe
+    )
+    assert "BUILD_VERSION=0.0.0-edge.98" in recipe
 
 
 def test_both_cpu_images_require_the_immutable_schema9_application_rollback_pair() -> None:

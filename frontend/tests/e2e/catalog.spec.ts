@@ -9,6 +9,84 @@ import type {DomusAutomationDaily} from '../../src/presentation/domus-automation
 
 const origin = 'http://127.0.0.1:56173';
 
+const metadataUrl=(example:string,locale:string,deployment:string)=>origin
+  +'/iframe.html?id=domus-product-metadata--'+example+'&viewMode=story&args='
+  +encodeURIComponent(`language:${locale};deployment:${deployment}`);
+
+for(const example of ['default','reader','read-only','loading','empty','unavailable','uncertain','missing-original','saved-unavailable','long-text','spanish']){
+  test('product metadata catalog '+example+' preserves current access and literal fields',async({page})=>{
+    const errors:string[]=[],unexpected:string[]=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.route('**/*',route=>{
+      const target=new URL(route.request().url());
+      if(target.origin!==origin||target.pathname.includes('/api/')){unexpected.push(target.pathname);return route.abort();}
+      return route.continue();
+    });
+    for(const locale of ['en','es'])for(const deployment of ['native','standalone']){
+      await page.goto(metadataUrl(example,locale,deployment));
+      const editor=page.locator('domus-product-metadata');
+      await expect(editor.getByRole('heading',{name:locale==='es'?'Detalles del producto':'Product details',exact:true})).toBeVisible();
+      await expect(editor.getByRole('heading',{name:'Fictional soap',exact:true})).toBeVisible();
+      const brand=editor.getByRole('textbox',{name:locale==='es'?'Marca (opcional)':'Brand (optional)',exact:true});
+      const description=editor.getByRole('textbox',{name:locale==='es'?'Descripción (opcional)':'Description (optional)',exact:true});
+      const save=editor.getByRole('button',{name:locale==='es'?'Guardar cambios':'Save changes',exact:true});
+      if(['loading','unavailable','saved-unavailable'].includes(example)){
+        await expect(brand).toHaveCount(0);await expect(description).toHaveCount(0);await expect(save).toHaveCount(0);
+      }else{
+        await expect(brand).toHaveValue(example==='empty'?'':example==='long-text'?'🧼'.repeat(160):'Fictional brand');
+        await expect(description).toHaveValue(example==='empty'?'':example==='long-text'?'🧼'.repeat(1000):'Storage notes\nKeep the label: <b>plain text</b>\t🧼');
+        if(['reader','read-only'].includes(example)){
+          await expect(brand).toHaveJSProperty('readOnly',true);await expect(description).toHaveJSProperty('readOnly',true);
+          await expect(save).toHaveCount(0);
+        }else await expect(save).toBeDisabled();
+      }
+      if(example==='missing-original')await expect(page.locator('domus-inventory').getByRole('button',{
+        name:locale==='es'?'Reintentar el guardado original':'Retry the original save',exact:true})).toBeEnabled();
+      if(example==='saved-unavailable')await expect(page.locator('domus-inventory').getByText(
+        locale==='es'?'Detalles del producto guardados.':'Product details saved.',{exact:true})).toBeVisible();
+      await expect(editor.locator('b')).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);expect(unexpected).toEqual([]);
+  });
+}
+
+for(const locale of ['en','es'])test('product metadata catalog keyboard submits one changed field in '+locale,async({page})=>{
+  await page.goto(metadataUrl('default',locale,'native'));
+  const editor=page.locator('domus-product-metadata');
+  const brand=editor.getByRole('textbox',{name:locale==='es'?'Marca (opcional)':'Brand (optional)',exact:true});
+  await editor.evaluate(element=>{
+    const state=window as unknown as {metadataIntents:unknown[]};state.metadataIntents=[];
+    element.addEventListener('domus-inventory-intent',event=>state.metadataIntents.push((event as CustomEvent).detail));
+  });
+  await brand.fill('Fictional keyboard brand');
+  const save=editor.getByRole('button',{name:locale==='es'?'Guardar cambios':'Save changes',exact:true});
+  await expect(save).toBeEnabled();await save.focus();await page.keyboard.press('Enter');
+  await expect.poll(()=>page.evaluate(()=>(window as unknown as {metadataIntents:unknown[]}).metadataIntents)).toEqual([
+    {type:'submit',command:{action:'inventory.update-product-metadata',product_id:'fictional-soap',expected_revision:'1',changes:{brand:'Fictional keyboard brand'}}},
+  ]);
+});
+
+test.describe('product metadata mobile catalog',()=>{
+  test.use({hasTouch:true,viewport:{width:390,height:844}});
+  for(const locale of ['en','es'])test('literal fields and touch actions remain readable in both themes in '+locale,async({page},info)=>{
+    for(const colorScheme of ['light','dark'] as const){
+      await page.emulateMedia({colorScheme,reducedMotion:'reduce'});
+      await page.goto(metadataUrl('long-text',locale,'standalone'));
+      const editor=page.locator('domus-product-metadata');
+      const brand=editor.getByRole('textbox',{name:locale==='es'?'Marca (opcional)':'Brand (optional)',exact:true});
+      const description=editor.getByRole('textbox',{name:locale==='es'?'Descripción (opcional)':'Description (optional)',exact:true});
+      await expect(brand).toHaveValue('🧼'.repeat(160));await expect(description).toHaveValue('🧼'.repeat(1000));
+      expect(await readableContrast(editor.locator('h4'))).toBeGreaterThanOrEqual(4.5);
+      expect(await readableContrast(editor.locator('vyp-ha-field [part="help"]'))).toBeGreaterThanOrEqual(4.5);
+      const refresh=editor.getByRole('button',{name:locale==='es'?'Actualizar detalles del producto':'Refresh product details',exact:true});
+      expect((await refresh.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await refresh.tap();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await page.screenshot({path:info.outputPath(`product-metadata-${locale}-${colorScheme}.png`),fullPage:true});
+    }
+  });
+});
+
 test.describe('sign-in recovery catalog', () => {
   test.use({hasTouch:true,viewport:{width:390,height:844}});
   for (const locale of ['en','es'] as const) test('localized recovery is readable and deliberate in ' + locale, async ({page}) => {

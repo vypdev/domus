@@ -17,6 +17,7 @@ import type {InventoryError, InventoryState} from '../application/inventory-cont
 import {BASE_UNITS, STOCK_REASON_LIMIT, adjustmentQuantity, canonicalGtin, intakeQuantity, policyQuantity, stockUnits} from '../domain/inventory';
 import type {BaseUnit, MovementHistory, ProductStock, ReplenishmentRevision, StockMovement, StockTotals} from '../domain/inventory';
 import './domus-storage-locations';
+import './domus-product-metadata';
 import {taskText} from '../domain/tasks';
 import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
@@ -26,9 +27,9 @@ import type {ShoppingListIntent} from './domus-shopping-list';
 import {instant} from './messages';
 import type {Language} from './messages';
 
-export type InventoryIntent = {readonly type: 'refresh' | 'more' | 'recover' | 'more-history' | 'close-history'}
+export type InventoryIntent = {readonly type: 'refresh' | 'more' | 'recover' | 'more-history' | 'close-history' | 'close-metadata' | 'retry-original'}
   | {readonly type: 'barcode'; readonly barcode: string}
-  | {readonly type: 'history'; readonly productId: string}
+  | {readonly type: 'history' | 'metadata'; readonly productId: string}
   | ShoppingIntent | ShoppingListIntent;
 
 const QUANTITY_ERRORS = new Set<InventoryError>([
@@ -172,7 +173,7 @@ export class DomusInventory extends LitElement {
         if (this.barcodeDraft === '') this.barcodeDraft = result.barcodeSaved.barcode;
       } else if (result.replenishmentSaved) this.policyEditor = null;
       else if (result.movement === null) {
-        if (!result.shoppingAction && !result.locationSaved && !result.locationChanged) {
+        if (!result.shoppingAction && !result.locationSaved && !result.locationChanged && !result.metadataSaved) {
           this.nameDraft = ''; this.registrationResetPending = true;
         }
       }
@@ -628,6 +629,7 @@ export class DomusInventory extends LitElement {
         <p>${this.text('outstandingPurchase')} · ${this.quantity(product.outstandingPurchase)} ${this.text(product.unit)}</p>
         <p>${this.text('shoppingNeeded')} · ${this.quantity(product.shoppingNeeded)} ${this.text(product.unit)}</p>`}
       <div class="actions">
+        ${this.button('productDetails', () => this.intent({type:'metadata', productId:product.id}), busy)}
         ${manage && barcode?.mayManage && barcode.product === null ? html`<vyp-ha-button
           .state=${buttonState({label: this.text('barcodeLink') + ' ' + product.name, variant: 'outlined'})}
           ?disabled=${blocked} @ha-press-request=${() => this.beginBarcodeReview(product.id, product.name, null)}></vyp-ha-button>` : nothing}
@@ -640,6 +642,15 @@ export class DomusInventory extends LitElement {
       ${manage && this.selected === product.id ? this.intake(product, blocked) : nothing}
       ${manage && editor?.productId === product.id ? this.policyForm(product, editor, blocked) : nothing}
     </article>`;
+  }
+
+  private closeMetadata(scope: string, productId: string): void {
+    const selected = this.view?.metadata;
+    if (this.view?.scope.key !== scope || selected?.productId !== productId
+        || (this.view.busy && !selected.loading)) return;
+    this.intent({type:'close-metadata'});
+    const product = this.renderRoot.querySelector<HTMLElement>('#' + CSS.escape('product-' + selected.productId));
+    (product ?? this.renderRoot.querySelector<HTMLElement>('.inventory-actions vyp-ha-button'))?.focus();
   }
 
   protected render() {
@@ -657,7 +668,9 @@ export class DomusInventory extends LitElement {
             this.renderRoot.querySelector<HTMLElement>('article[id="product-' + saved.productId + '"]')?.focus();
           }}>${this.text('viewProduct')}</a>` : nothing)}
       <div class="actions inventory-actions">${this.button('refresh', () => this.intent({type:'refresh'}), busy)}
-        ${pending ? this.button('recover', () => this.intent({type:'recover'}), busy) : nothing}</div>
+        ${pending ? this.button('recover', () => this.intent({type:'recover'}), busy) : nothing}
+        ${pending && view.originalMissing ? this.button('retryMetadataOriginal', () => this.intent({type:'retry-original'}), busy || !manage) : nothing}</div>
+      ${pending && view.originalMissing ? html`<p role="status">${this.text('metadataOriginalMissing')}</p>` : nothing}
       ${busy && report === null ? html`<p role="status">${this.text('loading')}</p>` : nothing}
       ${report === null ? nothing : html`
         ${this.barcodeSearch(manage, busy, blocked)}
@@ -669,6 +682,9 @@ export class DomusInventory extends LitElement {
             : html`<div class="products">${report.products.map(product => this.product(product, manage, busy, blocked))}</div>`}
           ${report.cursor === null ? nothing : this.button('more', () => this.intent({type:'more'}), busy)}
         </vyp-ha-card>`}
+      <domus-product-metadata .view=${view} .language=${this.language}>
+        ${view.metadata ? this.button('closeProductDetails', () => this.closeMetadata(view.scope.key, view.metadata!.productId), busy && !view.metadata.loading) : nothing}
+      </domus-product-metadata>
       ${history === null ? nothing : this.history(history, manage, busy, blocked)}
     `;
   }

@@ -2,6 +2,8 @@
 import {taskIdentifier, taskQuantity, taskText} from './tasks';
 import {revisionValue} from './administration';
 import type {Revision} from './administration';
+import {metadataChanges, metadataRevision} from './product-metadata';
+import type {ProductMetadataCommand} from './product-metadata';
 
 export const BASE_UNITS = ['piece', 'gram', 'millilitre'] as const;
 export type BaseUnit = typeof BASE_UNITS[number];
@@ -71,6 +73,7 @@ export interface SessionSelection {
 }
 
 export type InventoryCommand =
+  | ProductMetadataCommand
   | Readonly<{action: 'inventory.register-product'; name: string; base_unit: BaseUnit}>
   | Readonly<{action: 'inventory.link-barcode'; barcode: string; product_id: string}>
   | Readonly<{action: 'inventory.remove-barcode'; barcode: string; product_id: string; association_id: string}>
@@ -361,6 +364,10 @@ export function inventoryCommand(value: unknown): InventoryCommand {
     throw new Error('invalid_inventory_command');
   const record = value as Record<string, unknown>;
   const {action} = record;
+  if (action === 'inventory.update-product-metadata'
+      && hasFields(record, ['action','product_id','expected_revision','changes']))
+    return {action, product_id:taskIdentifier(record.product_id),
+      expected_revision:metadataRevision(record.expected_revision), changes:metadataChanges(record.changes)};
   if (action === 'inventory.link-barcode' && hasFields(record, ['action', 'barcode', 'product_id']))
     return {action, barcode: canonicalGtin(record.barcode), product_id: taskIdentifier(record.product_id)};
   if (action === 'inventory.remove-barcode'

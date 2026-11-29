@@ -180,6 +180,49 @@ key prevents a second stock entry, including after reload. A historical receipt
 can be viewed after restoring a backup. Check the current recorded stock before
 making another request.
 
+### Product brand and description
+
+Choose **Product details** on a Pantry product to read its brand and description.
+These details load for the selected product. With current Inventory management
+access, edit **Brand (optional)** and **Description (optional)**, then choose
+**Save changes**. The product identity, name, base unit, stock and Shopping work
+stay attached to the same product.
+
+Brand accepts up to 160 characters on one line, including rejecting Unicode line and paragraph separators. Description accepts up to 1,000
+characters, with line breaks and tabs. Text is literal: markup is never displayed
+as HTML. Empty a field to clear it. Save is disabled until something changes;
+an invalid draft remains available for correction. Changing only the brand keeps
+the saved description exactly, including its original line endings.
+
+If another member saves first, Domus retains your draft and shows the current
+saved values. Choose **Review current values** before saving again. Your changed
+fields stay in the editor; untouched fields adopt the current saved values.
+Restoring a backup can also change the saved values; review them before saving
+your retained draft, even if the revision number is unchanged.
+If access changes after a confirmed save, a generic message keeps that completed
+fact clear. Product facts and receipt details stay closed. Restore access and
+refresh Inventory to read the current details; this does not repeat the save.
+If an Inventory refresh fails, **Refresh product details** first rechecks Inventory
+and then reads the selected product again. Your draft is retained and no save is
+repeated automatically.
+Each product keeps its own draft while you switch between product details in
+the same verified household and member session. Closing or navigating the editor
+does not cancel an admitted save. Changing the verified owner retires private
+drafts and access to earlier pending work.
+
+If current details cannot load, the editor preserves any existing draft and
+offers **Refresh product details**. Saving requires current details and current
+permission. An earlier saved-result message does not confirm that the current
+read succeeded. If the save result is unconfirmed, use **Recover original
+request**. This looks up the original save without sending it again. Only when
+that original is confirmed missing does **Retry the original save** explicitly
+send the same request and key. Historical results after a restore do not apply
+the old change again; inspect current details before any new change.
+
+In Spanish, the controls are **Detalles del producto**, **Marca (opcional)**,
+**Descripción (opcional)**, **Guardar cambios**, **Revisar valores actuales**,
+**Recuperar la solicitud original** and **Reintentar el guardado original**.
+
 ### Find a product by its printed barcode
 
 In **Inventory**, enter the digits below the barcode and choose **Find product**.

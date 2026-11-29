@@ -43,12 +43,14 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
     : view.accessDenied ? 'inventoryAccessDenied' : notice;
   return html`${message === null ? nothing : html`<vyp-ha-feedback
       .state=${feedbackState({kind:'notice', tone:'warning', message:text(message === 'unavailable' ? unavailable : message)})}></vyp-ha-feedback>`}
+    ${view.accessDenied && view.completedMetadataSave ? html`<p role="status">${text('metadataSaveCompletedBeforeAccessLoss')}</p>` : nothing}
     ${view.accessDenied && view.pending ? html`<p role="status">${text('uncertain')}</p>` : nothing}
     ${saved === null ? nothing : html`<p role="status">${text(saved.kind === 'historical'
       ? 'historical' : movement ? MOVEMENT_SAVED[movement.action] : saved.shoppingAction
         ? SHOPPING_SAVED[saved.shoppingAction] : saved.barcodeSaved
           ? saved.barcodeSaved.linked ? 'barcodeLinkedSaved' : 'barcodeRemovedSaved'
-          : saved.replenishmentSaved ? 'replenishmentSaved' : saved.locationSaved ? 'locationSaved'
+          : saved.metadataSaved ? 'productMetadataSaved'
+            : saved.replenishmentSaved ? 'replenishmentSaved' : saved.locationSaved ? 'locationSaved'
             : saved.locationChanged ? LOCATION_SAVED[saved.locationChanged.action] : 'registered')}
       ${saved.barcodeSaved ? html`<code>${saved.barcodeSaved.barcode}</code>` : nothing}
       ${movement ? html`${language === 'es' ? movement.quantity.replace('.', ',') : movement.quantity} ${text(inventoryUnitMessage(movement.unit, movement.quantity))}` : nothing}</p>

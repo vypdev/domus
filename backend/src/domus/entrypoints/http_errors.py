@@ -17,13 +17,36 @@ CALENDAR_RANGE_GUIDANCE = (
     f"Choose valid calendar dates up to {MAX_CALENDAR_DAYS} days apart. The end date is exclusive."
 )
 
-SHOPPING_ANNOTATION_GUIDANCE = {
+INPUT_GUIDANCE = {
     "invalid_shopping_note": (
         "Review the Shopping note. Use at most 1,000 characters with valid line breaks and tabs. "
         "Unsupported control characters are not allowed. No extra was saved."
     ),
     "invalid_shopping_priority": (
         "Review the Shopping priority. Choose low, normal, high or urgent. No extra was saved."
+    ),
+    "invalid_product_brand": (
+        "Review Brand. Use at most 160 Unicode characters on one line without control characters. "
+        "Product details were not changed."
+    ),
+    "invalid_product_description": (
+        "Review Description. Use at most 1,000 Unicode characters with valid line breaks and tabs. "
+        "Unsupported control characters are not allowed. Product details were not changed."
+    ),
+    "invalid_product_metadata_changes": (
+        "Change Brand or Description before saving. Omit an untouched field; use an empty string "
+        "to clear a field. Product details were not changed."
+    ),
+    "invalid_product_metadata_revision": (
+        "Read the current product details and review the retained draft before saving. "
+        "Product details were not changed."
+    ),
+    "inventory_product_metadata_unchanged": (
+        "These product details are already current. No new revision or operation was created."
+    ),
+    "inventory_product_metadata_revision_exhausted": (
+        "This product has reached its details revision limit. Contact an administrator. "
+        "The current details and history are retained; no change was made."
     ),
 }
 
@@ -190,6 +213,12 @@ PUBLIC_CODES = frozenset(
         "invalid_replenishment_bounds",
         "invalid_inventory_receipt",
         "inventory_product_missing",
+        "invalid_product_brand",
+        "invalid_product_description",
+        "invalid_product_metadata_changes",
+        "invalid_product_metadata_revision",
+        "inventory_product_metadata_unchanged",
+        "inventory_product_metadata_revision_exhausted",
         "invalid_inventory_barcode",
         "inventory_barcode_linked",
         "inventory_barcode_changed",

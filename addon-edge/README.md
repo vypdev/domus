@@ -3,6 +3,36 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.105 makes **Refresh product details** recover current Inventory and then
+reread the selected product after an unavailable catalog read. Your draft stays
+intact; recovering reads never repeats a save. Schema 39 is retained.
+
+Edge.104 keeps a generic confirmation if access changes after a completed save.
+Product and receipt details close; restore access and refresh Inventory to check
+current details without repeating the write. Schema 39 is retained.
+
+Edge.103 requires explicit review if restored saved details differ from a retained
+draft baseline, including when the revision number is unchanged. Your draft stays
+intact, and only a deliberate save after review can apply it. Schema 39 is retained.
+
+Edge.102 keeps original-save retry unavailable until current management access
+is confirmed, with explicit read recovery and the original draft retained. Its
+metadata identifier schemas match the API validation. It retains schema 39.
+
+Edge.101 aligns the public metadata change schema with omission-preserves
+behavior. An explicitly empty field still clears that value. It retains schema 39
+and the same product editor.
+
+Edge.100 corrects single-line brand validation and the published metadata revision
+range. It retains schema 39 and the product details introduced below.
+
+Edge.99 adds optional brand and plain-text description under **Product details**
+in Inventory. Save only real changes, retain independent drafts and deliberately
+review concurrent changes or recover an unconfirmed original save. A brand-only
+save preserves the untouched description exactly. Schema 39 upgrades existing
+products and location history; keep the prior app with its compatible cold data
+copy for rollback because older versions cannot open upgraded storage.
+
 Edge.98 keeps independent location drafts through a failed inventory refresh and
 shows current recovery guidance while preserving the earlier save result. A newer
 location revision still requires explicit review. It retains schema 38.
@@ -139,7 +169,7 @@ After verifying access, recover an interrupted request explicitly; reopening the
 interface never repeats it automatically. Granular permission denials still offer
 the corresponding workspace's current recovery action.
 
-This candidate uses SQLite schema 38. Keep a
+This candidate uses SQLite schema 39. Keep a
 compatible image and cold data backup before upgrading a previous preview.
 See [installation and operation](https://github.com/vypdev/domus/blob/develop/addon-edge/DOCS.md) for the source pin and rollback
 instructions.

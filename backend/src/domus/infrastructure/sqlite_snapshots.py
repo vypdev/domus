@@ -49,6 +49,7 @@ from domus.infrastructure.sqlite_inventory import (
     verify_inventory_catalog,
     verify_inventory_locations,
     verify_inventory_records,
+    verify_product_metadata,
     verify_replenishment,
 )
 from domus.infrastructure.sqlite_point_allocations import verify_point_allocations
@@ -238,6 +239,8 @@ def _records(connection: sqlite3.Connection, version: int, installation: Install
             verify_inventory_barcodes(connection)
         if version >= 36:
             verify_scheduled_automations(connection, installation)
+        if version >= 39:
+            verify_product_metadata(connection)
     except DomusError as error:
         raise DatabaseRejected("invalid_snapshot_records") from error
 

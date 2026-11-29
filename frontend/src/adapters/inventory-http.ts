@@ -6,15 +6,28 @@ import type {StockAttention} from '../application/stock-attention';
 import {BASE_UNITS, LOCATION_ARCHIVE_BLOCKS, MAX_LOCATION_NAME, MAX_NAMED_LOCATIONS, MAX_SESSION_ITEMS, MIN_SESSION_ITEMS, MOVEMENT_KINDS, SHOPPING_SOURCE_KINDS, STOCK_REASON_LIMIT, canonicalGtin, inventoryCommand, locationName, positiveQuantity, purchaseStoreName, replenishmentRevision, shoppingItemKey, shoppingNote, shoppingPriority, signedQuantity, stockUnits} from '../domain/inventory';
 import type {BarcodeLookup, BaseUnit, InventoryCommand, InventoryReport, LocationStock, MovementHistory, ProductStock, Purchase, PurchaseCancellation, Purchases, PurchaseReceipts, PurchaseSession, PurchaseSessionDetail, PurchaseSessions, Replenishment, ShoppingItem, ShoppingList, ShoppingSource, ShoppingSources, StockMovement, StockTotals, StockTransfer, StorageLocation} from '../domain/inventory';
 import type {JournalContext} from '../domain/journal';
+import {metadataRevision, productBrand, productDescription} from '../domain/product-metadata';
+import type {ProductMetadata} from '../domain/product-metadata';
 import {revisionValue} from '../domain/administration';
 import {taskQuantity, taskTime} from '../domain/tasks';
 import {BoundedHTTP} from './http-transport';
 import type {FetchTransport} from './http-transport';
 import {csrf, failure} from './http-values';
 import type {EntryEndpoint} from './http-values';
+import {EntryReadError} from '../application/ports';
 import {boolean, check, choice, fields, identifier, integer, text, invalid} from './json-values';
 
 const BASE = 'inventory';
+
+function productMetadata(value: unknown, productId: string): ProductMetadata {
+  const row = fields(value, ['product_id','product_name','may_manage','brand','description','revision'], []);
+  check(row.product_id === productId);
+  const brand = productBrand(row.brand), description = productDescription(row.description);
+  const revision = metadataRevision(row.revision);
+  check(revision !== '0' || (brand === '' && description === ''));
+  return {productId, productName:text(row.product_name, 160), mayManage:boolean(row.may_manage),
+    brand, description, revision};
+}
 
 function barcodeLookup(value: unknown, barcode: string): BarcodeLookup {
   const row = fields(value, ['barcode', 'may_manage', 'association', 'product'], []);
@@ -380,6 +393,18 @@ function receipt(value: unknown, command: InventoryCommand): InventoryResult {
     check(result.name === command.name && result.base_unit === command.base_unit);
     return {kind, operationId, productId: identifier(result.product_id), movement: null};
   }
+  if (command.action === 'inventory.update-product-metadata') {
+    const result = fields(row.result, ['product_id','brand','description','revision'], []);
+    const brand = productBrand(result.brand), description = productDescription(result.description);
+    const revision = revisionValue(result.revision);
+    check(result.product_id === command.product_id
+      && BigInt(revision) === BigInt(command.expected_revision) + 1n);
+    check(command.changes.brand === undefined || brand === command.changes.brand);
+    check(command.changes.description === undefined || description === command.changes.description);
+    return {kind, operationId, productId:command.product_id, movement:null,
+      metadataSaved:{productId:command.product_id, brand, description, revision,
+        expectedRevision:command.expected_revision, changes:command.changes}};
+  }
   if (command.action === 'inventory.configure-replenishment') {
     const result = fields(row.result, ['product_id','minimum','target','revision'], []);
     check(result.product_id === command.product_id && result.minimum === command.minimum && result.target === command.target);
@@ -489,6 +514,12 @@ export class HttpInventoryServer implements InventoryServer {
   private readonly network: BoundedHTTP;
   constructor(target: EntryEndpoint, transport: FetchTransport) {this.network = new BoundedHTTP(target, transport);}
 
+  metadata(scope: InventoryScope, productId: string) {
+    const id = identifier(productId);
+    return this.network.owned(async signal => productMetadata(
+      await this.network.get(BASE + '/products/' + id + '/metadata', scope.context, signal), id));
+  }
+
   barcode(scope: InventoryScope, value: string) {
     const barcode = canonicalGtin(value);
     return this.network.owned(async signal => {
@@ -577,6 +608,8 @@ export class HttpInventoryServer implements InventoryServer {
       if (reply.status === 200) return receipt(reply.value, command);
       failure(reply.value);
       if (reply.status === 404 && (reply.value as {code: unknown}).code === 'operation_missing') return null;
+      if (command.action === 'inventory.update-product-metadata' && [401,403].includes(reply.status))
+        throw new EntryReadError(reply.status === 401 ? 'authentication_required' : 'forbidden');
       throw new Error('inventory_unavailable');
     });
   }
