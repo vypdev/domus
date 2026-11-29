@@ -383,6 +383,41 @@ test('an original lookup success refreshes selected facts; unavailable/denied fa
   expect(f.state()?.result).toBeNull();
 });
 
+test.each(['forbidden','authentication_required'] as const)(
+  'a committed metadata save keeps only a generic completion fact after %s', async reason => {
+    const f=inventoryFixture();f.app.bind(f.scope);await tick();await f.app.showMetadata('soap');
+    const command={action:'inventory.update-product-metadata',product_id:'soap',
+      expected_revision:metadataRevision('1'),changes:{brand:'Private saved brand'}} as const;
+    vi.mocked(f.server.send).mockReturnValueOnce(owned({...saved(command),operationId:'private-operation-secret'}));
+    f.metadata.mockReturnValueOnce(failed(new EntryReadError(reason)));
+    await f.app.submit(command);
+    expect(f.state()).toMatchObject({accessDenied:true,report:null,metadata:null,result:null,pending:false,
+      completedMetadataSave:true});
+    const retired=JSON.stringify({...f.state(),scope:undefined});
+    expect(retired).not.toContain('Private saved brand');
+    expect(retired).not.toContain('private-operation-secret');expect(retired).not.toContain('soap');
+    vi.mocked(f.server.read).mockReturnValueOnce(failed(new EntryReadError(reason)));
+    await f.app.refresh();expect(f.state()?.completedMetadataSave).toBe(true);
+    await f.app.refresh();expect(f.state()?.accessDenied).toBe(false);
+    vi.mocked(f.server.send).mockReturnValueOnce(failed(new EntryReadError(reason)));
+    await f.app.submit({action:'inventory.register-product',name:'Next separate request',base_unit:'piece'});
+    expect(f.state()?.completedMetadataSave).toBeUndefined();expect(f.state()?.pending).toBe(true);
+    f.app.bind({...f.scope,key:'another-verified-owner'});await tick();
+    expect(f.state()?.completedMetadataSave).toBeUndefined();
+  },
+);
+
+test('a historical metadata result never claims the selected generation contains a completed save', async () => {
+  const f=inventoryFixture();f.app.bind(f.scope);await tick();await f.app.showMetadata('soap');
+  const command={action:'inventory.update-product-metadata',product_id:'soap',
+    expected_revision:metadataRevision('1'),changes:{brand:'Historical private brand'}} as const;
+  vi.mocked(f.server.send).mockReturnValueOnce(owned(saved(command,true)));
+  f.metadata.mockReturnValueOnce(failed(new EntryReadError('forbidden')));
+  await f.app.submit(command);
+  expect(f.state()).toMatchObject({accessDenied:true,report:null,metadata:null,result:null});
+  expect(f.state()?.completedMetadataSave).toBeUndefined();
+});
+
 test('the shared pending owner prevents close or replacement during a write and retires selection on scope changes', async () => {
   const f = inventoryFixture(); f.app.bind(f.scope); await tick(); await f.app.showMetadata('soap');
   let release!: (value:InventoryResult) => void;
@@ -662,6 +697,20 @@ async function inventoryElement(view: InventoryState) {
   };
   return {node,root:node.shadowRoot!,events,press};
 }
+
+test.each(['en','es'] as const)(
+  'a denied Inventory view explains the earlier completed save without private receipt data in %s', async language => {
+    const f=await inventoryElement({...productView(),report:null,metadata:null,result:null,
+      accessDenied:true,completedMetadataSave:true,notice:'unavailable'});
+    f.node.language=language;await f.node.updateComplete;
+    expect(f.root.textContent).toContain(language==='en'
+      ? 'An earlier save completed before access changed. Restore access and refresh Inventory to check current details.'
+      : 'Un guardado anterior se completó antes de cambiar el acceso. Recupera el acceso y actualiza Inventario para consultar los datos actuales.');
+    expect(f.root.querySelector('details')).toBeNull();expect(f.root.querySelector('article')).toBeNull();
+    expect(f.root.querySelector('a[href="#product-soap"]')).toBeNull();
+    expect(f.events).not.toHaveBeenCalled();
+  },
+);
 
 test('Inventory exposes product details, preserves independent registration input and retries only on deliberate action', async () => {
   const f=await inventoryElement(productView());

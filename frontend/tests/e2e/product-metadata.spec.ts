@@ -177,6 +177,40 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await expect(save).toBeDisabled();expect(posts).toHaveLength(12);
       const final=await page.request.get(details,{headers});expect(final.status()).toBe(200);
       expect(await final.json()).toMatchObject({brand:'',description:'',revision:'10'});
+      // Deny only the browser's post-save details response after a real commit.
+      // Backend grant revocation is covered separately by the protected HTTP cases.
+      const completedBeforeDenial=text(
+        'An earlier save completed before access changed. Restore access and refresh Inventory to check current details.',
+        'Un guardado anterior se completó antes de cambiar el acceso. Recupera el acceso y actualiza Inventario para consultar los datos actuales.');
+      await page.route(details,route=>route.fulfill({status:403,headers:{'Cache-Control':'no-store'},
+        json:{state:'blocked',code:'permission_denied',message:'Product details denied.',
+          action_required:'Refresh current household access.',correlation_id:'cor_metadata_denied'}}));
+      await brand.fill('Saved before access changed');
+      const committedBeforeDenial=page.waitForResponse(item=>item.url()===commands&&item.request().method()==='POST');
+      const deniedDetails=page.waitForResponse(item=>item.url()===details&&item.status()===403);
+      await activate(save);const committedResponse=await committedBeforeDenial;expect(committedResponse.status()).toBe(200);
+      const committedOperation=(await committedResponse.json()).operation_id;
+      expect((await deniedDetails).status()).toBe(403);
+      await expect(stock.getByText(completedBeforeDenial,{exact:true})).toBeVisible();
+      await expect(brand).toHaveCount(0);
+      await expect(stock.getByRole('article',{name:'QA metadata soap',exact:true})).toHaveCount(0);
+      await expect(stock.getByText(committedOperation,{exact:true})).toHaveCount(0);
+      for(const colorScheme of ['light','dark'] as const){
+        await page.emulateMedia({colorScheme});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(locale==='es'?390:1120);
+        await page.screenshot({path:info.outputPath(`metadata-saved-access-denied-${colorScheme}.png`),fullPage:true});
+      }
+      const persistedAfterDenial=await page.request.get(details,{headers});expect(persistedAfterDenial.status()).toBe(200);
+      expect(await persistedAfterDenial.json()).toMatchObject({brand:'Saved before access changed',description:'',revision:'11'});
+      expect(posts).toHaveLength(13);
+      await page.unroute(details);await activate(refreshInventory);await open('QA metadata soap');
+      await expect(brand).toHaveValue('Saved before access changed');expect(posts).toHaveLength(13);
+      await expect(stock.getByText(completedBeforeDenial,{exact:true})).toHaveCount(0);
+      await brand.fill('');await saveToServer();await expect(save).toBeDisabled();
+      expect(posts[13]).toEqual(command('11',{brand:''}));
+      const afterDenialRecovery=await page.request.get(details,{headers});expect(afterDenialRecovery.status()).toBe(200);
+      expect(await afterDenialRecovery.json()).toMatchObject({brand:'',description:'',revision:'12'});
+      expect(posts).toHaveLength(14);
       const ledger=await page.request.get(base+'api/v1/inventory/products/'+soap+'/movements',{headers});
       expect(ledger.status()).toBe(200);expect((await ledger.json()).movements).toEqual([]);
       for(const colorScheme of ['light','dark'] as const){
@@ -184,7 +218,9 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(locale==='es'?390:1120);
         await page.screenshot({path:info.outputPath(`product-metadata-${colorScheme}.png`),fullPage:true});
       }
-      await info.attach('product-metadata-command-evidence',{body:JSON.stringify({posts,submitted,originalKey,operation,literalSeed:'protected-api-crlf'},null,2),contentType:'application/json'});
+      await info.attach('product-metadata-command-evidence',{body:JSON.stringify({posts,submitted,originalKey,operation,
+        literalSeed:'protected-api-crlf',postCommitDetailsDenial:'browser-response-403-simulation',
+        genericCompletionVisibleWithoutPrivateReceipt:true,explicitReadRecoveryWithoutPost:true},null,2),contentType:'application/json'});
       expect(errors).toEqual([]);expect(external).toEqual([]);
     });
   });

@@ -199,6 +199,9 @@ saved values. Choose **Review current values** before saving again. Your changed
 fields stay in the editor; untouched fields adopt the current saved values.
 Restoring a backup can also change the saved values; review them before saving
 your retained draft, even if the revision number is unchanged.
+If access changes after a confirmed save, a generic message keeps that completed
+fact clear. Product facts and receipt details stay closed. Restore access and
+refresh Inventory to read the current details; this does not repeat the save.
 Each product keeps its own draft while you switch between product details in
 the same verified household and member session. Closing or navigating the editor
 does not cancel an admitted save. Changing the verified owner retires private

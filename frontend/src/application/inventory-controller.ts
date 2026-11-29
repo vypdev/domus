@@ -99,6 +99,8 @@ export interface InventoryState {
   readonly pending: boolean;
   readonly busy: boolean;
   readonly result: InventoryResult | null;
+  /** Generic in-memory wording only; denial still retires every private result field. */
+  readonly completedMetadataSave?: true;
   readonly notice: 'unavailable' | 'uncertain' | null;
 }
 
@@ -400,7 +402,8 @@ export class InventoryController {
       this.journal.save(request);
     } catch {this.set({notice: 'unavailable'}); return;}
     this.request = request;
-    this.set({pending: true, notice: null, result: null, originalMissing:false});
+    this.set({pending: true, notice: null, result: null, originalMissing:false,
+      ...(state.completedMetadataSave ? {completedMetadataSave:undefined} : {})});
     await this.send(state.scope, request);
   }
 
@@ -516,12 +519,17 @@ export class InventoryController {
       return true;
     } catch (error) {
       if (this.owned === owned) {
-        if (error instanceof EntryReadError && (error.code === 'authentication_required' || error.code === 'forbidden'))
+        if (error instanceof EntryReadError && (error.code === 'authentication_required' || error.code === 'forbidden')) {
+          const result = this.view!.result;
+          const completedMetadataSave = this.view!.completedMetadataSave
+            || (result?.kind === 'committed' && result.metadataSaved !== undefined);
           this.set({report:null, retainedReport:null, retainedShopping:null, accessDenied:true, history:null, metadata:null,
             originalMissing:false, purchases:null, purchaseReceipts:null,
             shoppingList:null, shoppingSources:null, purchaseSessions:null, purchaseSession:null,
-            shoppingFocus:undefined, barcode:null, result:null, notice:this.view!.pending ? 'uncertain' : 'unavailable'});
-        else this.set({notice});
+            shoppingFocus:undefined, barcode:null, result:null,
+            ...(completedMetadataSave ? {completedMetadataSave:true as const} : {}),
+            notice:this.view!.pending ? 'uncertain' : 'unavailable'});
+        } else this.set({notice});
       }
       return false;
     } finally {

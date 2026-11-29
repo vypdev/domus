@@ -43,6 +43,7 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
     : view.accessDenied ? 'inventoryAccessDenied' : notice;
   return html`${message === null ? nothing : html`<vyp-ha-feedback
       .state=${feedbackState({kind:'notice', tone:'warning', message:text(message === 'unavailable' ? unavailable : message)})}></vyp-ha-feedback>`}
+    ${view.accessDenied && view.completedMetadataSave ? html`<p role="status">${text('metadataSaveCompletedBeforeAccessLoss')}</p>` : nothing}
     ${view.accessDenied && view.pending ? html`<p role="status">${text('uncertain')}</p>` : nothing}
     ${saved === null ? nothing : html`<p role="status">${text(saved.kind === 'historical'
       ? 'historical' : movement ? MOVEMENT_SAVED[movement.action] : saved.shoppingAction
