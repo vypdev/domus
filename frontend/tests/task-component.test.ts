@@ -20,7 +20,7 @@ const context = {installationId: '01234567-89ab-cdef-0123-456789abcdef', channel
 function view(patch: Partial<TaskView> = {}): TaskView {
   return {phase: 'ready', busy: false, session: {context, deployment: 'native', access: 'full', serverTime: 1000, expiresAt: 100000, householdApiAvailable: true},
     access: {householdId: 'private-home-id', memberId: 'private-member-id', canCreate: true, canReviewSchedule: true}, scopeKey: 'same-verified-scope',
-    readOnly: false, page: {items: [work], nextCursor: null}, detail: null, materialHistory:null, records: [], outcome: null, notice: null, ...patch};
+    readOnly: false, page: {items: [work], nextCursor: null}, detail: null, materialHistory:null, template:null, templateUnavailable:false, records: [], outcome: null, notice: null, ...patch};
 }
 const mounted: DomusTasks[] = [];
 afterEach(() => {for (const element of mounted.splice(0)) element.remove();});

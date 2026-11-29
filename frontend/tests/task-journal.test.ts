@@ -10,7 +10,7 @@ const context = {installationId: '01234567-89ab-cdef-0123-456789abcdef', channel
 const scope = {context, householdId: 'home', memberId: 'member-1'};
 const command = taskCommand({action: 'task.create', payload: {expected_revision: 0, title: '  Clean 🧹  ', description: '', priority: 'normal'}})!;
 
-test.each(['ordinary-materials','scheduled-materials','settlement'])(
+test.each(['ordinary-materials','scheduled-materials','settlement','definition'])(
   'actual Edge.57 client preserves opaque %s bytes and blocks writes until re-upgrade', async kind => {
     expect(EDGE57_KEY).toBe(TASK_JOURNAL_KEY);
     const key='domus-150-owned-rollback-'+kind+':'+TASK_JOURNAL_KEY;
@@ -23,7 +23,9 @@ test.each(['ordinary-materials','scheduled-materials','settlement'])(
       for(let i=0;i<7;i++){journal.prepare('legacy-'+i,command,101+i*2);journal.record('legacy-'+i,'committed','legacy-operation-'+i,102+i*2);}
       const legacy=new Edge57Journal(storage).open(scope,200);
       expect(legacy).toHaveLength(7);journal.open(scope,201);
-      const current=kind==='settlement'?taskCommand({action:'task.material.settle',occurrenceId:'work-1',intentId:'intent-1',
+      const current=kind==='definition'?taskCommand({action:'task.definition.update',definitionId:'definition',payload:{
+        expected_revision:'9007199254740993',title:'Later',description:'Exact\r\n\t',priority:'high',tags:['Kept'],state:'paused'}})!
+        :kind==='settlement'?taskCommand({action:'task.material.settle',occurrenceId:'work-1',intentId:'intent-1',
         payload:{expected_revision:'7',cycle_id:'cycle-1',action:'correct',quantity:'0',reason:'Initially unrecorded'}})!
         :taskCommand({...command,payload:{...command.payload,materials:[{reference_id:'soap-reference',planned_quantity:'1.25'}],
           ...kind==='scheduled-materials'?{schedule:{draft:{kind:'fixed',start:{kind:'date',local:'2027-01-02'},rrule:'FREQ=DAILY'},
@@ -34,7 +36,7 @@ test.each(['ordinary-materials','scheduled-materials','settlement'])(
       expect(sessionStorage.getItem(key)).toBe(raw);
       const read=<T>(value:T)=>({result:Promise.resolve(value),cancel:vi.fn()});
       const server:TaskServer={access:()=>read({householdId:'home',memberId:'member-1',canCreate:true,canReviewSchedule:false}),
-        list:()=>read({items:[],nextCursor:null}),detail:vi.fn(),materialHistory:vi.fn(),materialCycle:vi.fn(),original:vi.fn(),send:vi.fn()};
+        list:()=>read({items:[],nextCursor:null}),detail:vi.fn(),template:vi.fn(),materialHistory:vi.fn(),materialCycle:vi.fn(),original:vi.fn(),send:vi.fn()};
       const prior=new Edge57Controller('native',{session:()=>read({context,deployment:'native',access:'full',serverTime:1000,expiresAt:100000,householdApiAvailable:true})},
         server,new Edge57Journal(storage),{anchor:()=>{},now:()=>1000},{requestKey:vi.fn()});
       await prior.refresh();expect(prior.view.records).toBeNull();expect(prior.view.notice).toBe('journal_unavailable');
@@ -53,6 +55,16 @@ function fixture() {
   const storage: OwnedStorage = {getItem: key => data.get(key) ?? null, setItem: (key, value) => {data.set(key, value);}, removeItem: key => {data.delete(key);}};
   return {data, storage, journal: new TaskSessionJournal(storage)};
 }
+test('C30 management retirement removes only owned definition originals while preserving other scopes and task commands', () => {
+  const f = fixture(), definition = taskCommand({action: 'task.definition.update', definitionId: 'definition', payload: {
+    expected_revision: '1', title: 'Private', description: '', priority: 'normal', tags: [], state: 'active'}})!;
+  f.journal.open({...scope, memberId: 'other'}, 100); f.journal.prepare('other-member', definition, 101);
+  f.journal.open(scope, 102); f.journal.prepare('current-definition', definition, 103); f.journal.prepare('other-command', command, 104);
+  f.journal.prepare('other-definition', {...definition, definitionId: 'other-definition'} as typeof definition, 105);
+  const remaining = f.journal.retireDefinition('definition', 106);
+  expect(remaining.map(record => record.key)).toEqual(['other-command', 'other-definition']);
+  expect(new TaskSessionJournal(f.storage).open({...scope, memberId: 'other'}, 107).map(record => record.key)).toEqual(['other-member']);
+});
 test('progress and prior creation and assignment requests coexist with their frozen bodies', () => {
   const f = fixture();
   f.journal.open(scope, 100);

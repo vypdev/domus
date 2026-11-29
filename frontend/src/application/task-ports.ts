@@ -1,4 +1,4 @@
-import type {TaskAccess, TaskCommand, TaskDetail, TaskPage, TaskReceipt, TaskMaterialCycle, TaskMaterialHistory} from '../domain/tasks';
+import type {TaskAccess, TaskCommand, TaskDetail, TaskPage, TaskReceipt, TaskMaterialCycle, TaskMaterialHistory, TaskTemplate} from '../domain/tasks';
 import type {JournalContext} from '../domain/journal';
 import type {CommandResult, EntryRead} from './ports';
 
@@ -10,6 +10,7 @@ export interface TaskServer {
   access(expected: JournalContext): EntryRead<TaskAccess>;
   list(expected: JournalContext, cursor: string | null): EntryRead<TaskPage>;
   detail(occurrenceId: string, householdId: string, expected: JournalContext): EntryRead<TaskDetail>;
+  template(definitionId: string, householdId: string, expected: JournalContext): EntryRead<TaskTemplate>;
   materialHistory(work: TaskDetail, householdId: string, cursor: string | null, expected: JournalContext): EntryRead<TaskMaterialHistory>;
   materialCycle(work: TaskDetail, householdId: string, cycleId: string, expected: JournalContext): EntryRead<TaskMaterialCycle>;
   original(request: TaskOriginal, expected: JournalContext): EntryRead<TaskReceipt>;
@@ -29,5 +30,6 @@ export interface TaskJournalPort {
   prepare(key: string, command: TaskCommand, now: number): readonly TaskRecord[];
   record(key: string, stage: Exclude<TaskRecord['stage'], 'prepared'>, operationId: string | null, now: number): readonly TaskRecord[];
   forget(key: string, now: number): readonly TaskRecord[];
+  retireDefinition(definitionId: string, now: number): readonly TaskRecord[];
   detach(): void;
 }

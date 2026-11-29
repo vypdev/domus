@@ -13,7 +13,9 @@ import type {EntryEndpoint} from './http-values';
 import {assertion, csrf, failure} from './http-values';
 import {boolean, check, choice, fields, identifier, integer, responseRevision, text} from './json-values';
 import {taskCategoryCatalog, taskCommandBody, taskDetail, taskPage, taskReceipt, taskRequest, taskMaterialCycle, taskMaterialHistory} from './task-values';
+import {taskTemplate} from './task-template-values';
 function route(command: TaskCommand): string {
+  if (command.action === 'task.definition.update') return 'tasks/definitions/' + command.definitionId;
   if (command.action === 'task.create') return command.payload.schedule === undefined
     ? 'tasks/definitions' : 'tasks/recurrence/creation/' + command.payload.schedule.draft.kind;
   if (isCategoryCommand(command)) {
@@ -116,6 +118,12 @@ export class HttpTaskServer implements TaskServer {
       return taskReceipt(await this.network.get(request + '/' + input.key, expected, signal), input, true);
     });
   }
+  template(definitionId: string, householdId: string, expected: JournalContext) {
+    return this.network.owned(async signal => {
+      const id = identifier(definitionId), home = identifier(householdId);
+      return taskTemplate(await this.network.get('tasks/definitions/' + id + '/template', expected, signal), id, home);
+    });
+  }
   materialHistory(work: TaskDetail, householdId: string, cursor: string | null, expected: JournalContext) {
     return this.network.owned(async signal => {
       check(cursor === null || typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 512);
@@ -144,7 +152,7 @@ export class HttpTaskServer implements TaskServer {
         const body = taskCommandBody(input.command);
         if (signal.aborted) throw new EntryReadError('unavailable');
         posted = true;
-        const method = input.command.action === 'task.category.rename' || input.command.action === 'task.assign' ? 'PUT' : 'POST';
+        const method = ['task.category.rename', 'task.assign', 'task.definition.update'].includes(input.command.action) ? 'PUT' : 'POST';
         const reply = await this.network.request(route(input.command), method, expected, body, input.key, token, signal);
         if (reply.status === 200) return taskReceipt(reply.value, input, false);
         if ([401,403,409,422,503].includes(reply.status)) {

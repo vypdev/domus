@@ -46,6 +46,13 @@ class TaskDefinition:
 
 
 @dataclass(frozen=True, slots=True)
+class TaskTemplate:
+    definition: TaskDefinition
+    recurring: bool
+    can_manage: bool
+
+
+@dataclass(frozen=True, slots=True)
 class TaskOccurrence:
     occurrence_id: str
     household_id: str

@@ -386,6 +386,12 @@ class Fixture:
             response = JSONResponse(self.stats())
         elif path == "/__fixture__/calendar-review" and request.method == "POST":
             response = JSONResponse(self.seed_calendar_review())
+        elif path == "/__fixture__/recurrence-start" and request.method == "POST":
+            # This wrapper does not enter product lifespan. Start the same composed worker
+            # explicitly for the recurring-template journey; it owns all generated work.
+            assert self.runtime.recurrence is not None
+            self.runtime.recurrence.start()
+            response = JSONResponse({"state": "started", "fixture": True})
         elif path == "/__fixture__/points-ready" and request.method == "GET":
             response = JSONResponse(self.points_ready())
         elif path == "/__fixture__/operator" and request.method == "POST":

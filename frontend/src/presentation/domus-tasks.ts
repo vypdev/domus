@@ -35,7 +35,12 @@ import './domus-task-material-outcomes';
 import type {MaterialPlanIntent} from './domus-task-material-plan';
 import type {MaterialRecordingDrafts, MaterialSettlementIntent} from './domus-task-material-outcomes';
 import {materialMessage, materialSource, materialUnit} from './task-material-messages';
+import {TaskTemplateDrafts} from '../application/task-template-drafts';
+import type {TaskDefinitionCommand} from '../domain/tasks';
+import './domus-task-template';
 export type TaskIntent = Readonly<{type: 'refresh' | 'more' | 'claim'}>
+  | Readonly<{type: 'refreshTemplate'}>
+  | Readonly<{type: 'updateTemplate'; command: TaskDefinitionCommand}>
   | Readonly<{type:'materialHistory'; more:boolean}>
   | Readonly<{type:'materialPlan'} & MaterialPlanIntent>
   | Readonly<{type:'settleMaterial'} & MaterialSettlementIntent>
@@ -63,6 +68,7 @@ function validBlockingReason(value: string): boolean {
 }
 /** Render only verified task facts; emitted intents never select an actor or grant a permission. */
 export class DomusTasks extends LitElement {
+  private readonly templates = new TaskTemplateDrafts();
   static properties = {administration: {attribute: false}, assignmentDraft: {state: true}, assignmentError: {state: true},
     progressDraft: {state: true}, progressError: {state: true}, materialDrafts: {state: true},
     allocation: {attribute: false}, participantNames: {attribute: false}, view: {attribute: false}, retired: {attribute: false}, language: {attribute: false}, titleDraft: {state: true}, descriptionDraft: {state: true},
@@ -150,6 +156,7 @@ export class DomusTasks extends LitElement {
       this.basePointsDraft, this.scheduleKind, this.scheduleInput]);
   }
   private reset(): void {
+    this.templates.clear();
     this.resetProgress();
     this.materialDrafts = {};
     this.materialFocus = null;
@@ -161,6 +168,7 @@ export class DomusTasks extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('retired') && this.retired) this.reset();
     if (!changed.has('view')) return;
+    this.templates.bind(this.retired ? null : this.view);
     if (this.view?.notice === 'category_unavailable' || this.view?.notice === 'invalid_input' && this.lastForm === 'create')
       this.createOpen = true;
     const next = this.view?.scopeKey;
@@ -278,7 +286,7 @@ export class DomusTasks extends LitElement {
   disconnectedCallback(): void {super.disconnectedCallback(); this.reset();}
   private intent(detail: TaskIntent): void {
     if (this.retired || this.view?.phase !== 'ready' || this.view.busy) return;
-    if (['create', 'createCategory', 'renameCategory', 'archiveCategory', 'claim', 'assign', 'transition', 'complete', 'verify', 'reopen', 'settleMaterial'].includes(detail.type) && this.blocked) return;
+    if (['create', 'createCategory', 'renameCategory', 'archiveCategory', 'claim', 'assign', 'transition', 'complete', 'verify', 'reopen', 'settleMaterial', 'updateTemplate'].includes(detail.type) && this.blocked) return;
     this.dispatchEvent(new CustomEvent<TaskIntent>('domus-task-intent', {detail: Object.freeze(detail), bubbles: true, composed: true}));
   }
   private scheduleDraft(form: HTMLFormElement): TaskScheduleDraft | undefined {
@@ -663,6 +671,8 @@ export class DomusTasks extends LitElement {
     const allocation = this.allocationFor(work);
     const allocationBlocked = this.completionReview(work, allocation).blocked;
     return html`<section class="card" aria-labelledby="selected-task-title"><h3 id="selected-task-title" tabindex="-1">${work.title}</h3>
+      <domus-task-template .view=${this.view} .drafts=${this.templates} .language=${this.language}
+        @domus-template-intent=${(event: CustomEvent<TaskIntent>) => {event.stopPropagation(); this.intent(event.detail);}}></domus-task-template>
       <p><span class="badge">${this.text(`state_${work.state}`)}</span><span class="badge">${this.text(`priority_${work.priority}`)}</span></p>
       ${work.categoryLabel ? html`<p>${this.text('category')} ${work.categoryLabel}</p>` : nothing}
       ${work.description ? html`<p class="description">${work.description}</p>` : nothing}
@@ -742,13 +752,14 @@ export class DomusTasks extends LitElement {
         title: this.text('progressSaved'), message: this.text('progressSavedBody')})}></vyp-ha-feedback>
         <details><summary>${this.text('technical')}</summary><p>${this.text('operation')}: <code>${result.operationId}</code></p></details></section>`;
     const assignmentSaved = kind === 'saved' && result.kind === 'receipt' && result.action === 'task.assign';
-    const body = assignmentSaved ? 'assignmentSavedBody' : kind === 'saved' && result.kind === 'receipt' && result.action !== 'task.material.settle' && result.state === 'active' ? 'scheduleSaved' : `${kind}Body` as const;
+    const body = assignmentSaved ? 'assignmentSavedBody' : kind === 'saved' && result.kind === 'receipt' && result.action === 'task.definition.update' ? 'templateSaved'
+      : kind === 'saved' && result.kind === 'receipt' && result.action !== 'task.material.settle' && result.state === 'active' ? 'scheduleSaved' : `${kind}Body` as const;
     const precisionRequired = result.kind === 'rejected' && result.reason === 'points_precision_two_required';
     return html`<section class="note" role="status"><h3>${this.text(assignmentSaved ? 'assignmentSaved' : kind)}</h3>
       ${precisionRequired ? nothing : html`<p>${kind === 'saved' && result.kind === 'receipt' && result.action === 'task.material.settle'
         ? materialMessage('saved', this.language) : this.text(body)}</p>`}
       ${result.kind === 'rejected' && !precisionRequired ? html`<p>${this.text(`notice_${result.reason}`)}</p>` : nothing}
-      ${result.kind === 'receipt' && result.action !== 'task.material.settle' && result.basePointsMinor !== undefined ? html`<dl><dt>${this.text('basePoints')}</dt>
+      ${result.kind === 'receipt' && result.action !== 'task.material.settle' && result.action !== 'task.definition.update' && result.basePointsMinor !== undefined ? html`<dl><dt>${this.text('basePoints')}</dt>
         <dd>${displayPoints(result.basePointsMinor, this.language)}</dd></dl>` : nothing}
       ${result.kind === 'receipt' ? html`<details><summary>${this.text('technical')}</summary><p>${this.text('operation')}: <code>${result.operationId}</code></p></details>` : nothing}</section>`;
   }

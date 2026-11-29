@@ -45,6 +45,13 @@ definition snapshot, current policy rules, required work, current cycle and acti
 not authorize a later change; the command checks again. GET `/policy` returns defaults with revision
 zero when absent and never initializes them.
 
+GET `/definitions/{id}/template` is a separate selected-template projection under current
+`tasks.read` and the verified `X-Domus-Context`. Its empty-query response contains `definition`
+(the unchanged current-definition DTO), `recurring` (a current non-retired fixed or relative
+association, including a paused schedule) and independent `can_manage`. One application read
+transaction obtains these facts. List rows do not cause individual template reads. The existing
+definition and occurrence response shapes and recurrence-review action enum remain unchanged.
+
 Definition reads include frozen material binding/planned-quantity facts. A quantity is a canonical
 decimal string such as `"0.25"`, never a floating-point number or an internal `{value: ...}` object.
 Create/update now accept `materials`, a list of at most 32 unique selections such as
@@ -66,6 +73,21 @@ PUT `/definitions/{id}` replaces content/lifecycle fields at the expected positi
 Omitted or null `overrides` preserves existing values; an empty object resets inheritance and also
 requires configuration authority. Existing occurrences and cycles keep their original snapshots.
 Paused/archived definitions do not create new work.
+
+The recurring editor uses this existing PUT with exact `expected_revision`, `title`, `description`,
+`priority`, captured `tags` and captured definition `state`. It omits category, overrides and
+materials, retaining their current values and any captured archived category without requiring
+creation, configuration or material-link permission. The writer rechecks current `tasks.manage`
+and revision atomically; the read affordance grants no write authority. Unchanged, archived and
+exhausted-revision requests retain the existing rejection codes and validation order.
+
+GET `/requests/task.definition.update/{key}` checks the caller's original definition update under
+current read and management authority. Its result names a definition and its new revision, with
+no occurrence ID or cycle. Exact key/body replay produces the original result; a changed body
+conflicts. Restored-away receipts remain historical and cannot recreate the effect. The Tasks
+journal preserves this typed original through reload, and older clients fail closed on unfamiliar
+pending definition records without rewriting their bytes. Revoked management retires corresponding
+browser proof while independently authorized Tasks reads remain available.
 
 POST `/definitions/{id}/occurrences` creates work with optional `assignee_ids`, `prerequisite_ids`,
 `required_subtask_ids` and UTC millisecond `due_at`. Each ID list is unique and bounded to 32.

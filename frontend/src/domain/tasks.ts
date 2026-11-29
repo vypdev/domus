@@ -93,7 +93,18 @@ export function categoryLabel(value: unknown): string {
   requireValue(label.length > 0 && Array.from(label).length <= 80);
   return label;
 }
-export type TaskCommand = CategoryCommand |
+export const TASK_DEFINITION_STATES = ['draft', 'active', 'paused', 'archived'] as const;
+export type TaskDefinitionState = typeof TASK_DEFINITION_STATES[number];
+export interface TaskTemplate {
+  readonly definitionId: string; readonly householdId: string; readonly revision: Revision;
+  readonly title: string; readonly description: string; readonly priority: TaskPriority;
+  readonly tags: readonly string[]; readonly state: TaskDefinitionState;
+  readonly recurring: boolean; readonly canManage: boolean;
+}
+export type TaskDefinitionCommand = Readonly<{action: 'task.definition.update'; definitionId: string;
+  payload: Readonly<{expected_revision: Revision; title: string; description: string; priority: TaskPriority;
+    tags: readonly string[]; state: TaskDefinitionState}>}>;
+export type TaskCommand = CategoryCommand | TaskDefinitionCommand |
   Readonly<{action: 'task.create'; payload: Readonly<{expected_revision: 0; title: string; description: string; priority: TaskPriority;
     category_id?: string; schedule?: TaskSchedule; overrides?: TaskCreationOverrides; materials?: readonly TaskMaterialSelection[]}>}>
   | Readonly<{action: 'task.material.settle'; occurrenceId: string; intentId: string; payload: Readonly<{
@@ -154,6 +165,17 @@ export function taskCommand(value: unknown): TaskCommand | undefined {
   try {
     requireValue(typeof value === 'object' && value !== null && !Array.isArray(value));
     const action = (value as Fields).action;
+    if (action === 'task.definition.update') {
+      const item = fields(value, ['action', 'definitionId', 'payload']);
+      const body = fields(item.payload, ['expected_revision', 'title', 'description', 'priority', 'tags', 'state']);
+      requireValue(Array.isArray(body.tags) && body.tags.length <= 16);
+      const tags = body.tags.map(tag => taskText(tag, 64, true));
+      requireValue(new Set(tags).size === tags.length);
+      return Object.freeze({action, definitionId: taskIdentifier(item.definitionId), payload: Object.freeze({
+        expected_revision: revisionValue(body.expected_revision), title: taskText(body.title, TASK_TEXT_LIMITS.title, true),
+        description: taskText(body.description, TASK_TEXT_LIMITS.description, false, true), priority: choice(body.priority, TASK_PRIORITIES),
+        tags: Object.freeze(tags), state: choice(body.state, TASK_DEFINITION_STATES)})});
+    }
     if (action === 'task.category.create' || action === 'task.category.rename' || action === 'task.category.archive') {
       const item = fields(value, action === 'task.category.create' ? ['action', 'payload'] : ['action', 'categoryId', 'payload']);
       const body = fields(item.payload, action === 'task.category.archive' ? ['expected_revision'] : ['expected_revision', 'label']);
@@ -299,7 +321,7 @@ export interface TaskAccess {
 }
 export interface TaskWorkReceipt {
   readonly kind: 'receipt'; readonly stage: 'committed' | 'historical'; readonly operationId: string;
-  readonly action: Exclude<TaskCommand['action'], 'task.material.settle'>; readonly occurrenceId: string | null; readonly revision: Revision;
+  readonly action: Exclude<TaskCommand['action'], 'task.material.settle' | 'task.definition.update'>; readonly occurrenceId: string | null; readonly revision: Revision;
   readonly state: TaskState | 'active' | 'archived'; readonly cycle: TaskCycleSummary | null;
   readonly archivedBy: string | null;
   readonly basePointsMinor?: number;
@@ -311,4 +333,10 @@ export interface TaskMaterialReceipt {
   readonly action: 'task.material.settle'; readonly occurrenceId: string; readonly intentId: string;
   readonly material: TaskMaterialOutcome; readonly cycle: TaskCycleSummary; readonly archivedBy: string | null;
 }
-export type TaskReceipt = TaskWorkReceipt | TaskMaterialReceipt;
+export interface TaskDefinitionReceipt {
+  readonly kind: 'receipt'; readonly stage: 'committed' | 'historical'; readonly operationId: string;
+  readonly action: 'task.definition.update'; readonly definitionId: string; readonly revision: Revision;
+  readonly title: string; readonly description: string; readonly priority: TaskPriority;
+  readonly state: TaskDefinitionState; readonly archivedBy: string | null;
+}
+export type TaskReceipt = TaskWorkReceipt | TaskMaterialReceipt | TaskDefinitionReceipt;

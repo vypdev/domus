@@ -42,6 +42,90 @@ function receipt(index: number, lookup = false) {
 function encode(value: unknown) {return JSON.stringify(value).replaceAll('"$revision"', REV).replaceAll('"$next"', NEXT);}
 function reply(value: unknown, status = 200) {return new Response(encode(value), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});}
 const failure = (status: number, code = 'request_forbidden') => reply({state: 'blocked', code, message: 'Private server detail.', action_required: 'Review.', correlation_id: 'cor_safe'}, status);
+function templateDefinition() {
+  return {definition_id: 'definition-1', household_id: 'home', content: {title: 'Later 🧹', description: 'Exact\r\n\tinert <b>text</b>', priority: 'high', tags: ['Kept']},
+    created_at: 100, overrides: {}, state: 'paused', revision: '$revision', materials: [], category_label: null};
+}
+function templateCommand() {
+  const command = taskCommand({action: 'task.definition.update', definitionId: 'definition-1', payload: {expected_revision: REV,
+    title: 'Later 🧹', description: 'Exact\r\n\tinert <b>text</b>', priority: 'high', tags: ['Kept'], state: 'paused'}});
+  if (command?.action !== 'task.definition.update') throw Error('invalid fixture'); return command;
+}
+function templateReceipt(lookup = false) {
+  return {...receipt(0), result: {...templateDefinition(), revision: '$next'},
+    ...lookup ? {action: 'task.definition.update', command_key: 'original-key', delivery: 'pending'} : {}};
+}
+test.each(['native', 'standalone'] as const)('C13 %s selected template binds current definition/household and exact int64 independently of snapshots', async mode => {
+  const f = fixture(mode), raw = {definition: templateDefinition(), recurring: true, can_manage: false};
+  f.transport.mockResolvedValueOnce(reply(raw));
+  expect(await f.server.template('definition-1', 'home', context).result).toEqual({definitionId: 'definition-1', householdId: 'home', revision: REV,
+    title: 'Later 🧹', description: 'Exact\r\n\tinert <b>text</b>', priority: 'high', tags: ['Kept'], state: 'paused', recurring: true, canManage: false});
+  const [path, init] = f.transport.mock.calls[0];
+  expect(path).toBe(f.target.applicationBase + 'api/v1/tasks/definitions/definition-1/template'); expect(init.method).toBe('GET');
+  expect(new Headers(init.headers).get('X-Domus-Context')).toBe('v1:' + context.installationId + ':edge:' + context.subject);
+});
+test.each(['definition', 'household', 'revision', 'extra', 'content', 'tags', 'duplicate_tags', 'tag_text', 'category', 'label', 'invalid_category', 'invalid_label', 'priority', 'state', 'recurring', 'manage'])(
+  'C15 a malformed %s template never grants an edit affordance', async kind => {
+    const f = fixture(), raw = {definition: templateDefinition(), recurring: true, can_manage: true};
+    const definition = raw.definition;
+    if (kind === 'definition') definition.definition_id = 'other';
+    if (kind === 'household') definition.household_id = 'other';
+    if (kind === 'revision') definition.revision = '0';
+    if (kind === 'extra') Object.assign(raw, {unknown: true});
+    if (kind === 'content') definition.content.title = '';
+    if (kind === 'tags') Object.assign(definition.content, {tags: null});
+    if (kind === 'duplicate_tags') definition.content.tags = ['x', 'x'];
+    if (kind === 'tag_text') definition.content.tags = ['\u0000'];
+    if (kind === 'category') Object.assign(definition.content, {category_id: 'cat'});
+    if (kind === 'label') Object.assign(definition, {category_label: 'Label'});
+    if (kind === 'invalid_category' || kind === 'invalid_label') {
+      Object.assign(definition.content, {category_id: kind === 'invalid_category' ? '../foreign' : 'cat'});
+      Object.assign(definition, {category_label: kind === 'invalid_label' ? '\u0000' : 'Label'});
+    }
+    if (kind === 'priority') definition.content.priority = 'other';
+    if (kind === 'state') definition.state = 'other';
+    if (kind === 'recurring') Object.assign(raw, {recurring: 1});
+    if (kind === 'manage') Object.assign(raw, {can_manage: 'true'});
+    f.transport.mockResolvedValueOnce(reply(raw)); await expect(f.server.template('definition-1', 'home', context).result).rejects.toThrow('invalid_response');
+  });
+test('C03 current captured archived category can be read without becoming a submitted category edit', async () => {
+  const f = fixture(), definition = templateDefinition();
+  Object.assign(definition.content, {category_id: 'archived-category'}); Object.assign(definition, {category_label: 'Archived label'});
+  f.transport.mockResolvedValueOnce(reply({definition, recurring: true, can_manage: true}));
+  const current = await f.server.template('definition-1', 'home', context).result;
+  expect(current.tags).toEqual(['Kept']); expect(current).not.toHaveProperty('category_id');
+});
+test.each(['native', 'standalone'] as const)('C14/C16 %s definition PUT and original GET retain one exact request and a truthful definition result', async mode => {
+  const f = fixture(mode), command = templateCommand(), input = {key: 'original-key', command};
+  f.transport.mockResolvedValueOnce(reply({csrf_token: 'a'.repeat(64)})).mockResolvedValueOnce(reply(templateReceipt()));
+  const result = await f.server.send(input, context);
+  expect(result).toMatchObject({kind: 'receipt', action: 'task.definition.update', definitionId: 'definition-1', revision: NEXT});
+  expect(result).not.toHaveProperty('occurrenceId'); expect(result).not.toHaveProperty('cycle');
+  const [path, init] = f.transport.mock.calls.at(-1)!;
+  expect(path).toBe(f.target.applicationBase + 'api/v1/tasks/definitions/definition-1'); expect(init.method).toBe('PUT');
+  expect(init.body).toBe('{"expected_revision":' + REV + ',"title":"Later 🧹","description":"Exact\\r\\n\\tinert <b>text</b>","priority":"high","tags":["Kept"],"state":"paused"}');
+  f.transport.mockResolvedValueOnce(reply(templateReceipt(true)));
+  expect(await f.server.original({...input, operationId: 'op-1'}, context).result).toEqual(result);
+  expect(f.transport.mock.calls.at(-1)![0]).toBe(f.target.applicationBase + 'api/v1/tasks/requests/task.definition.update/original-key');
+  expect(f.transport.mock.calls.at(-1)![1].method).toBe('GET');
+  f.transport.mockResolvedValueOnce(reply({...templateReceipt(true), state: 'historical', archived_by: 'restoration', delivery: 'suppressed'}));
+  expect(await f.server.original({...input, operationId: 'op-1'}, context).result).toMatchObject({stage: 'historical', archivedBy: 'restoration'});
+});
+test.each(['revision', 'definition', 'title', 'description', 'priority', 'tags', 'state', 'shape'])(
+  'C15/C17 a mismatched %s definition response stays uncertain and is never resent', async kind => {
+    const f = fixture(), raw = templateReceipt(), definition = raw.result;
+    if (kind === 'revision') definition.revision = '$revision';
+    if (kind === 'definition') definition.definition_id = 'other';
+    if (kind === 'title') definition.content.title = 'Other';
+    if (kind === 'description') definition.content.description = 'Other';
+    if (kind === 'priority') definition.content.priority = 'low';
+    if (kind === 'tags') definition.content.tags = [];
+    if (kind === 'state') definition.state = 'active';
+    if (kind === 'shape') Object.assign(definition, {occurrence_id: 'wrong-kind'});
+    f.transport.mockResolvedValueOnce(reply({csrf_token: 'a'.repeat(64)})).mockResolvedValueOnce(reply(raw));
+    expect(await f.server.send({key: 'original-key', command: templateCommand()}, context)).toEqual({kind: 'uncertain'});
+    expect(f.transport.mock.calls.filter(([, init]) => init.method === 'PUT')).toHaveLength(1);
+  });
 function fixture(mode: 'native' | 'standalone' = 'standalone') {
   const target = {deployment: mode, applicationBase: mode === 'native' ? '/api/hassio_ingress/' + 'b'.repeat(43) + '/' : '/', origin: 'https://domus.example'};
   const transport = vi.fn(async (_path: string, _init: RequestInit): Promise<Response> => reply({}));

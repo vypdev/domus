@@ -630,6 +630,17 @@ for (const example of ['available', 'loading', 'empty', 'pending-approval', 'rea
       await page.goto(origin + '/iframe.html?id=domus-tasks--' + example + '&viewMode=story&args=' + encodeURIComponent('language:' + locale));
       const widget = page.locator('domus-tasks'); await expect(widget.getByRole('heading', {name: locale === 'es' ? 'Tareas' : 'Tasks', exact: true})).toBeVisible();
       await expect(widget).toHaveAttribute('lang', locale);
+      if (example === 'available' || example === 'spanish') {
+        const editor = widget.locator('domus-task-template');
+        await expect(editor.getByText('Clean the kitchen — later work', {exact:true})).toBeVisible();
+        await editor.getByRole('button', {name:locale === 'es' ? 'Editar plantilla' : 'Edit template', exact:true}).click();
+        const save = editor.getByRole('button', {name:locale === 'es' ? 'Guardar plantilla' : 'Save template', exact:true});
+        await expect(save).toBeDisabled();
+        await editor.getByRole('textbox', {name:locale === 'es' ? 'Título' : 'Title', exact:true}).fill('Fictional later draft');
+        await expect(save).toBeEnabled();
+        await editor.getByRole('button', {name:locale === 'es' ? 'Cancelar' : 'Cancel', exact:true}).click();
+        await expect(editor.locator('form')).toHaveCount(0);
+      }
       if (example === 'pending-approval') await expect(widget.getByText(locale === 'es' ? 'Pendiente de aprobación' : 'Pending approval', {exact: true})).toBeVisible();
       if (example === 'materials') {
         for (const name of locale === 'es' ? ['Consumo contabilizado','Sin utilizar · sin movimiento de existencias','Requiere revisión de Inventario']

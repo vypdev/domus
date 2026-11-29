@@ -58,7 +58,7 @@ const meta:Meta<Arguments>={title:'Domus/Manual shopping annotations',args:{exam
     const view=entry(args);
     const tasks:TaskView={phase:'ready',busy:false,session:view.session,access:{householdId:'fictional-home',
       memberId:'fictional-requester',canCreate:false,canReviewSchedule:false},scopeKey:'fictional-shopping-workspace',
-      readOnly:args.example==='read-only',page:{items:[],nextCursor:null},detail:null,materialHistory:null,records:[],outcome:null,notice:null};
+      readOnly:args.example==='read-only',page:{items:[],nextCursor:null},detail:null,materialHistory:null,template:null,templateUnavailable:false,records:[],outcome:null,notice:null};
     return html`<p style="margin:0;padding:8px 20px;background:#fff3cd;color:#523e09;font:14px system-ui">
       Fictional shopping state. No server is connected; actions emit intents only.</p>
       <domus-app .view=${view} .tasks=${tasks} .inventory=${inventory(args)} .language=${args.language}

@@ -112,6 +112,13 @@ class DefinitionSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class TaskTemplateView:
+    definition: TaskDefinition
+    recurring: bool
+    can_manage: bool
+
+
+@dataclass(frozen=True, slots=True)
 class OccurrenceSummary:
     occurrence_id: str
     definition_id: str
@@ -450,6 +457,23 @@ class TaskQueries:
             if result is None:
                 raise NotFound("task_definition_missing")
             return result
+
+    def template(self, definition_id: str) -> TaskTemplateView:
+        """Read current content and recurrence without deriving authority from old work."""
+        with self.transactions.read() as unit:
+            self._read(unit)
+            definition = unit.tasks.definition(self.household_id, definition_id)
+            if definition is None:
+                raise NotFound("task_definition_missing")
+            return TaskTemplateView(
+                definition,
+                unit.recurrence.has_current_schedule(self.household_id, definition_id),
+                _possible(
+                    lambda: TaskAccess(self.human).require(
+                        unit, self.household_id, Permission.TASKS_MANAGE
+                    )
+                ),
+            )
 
     def definitions(
         self, *, limit: int = 25, cursor: str | None = None, state: DefinitionState | None = None
@@ -911,6 +935,7 @@ class TaskQueries:
         """Recover the caller's original workspace request without executing or resending it."""
         if action not in {
             "task.create",
+            "task.definition.update",
             "task.claim",
             "task.assign",
             "task.transition",

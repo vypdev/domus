@@ -66,7 +66,7 @@ from domus.entrypoints.household_http import (
     _key,
     _receipt,
 )
-from domus.entrypoints.recurrence_http import create_recurrence_review_router
+from domus.entrypoints.recurrence_http import _require_context, create_recurrence_review_router
 from domus.entrypoints.schedule_creation_http import create_schedule_creation_router
 from domus.entrypoints.task_category_http import create_task_category_router
 from domus.entrypoints.task_dto import (
@@ -95,12 +95,14 @@ from domus.entrypoints.task_dto import (
 from domus.entrypoints.task_response import (
     TaskDefinition,
     TaskDetail,
+    TaskTemplate,
     definition_response,
     detail_response,
 )
 
 TaskWorkspaceAction = Literal[
     "task.create",
+    "task.definition.update",
     "task.claim",
     "task.assign",
     "task.transition",
@@ -211,6 +213,19 @@ def create_task_router(
         definition_id: Identifier, request: Request, query: Annotated[_EmptyQuery, Query()]
     ) -> TaskDefinition:
         return definition_response(context(request).queries().definition(definition_id))
+
+    @router.get(
+        "/definitions/{definition_id}/template",
+        response_model=TaskTemplate,
+        dependencies=[Depends(_require_context)],
+    )
+    def template(
+        definition_id: Identifier, request: Request, query: Annotated[_EmptyQuery, Query()]
+    ) -> TaskTemplate:
+        value = context(request).queries().template(definition_id)
+        return TaskTemplate(
+            definition_response(value.definition), value.recurring, value.can_manage
+        )
 
     @router.put(
         "/definitions/{definition_id}", response_model=ReceiptResponse, openapi_extra=write_contract
