@@ -477,13 +477,14 @@
       "status": "proposed",
       "scope": "Members create and perform household responsibilities with explicit assignments, actual performers and history. A recurring definition survives completion of each individual occurrence.",
       "owner": "Domus maintainers (review assignment pending)",
-      "lastVerified": "2026-11-20",
+      "lastVerified": "2026-11-29",
       "specs": [
         "specs/household-tasks.md",
         "specs/task-execution-foundation.md",
         "specs/household-task-categories.md",
         "specs/task-assignment-interface.md",
-        "specs/task-progress-interface.md"
+        "specs/task-progress-interface.md",
+        "specs/recurring-template-editor-154.md"
       ],
       "workflows": [
         ".github/workflows/ci_check.yml"

@@ -1370,3 +1370,11 @@ All twelve cases, global/per-file supported coverage, architecture and documenta
 ### 20. References and decisions
 
 Extend specs/household-tasks.md R7 and the existing R9 material review contract. Preserve the existing inventory-owned bindings, current linking authority, task-scoped actual-use defaults and independent point/verification outcomes. Follow the installed repository workflow and keep Copilot implementation with its owning agent.
+
+## Recurring template content editor (#154)
+
+[The recurring-template editor companion](./recurring-template-editor-154.md)
+extends household-tasks-R1 and household-tasks-C02 with a current scoped editor
+for title, description and priority. Only subsequently generated work uses the
+new definition; already materialized snapshots and all prior owner/contribution
+requirements and cases remain unchanged. Its initial publication is prospective.
