@@ -359,6 +359,70 @@ def test_restoration_retains_historical_original_without_reenacting_metadata(tmp
         restored.close()
 
 
+def test_genuine_restoration_can_select_different_metadata_at_a_reused_revision(tmp_path):
+    """C05/C09: divergent real generations explain why drafts must compare current values too."""
+    root = tmp_path / "owner"
+    root.mkdir(mode=0o700)
+    _, store, commands = setup(root)
+    identity_at(root, store.installation)
+    product = register(commands)
+    empty_archive, selected_archive = tmp_path / "empty-archive", tmp_path / "selected-archive"
+    empty_prepared, selected_prepared = tmp_path / "empty-prepared", tmp_path / "selected-prepared"
+    empty = SQLiteSnapshots(store, empty_archive, store.installation, Clock()).create("empty")
+    commands.update_product_metadata(
+        "restored-value", product, 0, ProductMetadataChanges(brand="Restored")
+    )
+    selected = SQLiteSnapshots(store, selected_archive, store.installation, Clock()).create(
+        "selected"
+    )
+    SQLiteRestorations(
+        store, empty_archive, empty_prepared, store.installation, Clock(), empty
+    ).prepare("empty-branch")
+    assert (
+        SQLiteActivation(root, store.installation, Clock(), empty_prepared).activate().state
+        == "active"
+    )
+    with closing(open_storage(root, "edge")) as branch:
+        branch_commands = replace(commands, transactions=branch.database)
+        branch_commands.update_product_metadata(
+            "branch-value", product, 0, ProductMetadataChanges(brand="Baseline")
+        )
+        baseline = current(branch.database, product)
+        later = branch_commands.update_product_metadata(
+            "branch-later", product, 1, ProductMetadataChanges(brand="Submitted")
+        )
+        SQLiteRestorations(
+            branch.database,
+            selected_archive,
+            selected_prepared,
+            store.installation,
+            Clock(),
+            selected,
+        ).prepare("selected-branch")
+    assert (
+        SQLiteActivation(root, store.installation, Clock(), selected_prepared).activate().state
+        == "active"
+    )
+    with closing(open_storage(root, "edge")) as restored:
+        recovery = replace(commands, transactions=restored.database)
+        selected_value = current(restored.database, product)
+        assert baseline == ProductMetadata("Baseline", "", 1)
+        assert selected_value == ProductMetadata("Restored", "", baseline.revision)
+        original = recovery.original(
+            CatalogAction.UPDATE_PRODUCT_METADATA, "branch-later", commands.actor.current()
+        )
+        assert original.historical and original.operation_id == later.operation_id
+        before = command_evidence(restored.database)
+        assert (
+            recovery.update_product_metadata(
+                "branch-later", product, 1, ProductMetadataChanges(brand="Submitted")
+            )
+            == original
+        )
+        assert command_evidence(restored.database) == before
+        assert current(restored.database, product) == selected_value
+
+
 @pytest.mark.parametrize("version", [20, 30, 37, 38])
 def test_genuine_previous_schema_migration_is_atomic_and_preserves_every_original_row(
     tmp_path, monkeypatch, version

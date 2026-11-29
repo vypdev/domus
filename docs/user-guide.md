@@ -197,6 +197,8 @@ the saved description exactly, including its original line endings.
 If another member saves first, Domus retains your draft and shows the current
 saved values. Choose **Review current values** before saving again. Your changed
 fields stay in the editor; untouched fields adopt the current saved values.
+Restoring a backup can also change the saved values; review them before saving
+your retained draft, even if the revision number is unchanged.
 Each product keeps its own draft while you switch between product details in
 the same verified household and member session. Closing or navigating the editor
 does not cancel an admitted save. Changing the verified owner retires private

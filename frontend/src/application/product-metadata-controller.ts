@@ -88,7 +88,8 @@ export class ProductMetadataController {
       this.review = null;
     } else if (!changed(draft) && draft.submission === null && !draft.conflict) {
       this.drafts.set(current.productId, fresh(current));
-    } else if (current.revision !== draft.baseline.revision) {
+    } else if (current.revision !== draft.baseline.revision
+        || current.brand !== draft.baseline.brand || current.description !== draft.baseline.description) {
       this.drafts.set(current.productId, {...draft, conflict:true});
     }
   }

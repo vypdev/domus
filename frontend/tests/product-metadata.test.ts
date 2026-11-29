@@ -143,6 +143,42 @@ test('historical recovery waits for the selected current read and never reenacts
   expect(form.dirty).toBe(false);
 });
 
+test.each(['brand', 'description'] as const)(
+  'historical recovery with later input requires review when restored %s reuses the baseline revision', field => {
+    const form = new ProductMetadataController(), before = formView();
+    form.bind(before); form.edit('brand', 'Submitted');
+    const command = form.prepare()!;
+    form.edit('description', 'Later private notes');
+    const result = saved(command, true);
+    form.bind({...before,result,metadata:{productId:'soap',current:null,unavailable:true,loading:false}});
+    const restored=current({[field]:'Restored value'});
+    expect(restored.revision).toBe(command.expected_revision);
+    form.bind(formView(restored,{result}));
+    expect(form.draft?.brand).toBe('Submitted');
+    expect(form.draft?.description).toBe('Later private notes');
+    expect(form.draft?.conflict).toBe(true); expect(form.canSave).toBe(false);
+    expect(form.prepare()).toBeNull();
+    expect(form.requestReview()).toBe(true);
+    form.bind(formView(restored,{result}));
+    expect(form.draft?.baseline).toEqual(restored);
+    expect(form.prepare()).toEqual({action:'inventory.update-product-metadata',product_id:'soap',
+      expected_revision:'1',changes:{brand:'Submitted',description:'Later private notes'}});
+  },
+);
+
+test('equal-revision current values refresh a clean editor and require review for a dirty one', () => {
+  const form = new ProductMetadataController(); form.bind(formView());
+  form.bind(formView(current({description:'Restored notes'})));
+  expect(form.draft?.description).toBe('Restored notes'); expect(form.draft?.conflict).toBe(false);
+  form.edit('brand','My draft');
+  const restored=current({description:'Another restored value'});
+  form.bind(formView(restored));
+  expect(form.draft?.conflict).toBe(true); expect(form.prepare()).toBeNull();
+  expect(form.requestReview()).toBe(true); form.bind(formView(restored));
+  expect(form.draft?.description).toBe('Another restored value');
+  expect(form.prepare()?.changes).toEqual({brand:'My draft'});
+});
+
 test('independent product drafts survive close/read failures and are retired on verified owner/access loss', () => {
   const form = new ProductMetadataController();
   form.bind(formView()); form.edit('brand', 'Soap draft');

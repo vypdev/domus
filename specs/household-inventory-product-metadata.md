@@ -106,6 +106,9 @@ positive-only Revision parser or couple metadata to replenishment policy.
 
 On a conflict, retain the entered fields and require explicit review of current
 values before admitting a fresh request. Untouched fields remain untouched.
+Current brand or description differing from a dirty draft's baseline requires
+that review even when a restored generation reuses the same revision. A clean
+editor adopts the fresh values without manufacturing a change.
 Never silently update an expected revision and resend an older full product.
 
 | State | Meaning | Primary next action |
