@@ -48,7 +48,7 @@ def test_brand_preserves_literal_admitted_codepoints(value):
 
 @pytest.mark.parametrize(
     "value",
-    [None, True, 1, [], "x" * 161, "🧼" * 161, "\ud800", "\udfff"]
+    [None, True, 1, [], "x" * 161, "🧼" * 161, "\ud800", "\udfff", "\u2028", "\u2029"]
     + [chr(code) for code in (*range(32), *range(127, 160))],
 )
 def test_brand_rejects_wrong_types_controls_and_malformed_unicode(value):
@@ -57,7 +57,16 @@ def test_brand_rejects_wrong_types_controls_and_malformed_unicode(value):
 
 
 @pytest.mark.parametrize(
-    "value", ["", "\t\n\r", "One\r\nTwo\tThree", "🧼" * 1000, "<script>literal</script>"]
+    "value",
+    [
+        "",
+        "\t\n\r",
+        "One\r\nTwo\tThree",
+        "🧼" * 1000,
+        "<script>literal</script>",
+        "\u2028",
+        "\u2029",
+    ],
 )
 def test_description_preserves_literal_multiline_text(value):
     """C02: well-formed admitted text remains inert model data, including CRLF."""
@@ -396,7 +405,14 @@ def test_genuine_previous_schema_migration_is_atomic_and_preserves_every_origina
 
 
 @pytest.mark.parametrize(
-    "column,value", [("brand", "\x00"), ("description", "\x80"), ("revision", 0)]
+    "column,value",
+    [
+        ("brand", "\x00"),
+        ("description", "\x80"),
+        ("revision", 0),
+        ("brand", "\u2028"),
+        ("brand", "\u2029"),
+    ],
 )
 def test_snapshot_and_current_read_reject_invalid_persisted_metadata(tmp_path, column, value):
     _, store, commands = setup(tmp_path)

@@ -35,6 +35,10 @@ test('metadata preserves literal Unicode boundaries and untouched multiline desc
   }
   expect(() => productBrand('🧼'.repeat(161))).toThrow('invalid_product_brand');
   expect(() => productDescription('🧼'.repeat(1001))).toThrow('invalid_product_description');
+  for (const separator of ['\u2028','\u2029']) {
+    expect(() => productBrand('One'+separator+'Two')).toThrow('invalid_product_brand');
+    expect(productDescription('One'+separator+'Two')).toBe('One'+separator+'Two');
+  }
 });
 
 test('metadata has an explicit zero revision without widening the positive revision contract', () => {

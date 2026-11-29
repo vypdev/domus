@@ -29,7 +29,6 @@ from domus.domain.automation import (
     NegatedCondition,
     StockCondition,
 )
-from domus.domain.identity import MAX_REVISION
 from domus.domain.task_values import TaskContent
 from domus.entrypoints.household_http import (
     ReceiptResponse,
@@ -38,7 +37,7 @@ from domus.entrypoints.household_http import (
     _key,
     _receipt,
 )
-from domus.entrypoints.http_contract import StrictModel
+from domus.entrypoints.http_contract import StrictModel, revision_pattern
 from domus.entrypoints.recurrence_http import _require_context
 from domus.entrypoints.task_dto import Identifier, PageQuery
 from domus.entrypoints.task_http import TaskHTTPContext
@@ -115,23 +114,6 @@ class DailyProposalBody(TaskProposalBody):
         return self.rule(self.version, DailyTrigger(self.trigger.time))
 
 
-def _revision_pattern(*, allow_zero: bool) -> str:
-    # JSON Schema applies a numeric maximum to numbers only. For a decimal
-    # string, match shorter values and each prefix that first falls below the limit.
-    maximum = str(MAX_REVISION)
-    alternatives = ["0"] if allow_zero else []
-    alternatives.extend((f"[1-9][0-9]{{0,{len(maximum) - 2}}}", maximum))
-    for index, digit in enumerate(maximum):
-        first_digit = 1 if index == 0 else 0
-        last_digit = int(digit) - 1
-        if first_digit <= last_digit:
-            remaining = len(maximum) - index - 1
-            alternatives.append(
-                f"{maximum[:index]}[{first_digit}-{last_digit}][0-9]{{{remaining}}}"
-            )
-    return "^(?:" + "|".join(alternatives) + ")$"
-
-
 class DailyAutomationQuery(StrictModel):
     time: str = Field(pattern=DAILY_TIME_PATTERN, min_length=5, max_length=5)
 
@@ -139,7 +121,7 @@ class DailyAutomationQuery(StrictModel):
 class DraftSaveBody(StrictModel):
     rule_id: Identifier | None
     expected_revision: str = Field(
-        pattern=_revision_pattern(allow_zero=True),
+        pattern=revision_pattern(allow_zero=True),
         description="Use zero to create a draft and a positive signed 64-bit revision to edit.",
     )
 
@@ -185,8 +167,8 @@ class AutomationDraftPageDetail(StrictModel):
     may_save: bool = Field(default=True, exclude_if=lambda value: value is True)
 
 
-type RevisionText = Annotated[str, Field(pattern=_revision_pattern(allow_zero=False))]
-type ControlRevisionText = Annotated[str, Field(pattern=_revision_pattern(allow_zero=True))]
+type RevisionText = Annotated[str, Field(pattern=revision_pattern(allow_zero=False))]
+type ControlRevisionText = Annotated[str, Field(pattern=revision_pattern(allow_zero=True))]
 
 
 class ConfigureAutomationBody(StrictModel):

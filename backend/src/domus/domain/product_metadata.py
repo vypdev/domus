@@ -21,7 +21,10 @@ def _text(value: object, maximum: int, code: str, *, multiline: bool) -> str:
 
 
 def product_brand(value: object) -> str:
-    return _text(value, MAX_PRODUCT_BRAND, "invalid_product_brand", multiline=False)
+    text = _text(value, MAX_PRODUCT_BRAND, "invalid_product_brand", multiline=False)
+    if "\u2028" in text or "\u2029" in text:
+        raise InvalidInput("invalid_product_brand")
+    return text
 
 
 def product_description(value: object) -> str:

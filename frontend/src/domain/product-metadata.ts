@@ -25,7 +25,7 @@ export interface ProductMetadataCommand {
 }
 
 export function productBrandCharacters(value: unknown): string {
-  if (typeof value !== 'string' || !value.isWellFormed() || /[\u0000-\u001f\u007f-\u009f]/u.test(value))
+  if (typeof value !== 'string' || !value.isWellFormed() || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value))
     throw new Error('invalid_product_brand');
   return value;
 }

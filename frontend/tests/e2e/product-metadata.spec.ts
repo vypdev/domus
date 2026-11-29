@@ -79,6 +79,10 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       // Correctable supplementary values exceed the product limit without DOM clipping.
       await brand.fill('😀'.repeat(161));await activate(save);await expect(brand).toBeFocused();
       await expect(brand).toHaveValue('😀'.repeat(161));expect(posts).toHaveLength(2);
+      for(const separator of ['\u2028','\u2029']){
+        const retained='One'+separator+'Two';await brand.fill(retained);await activate(save);
+        await expect(brand).toBeFocused();await expect(brand).toHaveValue(retained);expect(posts).toHaveLength(2);
+      }
       await brand.fill('😀'.repeat(160));await description.fill('😀'.repeat(1001));await activate(save);
       await expect(description).toBeFocused();await expect(description).toHaveValue('😀'.repeat(1001));expect(posts).toHaveLength(2);
       await description.fill('😀'.repeat(1000));await saveToServer();await expect(save).toBeDisabled();

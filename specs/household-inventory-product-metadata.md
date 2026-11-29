@@ -59,7 +59,7 @@ They do not rename, alias, copy or recount any existing owning inventory.
 
 | Requirement | Behavior |
 |---|---|
-| household-inventory-product-metadata-R01 | Brand is an optional literal string of at most 160 Unicode codepoints on one line. Reject malformed Unicode, HT, LF, CR, other C0 controls, DEL and C1 controls. Preserve admitted supplementary characters and literal text. |
+| household-inventory-product-metadata-R01 | Brand is an optional literal string of at most 160 Unicode codepoints on one line. Reject malformed Unicode, HT, LF, CR, Unicode line/paragraph separators U+2028/U+2029, other C0 controls, DEL and C1 controls. Preserve admitted supplementary characters and literal text. |
 | household-inventory-product-metadata-R02 | Description is optional plain text of at most 1,000 Unicode codepoints. Preserve admitted HT, LF and CR; reject malformed Unicode, other C0 controls, DEL and C1 controls. Render text without interpreting HTML, Markdown, commands or URLs. |
 | household-inventory-product-metadata-R03 | Absent metadata reads as empty fields at revision 0 without inserting a default record. A genuinely changed save increments the revision, including a clear. Reject a new identical save without revision, receipt, audit, outbox or history effects. Keep Save disabled when unchanged. |
 | household-inventory-product-metadata-R04 | Current household read access protects details. Current inventory management, household scope and expected metadata revision protect every new save and original-write recovery. Recheck authority and revision at the transaction boundary. Foreign identifiers disclose no product facts. |
@@ -101,7 +101,7 @@ existing current-authorization requirements. For a new command, obtain current
 metadata under the writer transaction, compare the expected revision, merge the
 explicit field changes and reject identical resulting values without effects.
 After a clear, retain the incremented revision rather than reverting to absence.
-Metadata revision owns its explicit zero boundary; do not widen the shared
+The published decimal-string revision schema admits exactly zero through the signed-64-bit ceiling, with no trailing line terminator. Reuse the existing HTTP revision-pattern generator without changing the automation schemas. Metadata revision owns its explicit zero boundary; do not widen the shared
 positive-only Revision parser or couple metadata to replenishment policy.
 
 On a conflict, retain the entered fields and require explicit review of current
@@ -320,6 +320,7 @@ All actual source references must resolve at the accepted base or be declared.
 | addon-edge/artifact.json | update |
 | addon-edge/CHANGELOG.md | update |
 | addon-edge/README.md | update |
+| addon-edge/DOCS.md | update |
 | tests/backend/test_app_package.py | update |
 | docs/contracts/native-household-api.openapi.json | update |
 | docs/contracts/household-api.openapi.json | update |
@@ -330,6 +331,8 @@ All actual source references must resolve at the accepted base or be declared.
 | backend/src/domus/infrastructure/sqlite_inventory.py | update |
 | backend/src/domus/infrastructure/sqlite_snapshots.py | update |
 | backend/src/domus/entrypoints/inventory_http.py | update |
+| backend/src/domus/entrypoints/http_contract.py | update |
+| backend/src/domus/entrypoints/automation_http.py | update |
 | backend/src/domus/entrypoints/http_errors.py | update |
 | backend/src/domus/entrypoints/http.py | update |
 | backend/src/domus/entrypoints/native_http.py | update |

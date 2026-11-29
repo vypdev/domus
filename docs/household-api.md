@@ -205,7 +205,7 @@ existing verified context, origin, CSRF and idempotency protections:
 An omitted field is preserved; an explicit empty string clears it. Explicit
 nulls and unknown fields are rejected. Brand admits at most 160 Unicode
 codepoints on one line; description admits at most 1,000 and preserves HT, LF
-and CR. Both reject malformed Unicode and other C0, DEL and C1 controls.
+and CR. Brand also rejects Unicode line and paragraph separators U+2028/U+2029; description preserves them. Both reject malformed Unicode and other C0, DEL and C1 controls.
 No trimming, Unicode normalization or markup interpretation occurs.
 
 Current `inventory.manage`, household scope and expected metadata revision are

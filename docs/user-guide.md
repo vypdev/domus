@@ -188,7 +188,7 @@ access, edit **Brand (optional)** and **Description (optional)**, then choose
 **Save changes**. The product identity, name, base unit, stock and Shopping work
 stay attached to the same product.
 
-Brand accepts up to 160 characters on one line. Description accepts up to 1,000
+Brand accepts up to 160 characters on one line, including rejecting Unicode line and paragraph separators. Description accepts up to 1,000
 characters, with line breaks and tabs. Text is literal: markup is never displayed
 as HTML. Empty a field to clear it. Save is disabled until something changes;
 an invalid draft remains available for correction. Changing only the brand keeps

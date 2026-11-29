@@ -53,7 +53,7 @@ from domus.entrypoints.household_http import (
     _key,
     _receipt,
 )
-from domus.entrypoints.http_contract import StrictModel
+from domus.entrypoints.http_contract import StrictModel, revision_pattern
 from domus.entrypoints.recurrence_http import _require_context
 from domus.entrypoints.task_dto import Identifier, PageQuery, Quantity
 from domus.entrypoints.task_http import TaskHTTPContext
@@ -72,13 +72,14 @@ class ProductMetadataChangesBody(StrictModel):
         Field(
             description=(
                 "Optional literal brand; omission preserves it and an empty string clears it. "
-                "At most 160 Unicode codepoints on one line; no C0, DEL, C1 or malformed Unicode."
+                "At most 160 Unicode codepoints on one line; no C0, DEL, C1, "
+                "Unicode line/paragraph separators or malformed Unicode."
             ),
             json_schema_extra={
                 "maxLength": MAX_PRODUCT_BRAND,
                 "pattern": (
-                    r"^(?:[^\u0000-\u001f\u007f-\u009f\ud800-\udfff]"
-                    r"|[\ud800-\udbff][\udc00-\udfff])*$"
+                    r"^(?:[^\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]"
+                    r"|[\ud800-\udbff][\udc00-\udfff])*(?![\s\S])"
                 ),
             },
         ),
@@ -115,7 +116,14 @@ class ProductMetadataChangesBody(StrictModel):
 class ProductMetadataBody(StrictModel):
     action: Literal["inventory.update-product-metadata"]
     product_id: Identifier
-    expected_revision: str = Field(pattern=r"^(?:0|[1-9][0-9]{0,18})$")
+    expected_revision: str = Field(
+        pattern=revision_pattern(allow_zero=True),
+        # JSON Schema uses search semantics; `$` can precede a final newline.
+        # Keep the strict end assertion in its ECMA pattern, outside Rust validation.
+        json_schema_extra={
+            "pattern": revision_pattern(allow_zero=True).removesuffix("$") + r"(?![\s\S])"
+        },
+    )
     changes: ProductMetadataChangesBody
 
 

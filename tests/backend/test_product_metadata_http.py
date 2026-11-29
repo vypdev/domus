@@ -1,6 +1,7 @@
 """Both protected HTTP compositions retain strict metadata and legacy contracts."""
 
 import json
+import re
 from dataclasses import replace
 
 import pytest
@@ -10,13 +11,53 @@ from test_rewards_http import member_context
 from test_rewards_storage import command_evidence
 from test_task_runtime import api as api
 
-from domus.domain.identity import Member, MemberStatus, Role
+from domus.domain.identity import MAX_REVISION, Member, MemberStatus, Role
 
 
 def details(api, product, *, user=USER, **params):
     return api.client.get(
         f"{INVENTORY}/products/{product}/metadata", headers=member_context(user), params=params
     )
+
+
+def test_published_metadata_revision_schema_matches_the_exact_supported_range(api):
+    """C08: generated schema admission agrees with canonical signed-64-bit revisions."""
+    response = api.client.get("/api/v1/openapi.json")
+    assert response.status_code == 200
+    field = response.json()["components"]["schemas"]["ProductMetadataBody"]["properties"][
+        "expected_revision"
+    ]
+    assert field["type"] == "string"
+    for value in [0, 1, 9, 10, 2**53 - 1, 2**53, MAX_REVISION - 1, MAX_REVISION]:
+        assert re.search(field["pattern"], str(value)), value
+    for value in [
+        "",
+        "-1",
+        "+1",
+        "00",
+        "01",
+        "1.0",
+        str(MAX_REVISION + 1),
+        "9" * 19,
+        "1" * 20,
+        "0\n",
+        "1\n",
+    ]:
+        assert re.search(field["pattern"], value) is None, value
+
+
+def test_published_brand_schema_preserves_single_line_admission_and_multiline_description(api):
+    """C01/C02/C08: JSON Schema patterns use search semantics, including trailing LF."""
+    response = api.client.get("/api/v1/openapi.json")
+    assert response.status_code == 200
+    fields = response.json()["components"]["schemas"]["ProductMetadataChangesBody"]["properties"]
+    assert fields["brand"]["maxLength"] == 160 and fields["description"]["maxLength"] == 1000
+    for value in ["", "Brand", "🧼" * 160, "\ufeffBrand"]:
+        assert re.search(fields["brand"]["pattern"], value)
+    for value in ["\u2028", "\u2029", "Brand\n", "Brand\r", "\ud800", "\x85"]:
+        assert re.search(fields["brand"]["pattern"], value) is None, repr(value)
+    for value in ["\u2028", "\u2029", "One\r\nTwo\t😀"]:
+        assert re.search(fields["description"]["pattern"], value)
 
 
 def test_changed_fields_preserve_literal_details_and_every_legacy_catalog_shape(api):
@@ -132,6 +173,8 @@ def test_changed_fields_preserve_literal_details_and_every_legacy_catalog_shape(
         {"brand": "x" * 161},
         {"description": "x" * 1001},
         {"brand": "\n"},
+        {"brand": "One\u2028Two"},
+        {"brand": "One\u2029Two"},
         {"description": "\x00"},
         {"description": "\x80"},
         {"brand": "\ud800"},
