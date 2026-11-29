@@ -83,7 +83,7 @@ class ProductMetadataChangesBody(StrictModel):
                 ),
             },
         ),
-    ] = ""
+    ] = Field(default_factory=str)
     description: Annotated[
         str,
         Field(
@@ -100,7 +100,7 @@ class ProductMetadataChangesBody(StrictModel):
                 ),
             },
         ),
-    ] = ""
+    ] = Field(default_factory=str)
 
     @field_validator("brand", mode="before")
     @classmethod

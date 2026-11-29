@@ -60,6 +60,18 @@ def test_published_brand_schema_preserves_single_line_admission_and_multiline_de
         assert re.search(fields["description"]["pattern"], value)
 
 
+def test_metadata_patch_schema_keeps_omitted_fields_optional_without_defaults(api):
+    """C08: schema-driven clients must not materialize an unintended explicit clear."""
+    response = api.client.get("/api/v1/openapi.json")
+    assert response.status_code == 200
+    schema = response.json()["components"]["schemas"]["ProductMetadataChangesBody"]
+    assert schema["minProperties"] == 1 and schema["additionalProperties"] is False
+    for name in ("brand", "description"):
+        assert name not in schema.get("required", [])
+        assert schema["properties"][name]["type"] == "string"
+        assert "default" not in schema["properties"][name]
+
+
 def test_changed_fields_preserve_literal_details_and_every_legacy_catalog_shape(api):
     """C01/C02/C03/C05/C08: lazy details never widen strict register/catalog contracts."""
     api.user(USER, True)

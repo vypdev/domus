@@ -6309,7 +6309,6 @@
         "minProperties": 1,
         "properties": {
           "brand": {
-            "default": "",
             "description": "Optional literal brand; omission preserves it and an empty string clears it. At most 160 Unicode codepoints on one line; no C0, DEL, C1, Unicode line/paragraph separators or malformed Unicode.",
             "maxLength": 160,
             "pattern": "^(?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])*(?![\\s\\S])",
@@ -6317,7 +6316,6 @@
             "type": "string"
           },
           "description": {
-            "default": "",
             "description": "Optional literal plain text; omission preserves it and an empty string clears it. At most 1,000 Unicode codepoints. HT, LF and CR are preserved; other C0, DEL, C1 and malformed Unicode are rejected.",
             "maxLength": 1000,
             "pattern": "^(?:[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])*$",

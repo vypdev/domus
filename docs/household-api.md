@@ -202,7 +202,8 @@ existing verified context, origin, CSRF and idempotency protections:
 ```
 
 `changes` is a nonempty closed object containing `brand`, `description`, or both.
-An omitted field is preserved; an explicit empty string clears it. Explicit
+An omitted field is preserved; an explicit empty string clears it. These optional
+string fields deliberately advertise no default in OpenAPI. Explicit
 nulls and unknown fields are rejected. Brand admits at most 160 Unicode
 codepoints on one line; description admits at most 1,000 and preserves HT, LF
 and CR. Brand also rejects Unicode line and paragraph separators U+2028/U+2029; description preserves them. Both reject malformed Unicode and other C0, DEL and C1 controls.
