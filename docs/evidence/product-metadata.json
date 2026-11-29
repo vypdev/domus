@@ -23,7 +23,7 @@
   "localSourceChecks": {
     "focusedBackendPolicyAndStorageTests": 189,
     "focusedBackendHTTPTests": 58,
-    "frontendTests": 2395,
+    "frontendTests": 2400,
     "frontendAuthoredRuntimeModules": 125,
     "allFourFrontendCoverageMetricsGlobalAndEveryFile": 100,
     "focusedSourceBrowserJourneys": 4,
@@ -46,10 +46,10 @@
       38
     ],
     "compiledUI": {
-      ".vite/manifest.json": "a47aa42d0be2363f9d9b14a44dc1da8960116dcdc9b12b399acc4e492e6a892f",
+      ".vite/manifest.json": "2cf50934ef47f5b6dae9063ad623dc2d0122b96450d9cf13e3864b67e496ed42",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "assets/index-CjoSIcS3.js": "b1a976865fa20b6c1650551b477b2817aa451fe68acc092ef2827491bcff8ca9",
-      "index.html": "3b968b1cb71a7061a7d5ed2e18a168959d98a84551aafc7fcc6ee9a73e1eb012"
+      "assets/index-DEUS4K3T.js": "0c207cec6f896af22f9743daa3f7d7c7a35d1c94b2e53422a2e8ae480c39af4d",
+      "index.html": "11d4329b25146f9602b1317a38dda60727f12346b1fe27939edbe53f4d955cca"
     },
     "catalogJourneys": 85,
     "toolingTests": 201,
@@ -69,8 +69,8 @@
     "fullSourceBrowserQualificationRuntimeSource": "6b64fb779e241a278e18e64192b6ec46648ded4f",
     "focusedSchemaDefaultCorrectionAndLegacyTests": 269,
     "expectedCurrentCompleteBackendInventory": 6372,
-    "qualificationScope": "Complete6369 backend campaign remains historical101/source1397 with1081 frozen hashes. Current104 has2395 full frontend/58 metadata tests and4 enhanced composed-source journeys; Python bytes equal103. Final exact-head backend/source/catalog/CI remains required.",
-    "fullFrontendQualificationRuntimeSource": "262b952a2de644cb0f4e49871c0f684ab6cc1954",
+    "qualificationScope": "Historical101/100 complete backend/source observations and failedc8partialCI remain separate. Current105 has2400fullfrontend/63metadata tests and4enhanced composed journeys; Python bytes equal104. Final exact-head backend/source/catalog/CI remains required.",
+    "fullFrontendQualificationRuntimeSource": "4986c6b4155bbc280e68e15e38c87e29a09d32ec",
     "focusedIdentifierCorrectionAndLegacyTests": 248,
     "focusedRestoredValueCorrectionAndLegacyTests": 249
   },
@@ -86,16 +86,16 @@
     "originalSchema38LifecycleOperations": 6,
     "scope": "Public synthetic fixture captured through unchanged previous producer; not private HA owner state"
   },
-  "scope": "Historical100 native/full-source and101 complete backend evidence; current104 full frontend/schema/installed-wheel observations. Final exact-head CI/images/review and real native/standalone104 acceptance remain separate required gates in PR184. No merge, Stable or distribution publication claimed.",
+  "scope": "Historical100 native/full-source,101 completebackend and failedc8partialCI evidence; current105 fullfrontend/fourfocused journeys/schema/installed-wheel observations. Final exact-head CI/images/review and real native/standalone105 acceptance remain required gates in PR184. No merge/Stable/distribution claimed.",
   "currentPackage": {
-    "version": "0.0.0-edge.104",
-    "sourceCommit": "262b952a2de644cb0f4e49871c0f684ab6cc1954",
-    "sourceArchiveSHA256": "65bac6ed55ff09aa4b2d4b4894f6e87af5b18489caf09db5fde5f5ece7d40998",
+    "version": "0.0.0-edge.105",
+    "sourceCommit": "4986c6b4155bbc280e68e15e38c87e29a09d32ec",
+    "sourceArchiveSHA256": "bba9a48d3f05585058e48d56526d435088e0cb6665884f9899a12bea317425c6",
     "storageSchema": 39,
-    "wheelSHA256": "d6eed570746fd250b1c42e81255c68588924635150406f3feb29fc7ab26b5d30"
+    "wheelSHA256": "4e0d2eba897a7508360017ac5d4b67bce91a344c2793c303e5ebbc9786fe5412"
   },
   "immutableWheelQualification": {
-    "version": "0.0.0-edge.104",
+    "version": "0.0.0-edge.105",
     "archivedGitFilesMatched": 1077,
     "installedPythonFilesMatchedBeforeProductImport": 252,
     "installedUIFilesMatched": 4,
@@ -108,8 +108,8 @@
     ],
     "migrationRollbackRestartSnapshotAndHistoricalOriginalRecovery": true,
     "actualInstalledCompositionsMatchGeneratedSchemas": true,
-    "scope": "Installed immutable104 wheel and synthetic fixture transports only; actual images and real HA/UI remain separate required gates in PR184.",
-    "allPythonBytesEqualTo103": true
+    "scope": "Installed immutable105 wheel and synthetic fixture transports only; actual images and real HA/UI remain separate required gates in PR184.",
+    "allPythonBytesEqualTo104": true
   },
   "priorCandidateBackendQualification": {
     "version": "0.0.0-edge.99",
@@ -138,7 +138,7 @@
     "Full same-head CI on self-hosted runners",
     "Both actual CPU image matrices including all 126 household browser journeys",
     "Complete substantive same-head review with no valid findings",
-    "Installed immutable Edge.104 native/standalone acceptance",
+    "Installed immutable Edge.105 native/standalone acceptance",
     "Normal merge, exact destination CI and Branch Sync, native issue closure"
   ],
   "nativeEdge100UI": {
@@ -243,5 +243,24 @@
     "runtimeWheelAndPinsUnchanged": true,
     "newCompleteExactHeadCIAndReviewRequired": true,
     "wholeOriginalCIQualified": false
+  },
+  "selectedDetailsRecoveryReviewCorrection": {
+    "reviewedHead": "6aec7cf6a1a2dabe2c43f673558a60053024e113",
+    "completeFiles": 108,
+    "completePartitions": 10,
+    "completeFragments": 128,
+    "previousFindingsFixed": 8,
+    "validFindings": 1,
+    "correctionSource": "4986c6b4155bbc280e68e15e38c87e29a09d32ec",
+    "originalControllerFailure": 1,
+    "originalInstalled104StandaloneEnglishFailure": 1,
+    "correctedMetadataTests": 63,
+    "correctedFrontendTests": 2400,
+    "enhancedNativeStandaloneENESJourneysPassedOnce": 4,
+    "selectedDetailsRefreshRecoversCurrentInventoryBeforeDetails": true,
+    "draftAndOriginalRequestRetainedWithoutWrite": true,
+    "deniedAndChangedOwnerRecoveryFenced": true,
+    "schemaAndPythonBytesUnchangedFrom104": true,
+    "superseded6aecCICancelledAfterValidProductFinding": true
   }
 }

@@ -3,7 +3,7 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
-Edge.104 retains schema 39 and optional **Product details / Detalles del producto**.
+Edge.105 retains schema 39 and optional **Product details / Detalles del producto**.
 Inventory managers can edit Brand (160 Unicode codepoints on one line) and
 Description (1,000 codepoints with line breaks and tabs), or clear either field.
 Unicode line and paragraph separators are invalid in Brand; the entered draft
@@ -17,10 +17,13 @@ management access is confirmed; refresh Inventory after an unavailable read.
 If access changes after a completed save, generic completion wording remains
 while product facts and receipt details close. Restore access and refresh to
 read current details without repeating the write.
+After an unavailable Inventory read, **Refresh product details** first recovers
+current Inventory and then rereads the selected product. Your draft stays intact;
+no original save is resent during this read recovery.
 
 Before upgrading from schema 38, retain the prior Edge.98 application and its
 compatible cold data together. Older applications cannot open schema 39. Updating
-Edge.100/101/102/103 to Edge.104 preserves existing details without another schema upgrade.
+Edge.100/101/102/103/104 to Edge.105 preserves existing details without another schema upgrade.
 
 In **Inventory / Inventario**, managers can **Rename / Renombrar** a named
 location, or explicitly confirm **Archive / Archivar** and **Restore / Restaurar**.

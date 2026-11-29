@@ -130,7 +130,7 @@ transports. Genuine schema-20/30/37/38 migration, rollback, restart and snapshot
 recovery pass through that installed wheel. These observations do not establish
 actual image execution or real HA browser acceptance. Edge.100's installed UI
 observations above remain historical. Edge.101 was superseded before real HA
-UI acceptance; final Edge.104 acceptance is required separately in PR #184.
+UI acceptance; final Edge.105 acceptance is required separately in PR #184.
 
 Edge.102 corrects two further valid findings from the complete 108-file,
 nine-partition review of `cea50585bb0d8449b54aa238f9e67c087699bfe4`. Metadata
@@ -202,7 +202,7 @@ wire fault does not claim an actual grant revocation; real backend permission
 cases remain separate. The initial malformed-envelope browser attempts are
 retained as harness failures and excluded from authorization evidence.
 
-The current immutable runtime source is `262b952a2de644cb0f4e49871c0f684ab6cc1954`,
+The Edge.104 immutable runtime source is `262b952a2de644cb0f4e49871c0f684ab6cc1954`,
 archive SHA-256 `65bac6ed55ff09aa4b2d4b4894f6e87af5b18489caf09db5fde5f5ece7d40998`,
 and wheel SHA-256 `d6eed570746fd250b1c42e81255c68588924635150406f3feb29fc7ab26b5d30`.
 All 1,077 archive files and all 252 installed Python plus four UI files match
@@ -211,8 +211,8 @@ Both installed composed schemas and genuine schema-20/30/37/38 migration,
 rollback, restart and snapshot/original recovery pass. Ten manifest/package
 checks and one actual built-wheel/UI/notices check pass. Full same-head CI,
 both actual CPU images, substantive review without valid findings and real
-installed native/standalone Edge.104 acceptance remain separate required gates
-in PR #184. No final gate is inferred from preceding candidates.
+installed native/standalone Edge.104 acceptance were superseded by the Edge.105
+correction before real HA acceptance. No final gate is inferred from preceding candidates.
 
 The first full CI attempt on `c8c29e261e1cdb1f115e2756788b6b2cc4638693`
 passes the 6,372 backend tests, 2,395 frontend tests, 181 complete source
@@ -228,9 +228,40 @@ key, asserting the committed values, revision and operation ID before checking
 private-data retirement and explicit read recovery. All existing assertions and
 14 observed POSTs remain. All four native/standalone EN/ES journeys pass once
 against the unchanged installed Edge.104 wheel with synthetic transports.
-Product code, wheel bytes and runtime pins do not change. Final complete CI and
-substantive review of the corrected head remain required in PR #184; no actual
+That observer correction changes no product code, wheel bytes or runtime pins.
+Its follow-up CI is superseded by the Edge.105 product correction below. No actual
 HA acceptance or unobserved protocol-error root cause is inferred here.
+
+Edge.105 addresses a further valid recovery finding from the complete 108-file,
+ten-partition, 128-fragment review of
+`6aec7cf6a1a2dabe2c43f673558a60053024e113`. That review confirms the preceding
+eight findings fixed, but correctly identifies an enabled product-details
+refresh that does nothing after the catalog becomes unavailable. One original
+controller regression and one installed Edge.104 standalone/en journey reproduce
+it. The retained panel now recovers current Inventory and then rereads the same
+selected product. Current access remains necessary for writes. Repeated read
+failures remain retryable deliberately, denial retires private selection, and a
+new verified owner fences the old recovery. No write is admitted or resent.
+
+All **63 metadata tests** and **2,400 frontend tests** pass with 100% global and
+per-file statements, branches, functions and lines and the independent audit.
+All four native/standalone EN/ES source journeys pass once. They recover the
+catalog using **Refresh product details**, retain the draft and pending original,
+require current management eligibility before retry, and preserve the same
+14 observed POSTs. The durable-original receipt observation correction remains.
+The preceding 6aec CI was cancelled after this valid product finding; it does not
+qualify the corrected candidate. Edge.104 was superseded before real HA acceptance.
+
+The current immutable runtime source is `4986c6b4155bbc280e68e15e38c87e29a09d32ec`,
+archive SHA-256 `bba9a48d3f05585058e48d56526d435088e0cb6665884f9899a12bea317425c6`,
+and wheel SHA-256 `4e0d2eba897a7508360017ac5d4b67bce91a344c2793c303e5ebbc9786fe5412`.
+All 1,077 archive files and all 252 installed Python plus four UI files match
+before product import. Python bytes equal Edge.104; compiled UI bytes change.
+Both installed composed schemas and genuine schema-20/30/37/38 migration,
+rollback, restart and snapshot/original recovery pass. Ten manifest/package
+checks and the actual built-wheel/UI/notices check pass. Final same-head CI,
+complete review without valid findings, both actual CPU images and real
+installed native/standalone Edge.105 acceptance remain required in PR #184.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator

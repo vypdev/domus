@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.105 makes **Refresh product details** recover current Inventory and then
+reread the selected product after an unavailable catalog read. Your draft stays
+intact; recovering reads never repeats a save. Schema 39 is retained.
+
 Edge.104 keeps a generic confirmation if access changes after a completed save.
 Product and receipt details close; restore access and refresh Inventory to check
 current details without repeating the write. Schema 39 is retained.

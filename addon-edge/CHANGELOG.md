@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.105
+
+- Let Refresh product details recover current Inventory before rereading the selected product after an unavailable catalog read.
+- Retain drafts, require current access before writes and never resend a save during read recovery.
+- Retain schema 39 and all product, stock and original-operation history.
+
 ## 0.0.0-edge.104
 
 - Keep a generic completed-save confirmation when current Inventory access changes, while closing product and receipt details.
