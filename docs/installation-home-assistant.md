@@ -7,6 +7,16 @@ Install Domus Edge through the durable Supervisor repository source
 offered by Supervisor to the artifact declaration. It records the preview version,
 source commit, source archive and installed file hashes. [Edge artifact](../addon-edge/artifact.json)
 
+The Edge.99 candidate adds optional product brand and description with independent
+drafts, explicit concurrent-change review and original-save recovery. Its exact
+runtime is `78acb422a09632294c71758d4bfa640f13a16df1`, using schema 39 and the
+published ha-ui `0.1.0-next.5` cohort. The [qualification record](evidence/product-metadata-qualification.md)
+separates local source and wheel checks from the pending CPU-image, installed
+native/standalone and merge gates. Before upgrading, retain the previous app and
+its compatible cold private-data copy together; schema-38 readers cannot open
+the selected upgraded generation. Edge preview publication does not authorize
+Stable or distribution releases.
+
 The Edge.81 candidate adds a direct **Shopping / Compras** destination while
 Inventory keeps products and stock. It retains schema 37 and the original ledger
 and receipt formats. Its [qualification](evidence/shopping-workspace-navigation-qualification.md)

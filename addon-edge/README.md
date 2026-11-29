@@ -3,6 +3,13 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.99 adds optional brand and plain-text description under **Product details**
+in Inventory. Save only real changes, retain independent drafts and deliberately
+review concurrent changes or recover an unconfirmed original save. A brand-only
+save preserves the untouched description exactly. Schema 39 upgrades existing
+products and location history; keep the prior app with its compatible cold data
+copy for rollback because older versions cannot open upgraded storage.
+
 Edge.98 keeps independent location drafts through a failed inventory refresh and
 shows current recovery guidance while preserving the earlier save result. A newer
 location revision still requires explicit review. It retains schema 38.

@@ -33,9 +33,29 @@ Local frontend validation passes 2,383 tests, retaining all prior scenarios, wit
 100% statements, branches, functions and lines globally and in every authored
 runtime module. The four new source-browser journeys pass exactly once, with
 zero skips, retries, unexpected or flaky results. Those observations qualify the
-local built source, not a frozen installed candidate. Backend full coverage,
-complete source/catalog inventories and both architecture campaigns remain
-separate gates until their original reports are qualified.
+local built source, not a frozen installed candidate. All 181 complete source
+journeys also pass exactly once with zero skips, retries, unexpected or flaky
+results, retaining the original 177. Backend full coverage and both architecture
+campaigns remain separate gates until their original reports are qualified.
+All 85 built catalog journeys pass, retaining the original 70. The 201 tooling
+tests retain complete line/branch coverage in all five tooling modules, and all
+42 Node policy tests pass with complete coverage of both policy modules.
+
+Edge.99 is frozen from published source
+`78acb422a09632294c71758d4bfa640f13a16df1`. Its archive matches all 1,077 Git
+files; its wheel is byte-equal to the qualified local build. All 252 installed
+Python files and four compiled UI files match before any product import. The
+candidate uses schema 39 and wheel SHA-256
+`2d24452b8006052a9a5c05243f369d8dcdfbbb884e2591407dbec93e7b7695ed`.
+This is local immutable wheel evidence, not actual Docker or Home Assistant
+acceptance. That installed wheel passes the actual genuine schema-20/30/37/38
+migration, failed-migration rollback, real atomic write rollback, restart and
+compatible snapshot/historical-original recovery fixtures. The earlier backend
+campaign encountered a transient UI-bundle read
+while a local rebuild replaced those files; its combined coverage data also
+included another local tooling campaign. Its 6,352 passes and one setup error
+are retained as diagnostic evidence. A complete independent campaign with
+frozen inputs and its own coverage data file is required.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator

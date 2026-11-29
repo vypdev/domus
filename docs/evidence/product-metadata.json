@@ -5,12 +5,18 @@
   "specification": "specs/household-inventory-product-metadata.md",
   "acceptedBase": "14451c596ebe4d15ef902702c3005e5bbb851fd0",
   "caseIDs": [
-    "household-inventory-product-metadata-C01", "household-inventory-product-metadata-C02",
-    "household-inventory-product-metadata-C03", "household-inventory-product-metadata-C04",
-    "household-inventory-product-metadata-C05", "household-inventory-product-metadata-C06",
-    "household-inventory-product-metadata-C07", "household-inventory-product-metadata-C08",
-    "household-inventory-product-metadata-C09", "household-inventory-product-metadata-C10",
-    "household-inventory-product-metadata-C11", "household-inventory-product-metadata-C12"
+    "household-inventory-product-metadata-C01",
+    "household-inventory-product-metadata-C02",
+    "household-inventory-product-metadata-C03",
+    "household-inventory-product-metadata-C04",
+    "household-inventory-product-metadata-C05",
+    "household-inventory-product-metadata-C06",
+    "household-inventory-product-metadata-C07",
+    "household-inventory-product-metadata-C08",
+    "household-inventory-product-metadata-C09",
+    "household-inventory-product-metadata-C10",
+    "household-inventory-product-metadata-C11",
+    "household-inventory-product-metadata-C12"
   ],
   "storageSchema": 39,
   "sharedUICohort": "0.1.0-next.5",
@@ -21,13 +27,35 @@
     "frontendAuthoredRuntimeModules": 125,
     "allFourFrontendCoverageMetricsGlobalAndEveryFile": 100,
     "focusedSourceBrowserJourneys": 4,
-    "sourceBrowserModes": ["native", "standalone"],
-    "sourceBrowserLocales": ["en", "es"],
+    "sourceBrowserModes": [
+      "native",
+      "standalone"
+    ],
+    "sourceBrowserLocales": [
+      "en",
+      "es"
+    ],
     "sourceBrowserRetriesSkipsUnexpectedAndFlaky": 0,
     "backendFullCoverageQualified": false,
-    "completeSourceBrowserInventoryQualified": false,
-    "completeCatalogInventoryQualified": false,
-    "genuineMigrationSourceSchemas": [20, 30, 37, 38]
+    "completeSourceBrowserInventoryQualified": true,
+    "completeCatalogInventoryQualified": true,
+    "genuineMigrationSourceSchemas": [
+      20,
+      30,
+      37,
+      38
+    ],
+    "compiledUI": {
+      ".vite/manifest.json": "fc96d644db21ef51c3a34c9e9a25d9bef5773d3042714b3a70e74941f450c49d",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "assets/index-DoZBsuKn.js": "66edae69e0e7252c9276d4fc416274ea5f2a7962d74dbd68a03b6e2e8a1e2c0e",
+      "index.html": "6ca2848fabb3ffae5c872b654c325bf91b21a0275a42e30438fc758428fce9ff"
+    },
+    "catalogJourneys": 85,
+    "toolingTests": 201,
+    "toolingGlobalAndEveryFileLinesAndBranches": 100,
+    "nodePolicyTests": 42,
+    "sourceBrowserJourneys": 181
   },
   "genuinePreviousSchema": {
     "schema": 38,
@@ -49,5 +77,26 @@
     "Immutable Edge candidate and installed native/standalone acceptance",
     "Normal merge, exact destination CI and Branch Sync, native issue closure"
   ],
-  "scope": "Local source observations only. No immutable metadata package, image, installed, merge, Stable or distribution acceptance claimed."
+  "scope": "Local source observations only. No immutable metadata package, image, installed, merge, Stable or distribution acceptance claimed.",
+  "currentPackage": {
+    "version": "0.0.0-edge.99",
+    "sourceCommit": "78acb422a09632294c71758d4bfa640f13a16df1",
+    "sourceArchiveSHA256": "21cde6eec4cf25e1ee01e9319be4ae1a3dee13197978098912acfde0708df5fa",
+    "storageSchema": 39,
+    "wheelSHA256": "2d24452b8006052a9a5c05243f369d8dcdfbbb884e2591407dbec93e7b7695ed"
+  },
+  "immutableWheelQualification": {
+    "archivedGitFilesMatched": 1077,
+    "installedPythonFilesMatchedBeforeProductImport": 252,
+    "installedUIFilesMatched": 4,
+    "byteEqualToQualifiedWorkspaceWheel": true,
+    "scope": "Source archive and installed immutable wheel only; actual images and Home Assistant remain pending.",
+    "genuinePriorSchemasPassed": [
+      20,
+      30,
+      37,
+      38
+    ],
+    "migrationRollbackRestartSnapshotAndHistoricalOriginalRecovery": true
+  }
 }
