@@ -1,0 +1,453 @@
+{
+  "status": "Corrected source and immutable Edge.98 wheel qualified; current-head CI/review and installed acceptance pending",
+  "issue": 90,
+  "pullRequest": 183,
+  "specification": "specs/household-inventory.md#manage-storage-location-names-and-archived-locations",
+  "caseIDs": [
+    "stock-location-lifecycle-C01",
+    "stock-location-lifecycle-C02",
+    "stock-location-lifecycle-C03",
+    "stock-location-lifecycle-C04",
+    "stock-location-lifecycle-C05",
+    "stock-location-lifecycle-C06",
+    "stock-location-lifecycle-C07",
+    "stock-location-lifecycle-C08"
+  ],
+  "implementationCommit": "0162a2c6e5fbdc964516f1c7c9fc88029110ac05",
+  "currentPackage": {
+    "version": "0.0.0-edge.98",
+    "sourceCommit": "2263646e179b493c7792b0e1e6378c9be3d7dfec",
+    "sourceArchiveSHA256": "1b8c9b23de5b7ed29d915d7a425b8d9ff5c5fa7aefae84218327d1df92ce6744",
+    "storageSchema": 38,
+    "wheelSHA256": "3c39409543114a069c3c74499736441023cf3a4eb35d6cf4398b43468f188a90"
+  },
+  "localVerification": {
+    "backend": {
+      "tests": 6125,
+      "authoredModules": 251,
+      "globalAndEveryFileLineAndBranchCoverage": 100,
+      "failures": 0,
+      "skips": 0
+    },
+    "frontend": {
+      "tests": 2333,
+      "authoredModules": 122,
+      "allFourCoverageMetricsGlobalAndEveryFile": 100,
+      "failures": 0,
+      "skips": 0
+    },
+    "sourceBrowser": {
+      "tests": 177,
+      "retry": 0,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0,
+      "compiledUI": {
+        "index.html": "d6e928148a504d857904834224eeb12fe7bf87a39c35fd12295ce4a0e62ec7b4",
+        "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+        "assets/index-D0FSVAzq.js": "826b0edd81310d23949bd2812f9904d3e2aa260fd80ee02e664c468053311114",
+        ".vite/manifest.json": "92f4b1e59d5ec44027d96d1cd4395c0097e572f41f84bbdd74a25f58e3d3e8a9"
+      }
+    },
+    "catalog": {
+      "tests": 70,
+      "retry": 0,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "frozenBuild": {
+      "gitFilesByteVerified": 1059,
+      "pythonFiles": 251,
+      "uiFiles": 4,
+      "wheelBytes": 686644,
+      "allWheelFilesMatchedInstalledRuntimeAndQualifiedSource": true,
+      "separateDependencyStore": false
+    },
+    "genuineSourceSchemas": [
+      20,
+      30,
+      37
+    ],
+    "schema37Fixture": {
+      "provenance": "tests/fixtures/sqlite/v37-storage-location-source.provenance.json",
+      "fixtureSHA256": "ce9afb6103b6435935db0025e0616e7f176bb4fa21627ea1d43ca172935d2d0e",
+      "captureWheelVersion": "0.0.0-edge.95",
+      "captureWheelFilesMatched": 250,
+      "pairedTransfers": 4
+    },
+    "schema34BarcodeCompatibility": {
+      "provenance": "tests/fixtures/sqlite/v34-barcode-upgrade-source.provenance.json",
+      "historicalRuntimeCommit": "1acd83cd8ee2aa1fd25a64b830a74c1413ab24c8",
+      "freshCaptureReproducedByteForByte": true
+    },
+    "tooling": {
+      "tests": 195,
+      "authoredModules": 5,
+      "globalAndEveryFileLinesAndBranches": 100
+    }
+  },
+  "pendingGates": {
+    "containerCasesPerArchitecture": 68,
+    "actualImageJourneysPerArchitecture": 122,
+    "sameHeadCI": true,
+    "substantiveReview": true,
+    "installedEdge": true,
+    "normalMergeAndDestinationCI": true
+  },
+  "scope": "Corrected local source and immutable98 wheel qualification, plus explicitly versioned historical CI/review and native96 observations. No complete98 image matrix, installed98 entry-mode, destination or Stable acceptance claimed.",
+  "priorCI": {
+    "head": "8cbe43588a9600fd836ca43434fd4916c5d3e70a",
+    "run": 46168956312,
+    "url": "https://github.com/vypdev/domus/actions/runs/46168956312",
+    "conclusion": "failure",
+    "qualifiedSourceJobs": {
+      "backendModules": 251,
+      "lineAndBranchCoverage": 100,
+      "frontendModules": 122,
+      "allFourCoverageMetrics": 100,
+      "sourceJourneys": 177,
+      "catalogJourneys": 70,
+      "allBrowserCasesPassedExactlyOnce": true,
+      "originalArtifactDigestsVerified": 5,
+      "CIWheelMatchesCandidate": true
+    },
+    "amd64": "Runner lost communication before product tests; no image acceptance claimed.",
+    "aarch64": {
+      "selected": 68,
+      "passed": 64,
+      "failed": 4,
+      "cause": "The current later/restored phase of the compatible rollback fixture still expected schema37; actual candidate is schema38. Historical schema9 and all other assertions were unchanged.",
+      "correctionCommit": "ec29d95e558312ce152b853b8d3dba267220d164",
+      "correction": "One fixture assertion changes only later/restored 37 to38. The previous failure remains preserved; corrected head runs the complete matrix."
+    }
+  },
+  "qualifiedReview": {
+    "head": "ec29d95e558312ce152b853b8d3dba267220d164",
+    "run": 46188920456,
+    "url": "https://github.com/vypdev/domus/actions/runs/46188920456",
+    "conclusion": "success",
+    "changedFiles": 101,
+    "analysisPartitions": 9,
+    "completedAnalysisPartitions": 9,
+    "diffFragments": 121,
+    "contextCoverage": "complete with no omitted or truncated items in each recorded context source",
+    "candidateFindings": 0,
+    "publishedFindings": 0,
+    "openOrUnknownFindings": 0,
+    "scope": "Substantive review of ec29d95. Later documentation updates require their own current-head review."
+  },
+  "nativeInstalledAcceptance": {
+    "version": "0.0.0-edge.96",
+    "runtimeCommit": "0162a2c6e5fbdc964516f1c7c9fc88029110ac05",
+    "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c",
+    "executedThrough": "Home Assistant Supervisor and fresh Ingress, using actual authenticated owner access and synthetic QA data",
+    "englishKeyboard": [
+      "Recorded2pieces and moved1 to a named location.",
+      "Renamed populated location; physical stock stayed attached and history displayed its current name.",
+      "Duplicate name rejected with recovery guidance and entered rename draft retained.",
+      "Archive disabled while populated, with explicit stock-move guidance.",
+      "Moved1 back; archived the empty location despite settled paired transfer history.",
+      "Archived row received focus and disclosure opened; archived location omitted from new transfer choices."
+    ],
+    "spanishMobile": {
+      "viewportWidth": 390,
+      "viewportHeight": 844,
+      "contentScrollWidth": 390,
+      "confirmedByActualTouch": [
+        "Restore same archived location",
+        "Save80-character location name",
+        "Transfer1piece to restored location"
+      ],
+      "longNameButtonsAndRowWrappedWithinViewport": true
+    },
+    "restart": "Supervisor restart and fresh Open Web UI retained household/product/locations, all seven ledger rows and stock2total/0reserved/1Pantry/1restored location; no duplicate transfer.",
+    "finalState": "Stopped through Supervisor; startup, watchdog, automatic update and sidebar switches off.",
+    "cleanup": "Only owned synthetic app/source are scheduled for removal after the required action-time private-data deletion confirmation.",
+    "scope": "Native installed acceptance only; standalone and complete current-head CI remain independent required gates."
+  },
+  "pendingGateNotes": {
+    "substantiveReview": "Earlier completed review raised two valid findings on1b9b053; corrected runtime58a1331 is published. Complete final-pin review is required.",
+    "installedEdge": "The retained native96 observation and owner startup upgrade apply only to96. Actual native and standalone97 acceptance have not started; manual browser authentication takeover remains pending."
+  },
+  "correctedHeadCIObservation": {
+    "head": "ec29d95e558312ce152b853b8d3dba267220d164",
+    "run": 46188915931,
+    "conclusion": "failure",
+    "qualifiedSource": {
+      "backendTests": 6123,
+      "backendModules": 251,
+      "backendGlobalAndEveryFileLineAndBranchCoverage": 100,
+      "frontendTests": 2321,
+      "frontendModules": 122,
+      "frontendAllFourMetricsGlobalAndEveryFile": 100,
+      "sourceJourneys": 177,
+      "catalogJourneys": 70,
+      "allOriginalBrowserCasesPassedExactlyOnce": true,
+      "originalArtifactDigestsVerified": 5,
+      "CIWheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c",
+      "allWheelPythonAndUIFilesMatchCandidate": true
+    },
+    "amd64": {
+      "containerCases": 68,
+      "actualImageJourneys": 122,
+      "allOriginalBrowserCasesPassedExactlyOnce": true,
+      "nativeCalendarModules": 10,
+      "nativeCalendarGlobalAndEveryFileLineAndBranchCoverage": 100,
+      "lifecycleVariants": 4,
+      "lifecycleModes": [
+        "native",
+        "standalone"
+      ],
+      "lifecycleLocales": [
+        "en",
+        "es"
+      ],
+      "eachLifecycleOriginalReplyRecoveryPosts": 1,
+      "eachLifecycleFinalRevision": "4",
+      "lifecycleOriginalIdentityPreserved": true,
+      "lifecycleExternalRequests": 0,
+      "lifecyclePageErrors": 0
+    },
+    "pending": "Rooted correction, complete fresh current-head CI and installed standalone/cleanup/final publication gates.",
+    "aarch64": {
+      "containerCases": 68,
+      "containerPassed": 68,
+      "actualImageJourneys": 122,
+      "browserPassed": 121,
+      "browserUnexpected": 1,
+      "browserSkipped": 0,
+      "browserFlaky": 0,
+      "browserRetries": 0,
+      "failedCase": "storage location lifecycle standalone/en: initial transfer",
+      "observations": "Original trace records only add-location twice and register-product inventory command POSTs. Intake confirmation keypress returned; Move stock was invoked immediately. No inventory.intake POST occurred. Error context retains the 2-piece intake review, with0stock/0movements; transfer correctly rejects quantity1. Exact deferred-admission timing has not been instrumented.",
+      "investigation": "Make committed intake an explicit visible test precondition; do not change the runtime or retry unchanged based on this observation alone."
+    }
+  },
+  "sourceJourneyCorrection": {
+    "file": "frontend/tests/e2e/tasks.spec.ts",
+    "addedLines": 3,
+    "sourceTestSHA256": "4ab4f0e43525b5cce2c53fa2c8b38255f09f63a6219b10325ea12c6059bfa231",
+    "behavior": "Wait for the localized recorded-intake receipt and exact product stock 2/0/2 before the first transfer.",
+    "focusedSourceJourneys": 4,
+    "allOriginalResultsPassedExactlyOnce": true,
+    "retained": "All eight owning cases, the full browser inventories, original assertions, zero retries and all deadlines.",
+    "runtimeCandidateChanged": false,
+    "completeFreshSameHeadCIRequired": true
+  },
+  "successorCorrections": {
+    "status": "published corrected source and prepared immutable97 wheel",
+    "reviewedHead": "1b9b0534780e69145e0097f09b146a668958a3e9",
+    "reviewRun": 46194490398,
+    "reviewContext": {
+      "files": 103,
+      "partitions": 9,
+      "fragments": 123,
+      "omittedOrTruncated": 0
+    },
+    "validFindings": [
+      {
+        "url": "https://github.com/vypdev/domus/pull/183#discussion_r4729030434",
+        "correction": "Preserve backend-admitted U+FEFF literal location names in catalog, commands, original receipts and unchanged rename drafts; retain bounded/control/reserved-name validation."
+      },
+      {
+        "url": "https://github.com/vypdev/domus/pull/183#discussion_r4729030439",
+        "correction": "Gate task-derived catalog archive hints by current tasks.read. Archive writes still check all directly bound effects under the writer lock."
+      }
+    ],
+    "additionalFocusCorrection": "Retire queued feedback on later interaction, scope change or disconnection; preserve actual outer-document focus and newer editors. Original two failing focus observations retained.",
+    "localFrontend": {
+      "tests": 2329,
+      "authoredModules": 122,
+      "globalAndEveryFileAllFourMetrics": 100,
+      "independentInventoryAudit": true
+    },
+    "localCatalog": {
+      "tests": 70,
+      "allOriginalCasesPassedExactlyOnce": true
+    },
+    "pending": [
+      "Current-head substantive review and complete CI, including both CPU images",
+      "Actual successor installed native and standalone acceptance",
+      "Normal merge and exact destination verification"
+    ],
+    "scope": "The earlier installed Edge.96 journey and earlier review completion do not approve changed successor runtime bytes.",
+    "localBackend": {
+      "tests": 6125,
+      "authoredModules": 251,
+      "globalAndEveryFileLinesAndBranches": 100,
+      "independentSourceAudit": true
+    },
+    "localSourceBrowser": {
+      "tests": 177,
+      "allOriginalCasesPassedExactlyOnce": true,
+      "runtimeSourceAndUIHashesStable": true,
+      "executionPrecondition": "An initial occupied port stopped startup before any product case. The unchanged inventory then acquired the existing shared browser lease; original error retained. No fixture was reused or killed and no deadline or retry policy changed."
+    },
+    "implementationCommit": "58a1331c43228fac2b596d91328f9dc392300978",
+    "immutableCandidate": {
+      "version": "0.0.0-edge.97",
+      "sourceCommit": "58a1331c43228fac2b596d91328f9dc392300978",
+      "sourceArchiveSHA256": "388d5024181e606c20cc846b9e1e0ff00bd4e8096d5ddc4c919b985e09b11398",
+      "storageSchema": 38,
+      "wheelSHA256": "a0e000f70cc941779189b9494eb2f8cec09b3497785f4b5ae03bcad0ca53a31f"
+    },
+    "installedWheelCompatibility": {
+      "genuineSourceSchemas": [
+        20,
+        30,
+        37
+      ],
+      "originalColumnsPreserved": true,
+      "populatedArchiveRefused": true,
+      "pairedTransferReceiptRetained": true,
+      "freshProcessReplay": true,
+      "snapshotRestoration": true,
+      "historicalRestoreDidNotReenact": true,
+      "scope": "Local installed immutable wheel fixtures; actual Docker and HA acceptance remain separate."
+    }
+  },
+  "priorPackageBeforeReviewCorrections": {
+    "version": "0.0.0-edge.96",
+    "sourceCommit": "0162a2c6e5fbdc964516f1c7c9fc88029110ac05",
+    "sourceArchiveSHA256": "7fc92167aa112ac23e093f41f74987f06649cb431a72d6e69e2a508b5298a65a",
+    "storageSchema": 38,
+    "wheelSHA256": "51bc9313f4cac4c7768c8c8c99e0c391da62527cddd8ab03f327bd36e069586c"
+  },
+  "latestReviewObservation": {
+    "head": "555b6284808ece717fe87a1a54441c4e36a528b7",
+    "run": 46206695099,
+    "completeFiles": 103,
+    "completePartitions": 10,
+    "fragments": 125,
+    "omittedOrTruncated": 0,
+    "priorFindingsFixed": 2,
+    "totalFixedFindings": 5,
+    "newValidFinding": "https://github.com/vypdev/domus/pull/183#discussion_r4729466107",
+    "approval": false
+  },
+  "fixtureCaptureProtection": {
+    "originalReproduction": "Actual unchanged installed Edge.95 invoked with optimization replaced isolated synthetic pre-existing SQL/provenance sentinels. Committed inputs and private owner state untouched.",
+    "correction": "Reject optimized Python before any input/output so all imported historical assertions stay active; explicit existing-pair guard and exclusive output creation.",
+    "regressions": {
+      "originalFailed": 6,
+      "correctedPassed": 6,
+      "cases": "Both34/37 generators under normal existing outputs, -O flag and PYTHONOPTIMIZE=2."
+    },
+    "genuineProducerCapture": {
+      "schemas": [
+        34,
+        37
+      ],
+      "SQLAndProvenanceByteEqualToCommittedInputs": true,
+      "existingPairRejectedBeforeWork": true
+    },
+    "immutable97RuntimeUIAndPinsUnchanged": true,
+    "pending": "Correction-head CI, substantive review and actual97 installed acceptance."
+  },
+  "catalogReadDraftRetention": {
+    "status": "Published source and prepared immutable98 wheel qualified",
+    "originalDraftRegressionsFailed": 2,
+    "originalReadGuidanceRegressionsFailed": 2,
+    "correctedFocusedRegressionsPassed": 4,
+    "frontendTests": 2333,
+    "authoredModules": 122,
+    "allFourCoverageMetricsGlobalAndEveryFile": 100,
+    "catalogJourneys": 70,
+    "backendSourceModulesUnchangedFrom97": 251,
+    "scopeRetirement": "Same verified scope retains hidden drafts during unavailable reads. A competing revision requires explicit review; changed/absent scope clears drafts.",
+    "currentReadGuidance": "Prior write rejection no longer hides unavailable/denied current-read guidance; original result retained.",
+    "firstExpandedSourceCampaign": {
+      "passed": 173,
+      "failed": 4,
+      "originalFailureFamiliesRetained": true,
+      "cause": "Added read outage clears selected history. Existing localized Show movement history action must reopen details before the unchanged original history assertions.",
+      "correction": "Explicit public opening action; every original assertion and existing deadlines/retries/inventories retained."
+    },
+    "pending": [
+      "Same-head full CI and substantive review",
+      "Actual installed successor native/standalone acceptance and normal merge/destination gates"
+    ],
+    "correctedSourceCampaign": {
+      "passed": 177,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0,
+      "allFourExpandedLifecycleAttachmentsVerified": true,
+      "failedCatalogGETsEach": 1,
+      "inventoryCommandPOSTsDuringRefreshEach": 0,
+      "independentDraftsRetained": true,
+      "sourceInputs125Stable": true,
+      "compiledUI4Stable": true
+    },
+    "immutableCandidate": {
+      "version": "0.0.0-edge.98",
+      "sourceCommit": "2263646e179b493c7792b0e1e6378c9be3d7dfec",
+      "sourceArchiveSHA256": "1b8c9b23de5b7ed29d915d7a425b8d9ff5c5fa7aefae84218327d1df92ce6744",
+      "storageSchema": 38,
+      "wheelSHA256": "3c39409543114a069c3c74499736441023cf3a4eb35d6cf4398b43468f188a90"
+    },
+    "installedWheelCompatibility": {
+      "genuineSourceSchemas": [
+        20,
+        30,
+        37
+      ],
+      "originalColumnsPreserved": true,
+      "freshProcessReplay": true,
+      "snapshotRestoration": true,
+      "historicalRestoreDidNotReenact": true,
+      "scope": "Local installed immutable wheel fixtures; actual Docker and HA acceptance remain separate."
+    },
+    "packageQualification": {
+      "tests": 11,
+      "currentWheelByteEqualToFrozenCandidate": true,
+      "documentationLinksPassed": true,
+      "historicalRecipesAndBreakingWarningsPreserved": true
+    }
+  },
+  "completed97ProductCI": {
+    "head": "8587a8e3b79c8d8c503802fb5a1f14711a433470",
+    "run": 46201135222,
+    "url": "https://github.com/vypdev/domus/actions/runs/46201135222",
+    "conclusion": "success",
+    "actualProductJobs": 10,
+    "allActualJobsSelfHostedAndSuccessful": true,
+    "backendTests": 6125,
+    "frontendTests": 2329,
+    "sourceJourneys": 177,
+    "catalogJourneys": 70,
+    "allRequiredCoverageComplete": true,
+    "CIWheelByteEqualToFrozen97": true,
+    "bothArchitectures": {
+      "containerCasesEach": 68,
+      "actualImageJourneysEach": 122,
+      "allOriginalCasesPassedExactlyOnce": true,
+      "lifecycleVariantsEach": 4,
+      "nativeCalendarModulesEach": 10,
+      "calendarLineBranchCoverage": 100
+    },
+    "approval": false,
+    "limitation": "Two valid current review findings and successor installed acceptance remain. These originals do not qualify changed Edge98 bytes."
+  },
+  "captureImportVerification": {
+    "originalNegativeCasesFailed": 2,
+    "originalUnverifiedInitializersExecuted": 2,
+    "correctedNegativeCasesPassed": 2,
+    "correctedInitializersNotExecuted": true,
+    "correction": "Verify pinned wheel, resolve top-level package without initializing it and verify every selected historical Python file before product imports; imported package identity/schema still checked afterward.",
+    "fullToolingTests": 195,
+    "toolingModules": 5,
+    "globalAndEveryFileLinesAndBranches": 100,
+    "genuine95Capture": {
+      "SQLAndProvenanceByteEqualToCommittedInputs": true,
+      "installedPythonFilesMatched": 250,
+      "pairedTransfers": 4,
+      "originalRowsPreserved": true,
+      "roundtripRowsEqual": true
+    },
+    "immutable98RuntimeUIAndPinsUnchanged": true,
+    "pending": "Correction-head full CI, substantive review and actual installed98 acceptance."
+  }
+}

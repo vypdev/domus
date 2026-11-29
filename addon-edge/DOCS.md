@@ -1,7 +1,35 @@
 # Installation and operation
 
-Edge 0.0.0-edge.95 packages the immutable runtime declared in
+The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
+
+In **Inventory / Inventario**, managers can **Rename / Renombrar** a named
+location, or explicitly confirm **Archive / Archivar** and **Restore / Restaurar**.
+Pantry keeps its built-in name. Archive requires an empty location with no live
+effect directly bound to it; resolve those effects explicitly first. General
+unlocated product demand and settled movement history do not block archive.
+Names and identities remain reserved, and restoring makes the same location
+available for new transfers. An unconfirmed write must be recovered through
+**Recover original request / Recuperar la solicitud original** before another
+write. A changed revision requires deliberate review and retains the draft.
+
+Edge.98 retains schema 38. Failed inventory reads keep independent location
+drafts within the same verified household. **Refresh inventory / Actualizar
+inventario** reads current facts without repeating a change. If a recovered
+location has a newer revision, review it explicitly before saving.
+
+Edge.97 retains schema 38. Literal admitted names survive saved results and
+unchanged drafts, and later typing or navigation keeps focus. Task-derived archive
+hints require current task-read access; an archive still checks all directly bound
+effects. Resolve a refused archive with a household administrator before retrying.
+
+Edge.96 upgrades storage to schema 38 and is listed in `breaking_versions`.
+Before upgrading, retain the previous Edge.95 application together with a cold,
+compatible copy of its schema-37 owned data. An older application cannot open
+the upgraded storage. Keep identity and generation journals with that data;
+rollback needs the compatible application/data pair. The
+[location lifecycle qualification](../docs/evidence/storage-location-lifecycle-qualification.md)
+records the candidate and migration scope.
 
 If standalone sign-in expires or its attempt is no longer valid, Domus offers localized recovery.
 Choose **Sign in with Home Assistant / Iniciar sesión con Home Assistant** to start a fresh
@@ -69,7 +97,8 @@ Manual extras retain optional notes of up to 1,000 Unicode characters, including
 line breaks and tabs, and Low, Normal, High or Urgent priority. Unsupported
 controls remain rejected. Current permissions still independently authorize
 shopping requests, shopping management and stock management. This presentation
-change retains schema 37, ledger and original receipts; it adds no migration.
+earlier Shopping navigation change retained schema 37, ledger and original
+receipts; it introduced no migration.
 The [Shopping navigation qualification](../docs/evidence/shopping-workspace-navigation-qualification.md)
 separates executed source checks from actual images and installed acceptance.
 
