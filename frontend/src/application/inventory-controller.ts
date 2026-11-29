@@ -198,7 +198,13 @@ export class InventoryController {
 
   async showMetadata(productId: string): Promise<void> {
     const state = this.view;
-    if (state === null || state.report === null || this.owned !== null) return;
+    if (state === null || this.owned !== null) return;
+    if (state.report === null) {
+      // The retained panel's recovery action must restore current Inventory
+      // eligibility before reading its selected details or permitting a write.
+      if (state.metadata?.productId === productId) await this.refresh();
+      return;
+    }
     const selection: ProductMetadataReadState = {productId, current:null, unavailable:false, loading:true};
     this.set({metadata:selection});
     const owned = this.server.metadata(state.scope, productId);

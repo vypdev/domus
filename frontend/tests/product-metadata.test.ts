@@ -452,6 +452,57 @@ test('a failed catalog refresh retains the selected draft owner without claiming
   expect(f.state()?.report).toBeNull();
   expect(f.state()?.metadata).toEqual({productId:'soap',current:null,loading:false,unavailable:true});
   expect(f.state()?.retainedReport).not.toBeNull();
+  const reads=vi.mocked(f.server.read).mock.calls.length;
+  await f.app.showMetadata('tea');expect(f.server.read).toHaveBeenCalledTimes(reads);
+  await f.app.showMetadata('soap');
+  expect(f.state()?.report).not.toBeNull();
+  expect(f.state()?.metadata?.current?.productId).toBe('soap');
+  expect(f.metadata).toHaveBeenCalledTimes(2);
+  expect(f.server.send).not.toHaveBeenCalled();expect(f.journal.save).not.toHaveBeenCalled();
+});
+
+test('an initial unavailable catalog does not invent a selected metadata recovery', async () => {
+  const f=inventoryFixture();vi.mocked(f.server.read).mockReturnValueOnce(failed());
+  f.app.bind(f.scope);await tick();await f.app.showMetadata('soap');
+  expect(f.server.read).toHaveBeenCalledTimes(1);expect(f.metadata).not.toHaveBeenCalled();
+  expect(f.state()?.metadata ?? null).toBeNull();expect(f.server.send).not.toHaveBeenCalled();
+});
+
+test('selected-details recovery repeats only deliberate reads while the catalog stays unavailable', async () => {
+  const f=inventoryFixture();f.app.bind(f.scope);await tick();await f.app.showMetadata('soap');
+  vi.mocked(f.server.read).mockReturnValueOnce(failed());await f.app.refresh();
+  vi.mocked(f.server.read).mockReturnValueOnce(failed());await f.app.showMetadata('soap');
+  expect(f.server.read).toHaveBeenCalledTimes(3);expect(f.metadata).toHaveBeenCalledTimes(1);
+  expect(f.state()).toMatchObject({report:null,busy:false,metadata:{productId:'soap',unavailable:true}});
+  await f.app.showMetadata('soap');
+  expect(f.server.read).toHaveBeenCalledTimes(4);expect(f.metadata).toHaveBeenCalledTimes(2);
+  expect(f.state()?.metadata?.current?.productId).toBe('soap');
+  expect(f.server.send).not.toHaveBeenCalled();expect(f.journal.save).not.toHaveBeenCalled();
+});
+
+test.each(['forbidden','authentication_required'] as const)(
+  'selected-details recovery retires private selection when catalog access becomes %s', async reason => {
+    const f=inventoryFixture();f.app.bind(f.scope);await tick();await f.app.showMetadata('soap');
+    vi.mocked(f.server.read).mockReturnValueOnce(failed());await f.app.refresh();
+    vi.mocked(f.server.read).mockReturnValueOnce(failed(new EntryReadError(reason)));
+    await f.app.showMetadata('soap');
+    expect(f.state()).toMatchObject({report:null,metadata:null,retainedReport:null,accessDenied:true});
+    expect(f.metadata).toHaveBeenCalledTimes(1);expect(f.server.send).not.toHaveBeenCalled();
+  },
+);
+
+test('an old selected-details recovery cannot read or publish into a newly verified scope', async () => {
+  const f=inventoryFixture();f.app.bind(f.scope);await tick();await f.app.showMetadata('soap');
+  const report=f.state()!.report!;
+  vi.mocked(f.server.read).mockReturnValueOnce(failed());await f.app.refresh();
+  let release!: (value:typeof report)=>void;
+  const pending={result:new Promise<typeof report>(resolve=>{release=resolve;}),cancel:vi.fn()};
+  vi.mocked(f.server.read).mockReturnValueOnce(pending);
+  const recovery=f.app.showMetadata('soap');expect(f.state()?.busy).toBe(true);
+  f.app.bind({...f.scope,key:'new-verified-owner'});await tick();release(report);await recovery;
+  expect(pending.cancel).toHaveBeenCalledOnce();expect(f.state()?.scope.key).toBe('new-verified-owner');
+  expect(f.state()?.metadata ?? null).toBeNull();expect(f.metadata).toHaveBeenCalledTimes(1);
+  expect(f.server.send).not.toHaveBeenCalled();expect(f.journal.save).not.toHaveBeenCalled();
 });
 
 test.each(['native', 'standalone'] as const)('bounded %s metadata reads and receipts reject foreign, malformed and mismatched data', async mode => {

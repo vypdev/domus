@@ -151,7 +151,10 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await activate(refreshInventory);await expect(retry).toBeDisabled();
       await expect(brand).toHaveValue('Deliberate retry');expect(posts).toHaveLength(10);
       await expect(refreshInventory).toBeEnabled();await expect(recover).toBeEnabled();
-      await page.unroute(catalogRead);await activate(refreshInventory);await expect(retry).toBeEnabled();
+      await page.unroute(catalogRead);
+      const selectedRecoveryReads=reads.length;
+      await activate(refresh);await expect(retry).toBeEnabled();
+      expect(reads).toHaveLength(selectedRecoveryReads+1);
       await expect(brand).toHaveValue('Deliberate retry');expect(posts).toHaveLength(10);
       const retried=page.waitForResponse(item=>item.url()===commands&&item.request().method()==='POST');
       const retryFresh=page.waitForResponse(details);
@@ -231,7 +234,8 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       }
       await info.attach('product-metadata-command-evidence',{body:JSON.stringify({posts,submitted,originalKey,operation,
         literalSeed:'protected-api-crlf',postCommitDetailsDenial:'browser-response-403-simulation',
-        genericCompletionVisibleWithoutPrivateReceipt:true,explicitReadRecoveryWithoutPost:true},null,2),contentType:'application/json'});
+        genericCompletionVisibleWithoutPrivateReceipt:true,explicitReadRecoveryWithoutPost:true,
+        selectedDetailsRefreshRecoveredCatalog:true},null,2),contentType:'application/json'});
       expect(errors).toEqual([]);expect(external).toEqual([]);
     });
   });

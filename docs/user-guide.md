@@ -202,6 +202,9 @@ your retained draft, even if the revision number is unchanged.
 If access changes after a confirmed save, a generic message keeps that completed
 fact clear. Product facts and receipt details stay closed. Restore access and
 refresh Inventory to read the current details; this does not repeat the save.
+If an Inventory refresh fails, **Refresh product details** first rechecks Inventory
+and then reads the selected product again. Your draft is retained and no save is
+repeated automatically.
 Each product keeps its own draft while you switch between product details in
 the same verified household and member session. Closing or navigating the editor
 does not cancel an admitted save. Changing the verified owner retires private
