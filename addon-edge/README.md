@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.101 aligns the public metadata change schema with omission-preserves
+behavior. An explicitly empty field still clears that value. It retains schema 39
+and the same product editor.
+
 Edge.100 corrects single-line brand validation and the published metadata revision
 range. It retains schema 39 and the product details introduced below.
 

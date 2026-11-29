@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.101
+
+- Publish optional product-change fields without empty-string defaults, so schema-driven clients preserve omitted values.
+- Keep explicit clear, literal field validation, revision checks and original-operation recovery unchanged.
+- Retain schema 39 and existing product, stock and history data.
+
 ## 0.0.0-edge.100
 
 - Keep Brand on one line by rejecting Unicode line and paragraph separators while retaining the invalid draft for correction.

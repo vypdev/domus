@@ -31,14 +31,14 @@ is created. The exact published `@vypdev/ha-ui` cohort remains `0.1.0-next.5`.
 | C10, C11 | `frontend/tests/e2e/product-metadata.spec.ts` adds four complete native/standalone and EN/ES source journeys, keyboard desktop and touch at 390px. They check maximum supplementary values, omitted CRLF description, independent product drafts, actual competing writes, lost successful replies, deliberate recovery, clear/no-op, both themes and restart. The built catalog adds fifteen state, keyboard and mobile journeys. |
 | C12 | `tests/containers/test_product_metadata_image.py` selects genuine 20/30/37/38 inputs in each actual CPU image, with restart and snapshot/original recovery. Final actual image reports and installed acceptance are recorded separately in PR #184. |
 
-The corrected source passes all 2,383 frontend tests, retaining every prior
+The Edge.100 source passes all 2,383 frontend tests, retaining every prior
 scenario, with 100% statements, branches, functions and lines globally and in
 every authored runtime module. The independent source audit passes. All 181
 complete source-browser journeys pass exactly once with zero skips, retries,
 unexpected or flaky results, retaining the original 177. These source journeys
 are separate from immutable wheel, image and Home Assistant observations.
 
-The complete corrected backend campaign passes **6,367 tests** across all **252**
+The complete Edge.100 backend campaign passes **6,367 tests** across all **252**
 authored Python files with **100% global and per-file line/branch coverage**.
 Its dedicated coverage data contains 19,550 statements and 5,256 branches, none
 missing. All 1,081 frozen source, test, pin and compiled UI hashes remain unchanged;
@@ -77,7 +77,7 @@ schema. Published patterns also reject trailing line terminators under JSON
 Schema search semantics. The focused correction campaign passes 265 backend
 tests, including existing automation coverage; all 2,383 frontend tests pass.
 
-Edge.100 is frozen from published source
+Edge.100 was frozen from published source
 `6b64fb779e241a278e18e64192b6ec46648ded4f`. Its archive matches all 1,077 Git
 files. All 252 installed Python files and four compiled UI files match before
 product import, and the UI is byte-equal to the qualified corrected workspace
@@ -108,6 +108,29 @@ Metadata remains absent without a default row. A verified byte-equal cold copy
 and the exact compatible Edge.98 wheel form the rollback pair. The real HA login,
 standalone browser journey and restart are separate required acceptance evidence
 recorded in PR #184, not inferred from this startup or synthetic fixtures.
+
+Edge.101 corrects a further substantive review finding on `aeb4fb98adba6f1106bd6414a1acca0f8f565ffb`:
+optional metadata change fields advertised empty-string defaults even though
+omission preserves the saved value. Two original HTTP regressions fail before
+the correction. Optional non-nullable fields now have no published default;
+explicit empty strings still clear, and omitted values remain untouched. The
+corrected campaign passes **269 tests**, including both generated contract
+snapshots and existing omission/clear/replay/authorization cases. Both real
+compositions change only those two default annotations; every legacy schema
+and path remains unchanged.
+
+The new immutable runtime source is `1397b674adb8e7a96e8ed043b32cf05c276ec935`,
+archive SHA-256 `ae1d412dde074b9a798fc5e77bfe89f5fb1cec043bbdf6ea29a627b1b7feeac4`,
+and wheel SHA-256 `ca1d97fefa8aaf7946e954bba463b90f3bf18822afff652293e15402e6fd5102`.
+All 1,077 archived Git files and all 252 installed Python files match before
+product import. Only the metadata HTTP module differs from Edge.100; all four
+compiled UI files are byte-equal. The actual installed wheel's native and
+standalone schemas match their generated contracts with synthetic fixture
+transports. Genuine schema-20/30/37/38 migration, rollback, restart and snapshot
+recovery pass through that installed wheel. These observations do not establish
+actual image execution or real HA browser acceptance. Edge.100's installed UI
+observations above remain historical; final Edge.101 native/standalone, full
+same-head CI and review evidence is recorded separately in PR #184.
 
 The genuine schema-38 fixture was captured and reproduced byte for byte using
 the unchanged installed Edge.98 wheel. Before any product import, its generator

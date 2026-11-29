@@ -22,7 +22,7 @@
   "sharedUICohort": "0.1.0-next.5",
   "localSourceChecks": {
     "focusedBackendPolicyAndStorageTests": 188,
-    "focusedBackendHTTPTests": 54,
+    "focusedBackendHTTPTests": 56,
     "frontendTests": 2383,
     "frontendAuthoredRuntimeModules": 125,
     "allFourFrontendCoverageMetricsGlobalAndEveryFile": 100,
@@ -64,7 +64,13 @@
     "backendBranches": 5256,
     "backendFrozenInputHashesUnchanged": 1081,
     "backendIndependentSourceAuditPassed": true,
-    "catalogQualificationScope": "85 prior-candidate local catalog journeys; final current catalog and image reports are recorded in PR #184."
+    "catalogQualificationScope": "85 prior-candidate local catalog journeys; final current catalog and image reports are recorded in PR #184.",
+    "fullBackendQualificationRuntimeSource": "6b64fb779e241a278e18e64192b6ec46648ded4f",
+    "fullSourceBrowserQualificationRuntimeSource": "6b64fb779e241a278e18e64192b6ec46648ded4f",
+    "fullFrontendQualificationUIByteEqualToCurrent101": true,
+    "focusedSchemaDefaultCorrectionAndLegacyTests": 269,
+    "expectedCurrentCompleteBackendInventory": 6369,
+    "qualificationScope": "Complete6367/181 source campaigns refer to Edge100 as explicitly identified above. Current101 has focused269-test and installed schema/wheel evidence; complete same-head CI remains a separate required gate."
   },
   "genuinePreviousSchema": {
     "schema": 38,
@@ -78,27 +84,32 @@
     "originalSchema38LifecycleOperations": 6,
     "scope": "Public synthetic fixture captured through unchanged previous producer; not private HA owner state"
   },
-  "scope": "Measured corrected source, immutable wheel, native Edge.100 UI and standalone startup observations. Final same-head CI, actual images, substantive review, standalone browser and destination results are separate in PR #184. No Stable or distribution publication is claimed.",
+  "scope": "Historical Edge100 full-source/native evidence and measured current Edge101 focused/schema/wheel observations. Final current-head CI/images/review and real native/standalone101 acceptance are separate in PR184. No merge, Stable or distribution publication is claimed.",
   "currentPackage": {
-    "version": "0.0.0-edge.100",
-    "sourceCommit": "6b64fb779e241a278e18e64192b6ec46648ded4f",
-    "sourceArchiveSHA256": "4f5498e0c6ee373979334c71d389613963066d95dba67589e66020a9a290bdb8",
+    "version": "0.0.0-edge.101",
+    "sourceCommit": "1397b674adb8e7a96e8ed043b32cf05c276ec935",
+    "sourceArchiveSHA256": "ae1d412dde074b9a798fc5e77bfe89f5fb1cec043bbdf6ea29a627b1b7feeac4",
     "storageSchema": 39,
-    "wheelSHA256": "603ac3b6694050e45055af8cf5999d8c1397d23648d52b0885dd4d60d877b4ec"
+    "wheelSHA256": "ca1d97fefa8aaf7946e954bba463b90f3bf18822afff652293e15402e6fd5102"
   },
   "immutableWheelQualification": {
+    "version": "0.0.0-edge.101",
     "archivedGitFilesMatched": 1077,
     "installedPythonFilesMatchedBeforeProductImport": 252,
     "installedUIFilesMatched": 4,
-    "uiByteEqualToQualifiedCorrectedWorkspaceBuild": true,
-    "scope": "Actual installed immutable Edge.100 wheel; final actual image and installed browser evidence is separate in PR #184.",
+    "exactChangedPythonFilesFrom100": [
+      "domus/entrypoints/inventory_http.py"
+    ],
+    "uiByteEqualTo100AndQualifiedWorkspace": true,
     "genuinePriorSchemasPassed": [
       20,
       30,
       37,
       38
     ],
-    "migrationRollbackRestartSnapshotAndHistoricalOriginalRecovery": true
+    "migrationRollbackRestartSnapshotAndHistoricalOriginalRecovery": true,
+    "actualInstalledCompositionsMatchGeneratedSchemas": true,
+    "scope": "Installed immutable101 wheel and synthetic fixture transports only; final actual images and HA/UI evidence remain separate in PR #184."
   },
   "priorCandidateBackendQualification": {
     "version": "0.0.0-edge.99",
@@ -127,7 +138,7 @@
     "Full same-head CI on self-hosted runners",
     "Both actual CPU image matrices including all 126 household browser journeys",
     "Complete substantive same-head review with no valid findings",
-    "Installed immutable Edge.100 native/standalone acceptance",
+    "Installed immutable Edge.101 native/standalone acceptance",
     "Normal merge, exact destination CI and Branch Sync, native issue closure"
   ],
   "nativeEdge100UI": {
@@ -153,5 +164,17 @@
     "compatibleEdge98ApplicationAndColdDataPairVerified": true,
     "scope": "Actual immutable wheel startup only. Final real HA login/browser/restart evidence is separately recorded in PR #184."
   },
-  "acceptanceEvidence": "https://github.com/vypdev/domus/pull/184"
+  "acceptanceEvidence": "https://github.com/vypdev/domus/pull/184",
+  "schemaDefaultReviewCorrection": {
+    "reviewedHead": "aeb4fb98adba6f1106bd6414a1acca0f8f565ffb",
+    "completeFiles": 108,
+    "completePartitions": 9,
+    "previousFindingsFixed": 3,
+    "validFindings": 1,
+    "correctionSource": "1397b674adb8e7a96e8ed043b32cf05c276ec935",
+    "originalRegressionFailures": 2,
+    "focusedTestsPassed": 269,
+    "omittedFieldsOptionalNonNullableWithoutDefaults": true,
+    "allLegacySchemasAndPathsUnchanged": true
+  }
 }
