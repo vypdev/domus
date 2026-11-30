@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.109
+
+- Preserve template recovery focus when the same household workspace returns after checking current access.
+- Respect later keyboard or pointer interaction and retain the selected task and its entered content.
+- Retain schema 39 and all task, material, Points and original-operation history.
+
 ## 0.0.0-edge.108
 
 - Keep the selected task and entered content available while retrying a temporary template read failure.

@@ -28,11 +28,11 @@
     "sealedColdOriginalUnchanged": true
   },
   "currentPackage": {
-    "sourceArchiveSHA256": "530d3bfc3e26b2e2a0f17e92a079e82355ffdba6890602701b6d995a1bfd37f1",
-    "sourceCommit": "6a1d2a7479408d3bdf8a49865bfe7cfad58a2737",
+    "sourceArchiveSHA256": "e420ddf83401fb3dd22db44a58ca95a1c4afa2dbc2bc6b19beae5347f60c2590",
+    "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
     "storageSchema": 39,
-    "version": "0.0.0-edge.108",
-    "wheelSHA256": "f51167f6ea263e44983185e263ba829050ebca27d5f62b4603a0c8a438cbe497"
+    "version": "0.0.0-edge.109",
+    "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
   },
   "installedWheelChecks": {
     "compatibility": {
@@ -92,9 +92,9 @@
         }
       ],
       "scope": "Installed wheel with genuine public synthetic prior inputs; not real HA or Docker image acceptance.",
-      "sourceCommit": "6a1d2a7479408d3bdf8a49865bfe7cfad58a2737",
-      "version": "0.0.0-edge.108",
-      "wheelSHA256": "f51167f6ea263e44983185e263ba829050ebca27d5f62b4603a0c8a438cbe497"
+      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
+      "version": "0.0.0-edge.109",
+      "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
     },
     "qualification": {
       "actualComposedSchemas": [
@@ -111,10 +111,10 @@
       "exactInstalledInventoriesMatch": true,
       "installed252PythonAnd4UIFilesMatchBeforeProductImport": true,
       "scope": "Installed wheel with synthetic fixture transports only; no real HA, Docker image or installed browser acceptance.",
-      "sourceCommit": "6a1d2a7479408d3bdf8a49865bfe7cfad58a2737",
+      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
       "uiByteEqualToQualifiedWorkspace": true,
-      "version": "0.0.0-edge.108",
-      "wheelSHA256": "f51167f6ea263e44983185e263ba829050ebca27d5f62b4603a0c8a438cbe497"
+      "version": "0.0.0-edge.109",
+      "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
     }
   },
   "issue": 154,
@@ -125,10 +125,10 @@
       "source": "8c3f809d5fc11eb420b7d33531e0ac23f3631f39"
     },
     "compiledUI": {
-      ".vite/manifest.json": "86a0131cf3650e6da085e8372b195c82eb8f96aa9e89bf270ab4be053758ef1d",
+      ".vite/manifest.json": "72aed81fd52bbee213454b24952134de176fb2fe520c39ab152eb5f44f161124",
+      "assets/index-CIkA2l1K.js": "6e3ce612f452cdb8a8751d0c3ba9eac362cbc9d4b0a0018450277317dbdb47cc",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "assets/index-DSLZfPTE.js": "0c8fbb1570649038186e15f4b9cad9ef77f2985a45e43ac07a5c599873daf446",
-      "index.html": "d9b5b46f063c038a7f8e94a411678106d6a2de65f44b4687df5c03f73b517464"
+      "index.html": "aa4f4ffdd821f28595ab9a42384332d0366a60b8d1af18db7c630f1c1d718d8a"
     },
     "directedCompiledJourneys": {
       "actualLaterFixedAndRelativeGeneration": true,
@@ -139,6 +139,7 @@
       ],
       "concurrentExplicitReview": true,
       "count": 4,
+      "focusAssertedAfterOuterReconciliation": true,
       "keyboardEnglish": true,
       "keyboardFocusRestoredAfterRetry": true,
       "locales": [
@@ -148,7 +149,7 @@
       "lostReplyPuts": 1,
       "oldOccurrencesUnchanged": true,
       "restartThenCurrentVerifiedAccess": true,
-      "sourceCommit": "6a1d2a7479408d3bdf8a49865bfe7cfad58a2737",
+      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
       "templateRetryOccurrenceDetailReads": 0,
       "themes": [
         "light",
@@ -156,14 +157,44 @@
       ]
     },
     "frontendGlobalAndPerFileCoverage": "100% statements, branches, functions and lines",
-    "frontendUnitTests": 2546
+    "frontendUnitTests": 2552
   },
   "pending": [
-    "real native and standalone Edge.108 acceptance",
+    "real native and standalone Edge.109 acceptance",
     "latest-head complete CI including both CPU image inventories",
     "latest-head review",
     "normal merge and destination CI/Branch Sync/issue closure"
   ],
+  "priorEdge108CIProof": {
+    "actualAMD64": {
+      "browserJourneysPassed": 130,
+      "complete": true,
+      "containerTestsPassed": 75,
+      "job": "https://github.com/vypdev/domus/actions/runs/46428329667/job/141881041998"
+    },
+    "arm64AtRecordTime": "Executing actual-image browser journeys; not counted complete here.",
+    "backendCoverageGlobalAndPerFile": 100,
+    "backendTestsPassed": 6400,
+    "catalogJourneysPassed": 85,
+    "compiledSourceJourneysPassed": 185,
+    "frontendCoverageGlobalAndPerFile": 100,
+    "frontendTestsPassed": 2546,
+    "head": "dd6b29db1e0b107f5babea9302036e4f6827cc17",
+    "run": "https://github.com/vypdev/domus/actions/runs/46428329667",
+    "scope": "Successful individual jobs on prior head only; Edge.109 final-head CI and installed acceptance remain required."
+  },
+  "priorEdge108InstalledObservation": {
+    "completeInstalledAcceptance": false,
+    "failedAndSuccessfulRetryOccurrenceDetailGETs": 0,
+    "failedReadRetryFocused": true,
+    "nativeInstalledVersion": "0.0.0-edge.108",
+    "nativeState": "stopped",
+    "oldOccurrencesRetained": 8,
+    "realStandaloneHASignIn": true,
+    "retryPUTs": 0,
+    "selectedWorkAndEnteredTitleRetained": true,
+    "successfulRetryFinalFocus": "Tasks section, not the template heading"
+  },
   "pullRequest": "https://github.com/vypdev/domus/pull/185",
   "realInstalled": {
     "bothCompositions": {
@@ -223,6 +254,15 @@
       "resolution": "After fresh same-scope authority, retain selected work and read only the current template. Preserve draft intent, current authorization and original-save semantics.",
       "sourceCommit": "6a1d2a7479408d3bdf8a49865bfe7cfad58a2737",
       "templateRetryOccurrenceDetailReads": 0
+    },
+    {
+      "allCoverageMetricsGlobalAndPerFile": 100,
+      "composedCounterexamplesPassed": 6,
+      "failedBeforeFix": 2,
+      "finding": "Real independent access reconciliation could cancel the child template focus continuation.",
+      "frontendTestsPassed": 2552,
+      "resolution": "Presentation retains the owned pending focus until it settles; automatic workspace focus defers to that continuation. Success, continued read failure and later user input are tested in EN/ES. Existing owner, input, background, retirement and disconnect fences remain.",
+      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce"
     }
   ],
   "schemaVersion": 1,
@@ -258,6 +298,16 @@
         "wheelSHA256": "eeeba0acb1b19b50329601556f15057e693807e3256016f2fc812203aa31f78d"
       },
       "reason": "Main installed Edge.107 observations remain valid for that runtime. A later valid review finding showed template retry could lose selected work after an unrelated occurrence-detail failure. The corrected Edge.108 requires its own installed acceptance."
+    },
+    {
+      "package": {
+        "sourceArchiveSHA256": "530d3bfc3e26b2e2a0f17e92a079e82355ffdba6890602701b6d995a1bfd37f1",
+        "sourceCommit": "6a1d2a7479408d3bdf8a49865bfe7cfad58a2737",
+        "storageSchema": 39,
+        "version": "0.0.0-edge.108",
+        "wheelSHA256": "f51167f6ea263e44983185e263ba829050ebca27d5f62b4603a0c8a438cbe497"
+      },
+      "reason": "Real standalone Edge.108 retained work, draft and read-only retry, but independent entry/administration reconciliation moved focus to the Tasks section after successful template recovery. No complete Edge.108 installed acceptance is claimed."
     }
   ],
   "testReadiness": {

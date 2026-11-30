@@ -3,7 +3,7 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
-Edge.108 lets task managers edit a recurring task's current title, instructions
+Edge.109 lets task managers edit a recurring task's current title, instructions
 and priority from **Tasks / Tareas**. Changes apply to work generated later;
 every existing task keeps its saved content, including future tasks. A competing
 change or restored content requires explicit review, even when its revision number
