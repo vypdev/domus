@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test';
-import type {BrowserContext, Locator, Page, Request} from '@playwright/test';
+import type {BrowserContext, Locator, Page, Request, Route} from '@playwright/test';
 
 for (const mode of ['native', 'standalone'] as const) for (const locale of ['en', 'es'] as const) {
   test.describe(`recurring template ${mode}/${locale}`, () => {
@@ -33,6 +33,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
         expect(response.ok()).toBe(true); return response.json();
       };
       const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+      const creationRequests: {kind: string; posts: number; definitionId: string}[] = [];
       const create = async (kind: 'fixed' | 'relative', title: string) => {
         const form = creation;
         await expect(form.locator('summary')).toBeVisible();
@@ -46,10 +47,27 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
           await form.getByLabel(t('Local days between tasks', 'Días locales entre tareas'), {exact: true}).fill('1');
           await form.getByLabel(t('Generate the next task', 'Generar la siguiente tarea'), {exact: true}).selectOption('at_completion');
         }
-        const saved = page.waitForResponse(response => response.url() === api + '/recurrence/creation/' + kind && response.request().method() === 'POST')
-          .then(async response => {expect(response.status()).toBe(200); return response.json();});
-        await activate(form.getByRole('button', {name: t('Create task', 'Crear tarea'), exact: true}));
-        return (await saved).result.definition_id as string;
+        const endpoint = api + '/recurrence/creation/' + kind;
+        let receipt: {result: {definition_id: string}} | undefined, posts = 0;
+        // Retain the real upstream body before delivering it to Chromium. Even an
+        // immediate Response.json callback can outlive its CDP resource after a
+        // same-document navigation. Forward this one UI request without retries.
+        const capture = async (route: Route) => {
+          if (route.request().method() !== 'POST') return route.continue();
+          posts++;
+          const upstream = await route.fetch({maxRetries: 0, maxRedirects: 0});
+          expect(upstream.status()).toBe(200); receipt = await upstream.json();
+          await route.fulfill({response: upstream});
+        };
+        await page.route(endpoint, capture);
+        try {
+          const saved = page.waitForResponse(response => response.url() === endpoint && response.request().method() === 'POST');
+          await activate(form.getByRole('button', {name: t('Create task', 'Crear tarea'), exact: true}));
+          expect((await saved).status()).toBe(200); expect(posts).toBe(1);
+          expect(receipt).toMatchObject({result: {definition_id: expect.any(String)}});
+          const definitionId = receipt!.result.definition_id;
+          creationRequests.push({kind, posts, definitionId}); return definitionId;
+        } finally {await page.unroute(endpoint, capture);}
       };
       const fixed = await create('fixed', 'QA154 Fixed <b>old</b>');
       await expect.poll(async () => (await read('/occurrences?definition_id=' + fixed)).items.length, {timeout: 20_000}).toBe(5);
@@ -151,7 +169,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       expect((await read('/definitions/' + fixed + '/template')).definition.revision).toBe(3);
       expect((await read('/definitions/' + relative + '/template')).definition.revision).toBe(2);
       await info.attach('recurring-template-facts', {body: JSON.stringify({mode, locale, fixed, relative, oldFixed: oldFixed.length,
-        laterFixed: laterFixed.length, relativeSuccessor: true, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
+        laterFixed: laterFixed.length, relativeSuccessor: true, creationRequests, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
       expect(errors).toEqual([]); expect(external).toEqual([]);
     });
   });

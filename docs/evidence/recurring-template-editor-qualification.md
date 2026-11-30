@@ -23,8 +23,8 @@ qualification additionally exercises genuine fixed/relative generation, restart,
 rollback, actual restoration, current grants and preserved closed-cycle material and
 nonzero Points ledger history in both HTTP compositions.
 
-On proof head `5253ef814399a655482937c1db0803f4caf46273`, self-hosted CI
-[46399460525](https://github.com/vypdev/domus/actions/runs/46399460525) completed
+On proof head `f1585f2344a608312ea42f77f99dafea5431c6e6`, self-hosted CI
+[46409136475](https://github.com/vypdev/domus/actions/runs/46409136475) completed
 all 6,400 backend tests at 100% global/per-file coverage and the independent source
 audit. Its frontend job completed 2,530 tests at full required coverage, all 185
 compiled source journeys and all 85 catalog journeys. All 201 Python tooling and
@@ -33,21 +33,35 @@ whole run, which was superseded before both CPU images qualified.
 
 A separate local full source campaign passed 184/185 cases: its remaining Rewards
 contrast sample was taken during the public button's finite re-enable transition.
-The test now awaits that actual animation's completion and keeps both initial/final
-samples; the 4.5 contrast threshold remains unchanged. The directed EN/ES and
-Ingress/standalone measurements pass at final ratios 7.113 (light) and 9.142 (dark).
-The partial amd64 browser campaign exposed a test-only CDP response-body lifetime
-race in metadata recovery. That test now begins retaining the response body when
-the response arrives, preserving its status/operation assertions and exact write
-count. All eight directed metadata/Unicode journeys pass after these test fixes.
-Neither change alters Edge.107's immutable product bytes.
+The test awaits that actual animation's completion and keeps initial/final samples;
+the 4.5 threshold remains unchanged. Directed measurements pass at final ratios
+7.113 (light) and 9.142 (dark).
 
-Earlier startup/test-preparation failures and original diagnostics are retained
-separately. Shared fixture ports use the existing bounded browser lock. The earlier
-amd64 job spent part of its 45-minute budget waiting behind the local full campaign,
-then was cancelled mid-browser inventory. Its scoped cleanup removed its two
-surviving synthetic containers. The next final-head CI must run without that local
-browser contention; no partial image result counts as complete CPU acceptance.
+The final `f1585f2` source job passed all 185 journeys and 85 catalog cases. Its
+actual amd64 campaign passed all 75 container tests in 24m58s, then the 45-minute
+whole-job limit cancelled the browser campaign at its last of 130 cases. The
+partial inventory contains 128 passes, one failed browser CDP body read and one
+unfinished case; it is not complete image acceptance. The failed native/English
+relative-creation response was HTTP200 JSON, but even an immediate browser
+`Response.json` callback could no longer read its CDP resource. The original
+trace, screenshot and error context are retained separately.
+
+The affected tests now retain the actual upstream body before fulfilling that
+same UI request, with no redirect or network retry. Creation still forwards one
+POST, and metadata recovery one GET; original status, identity, exact write-count
+and retained-draft assertions remain. All eight directed source journeys and
+the same eight actual-amd64 journeys pass against unchanged immutable `f1585f2`
+product code. These directed runs are separate from the full 130-case CPU gates.
+The published product bytes and immutable Edge.107 pin are unchanged.
+
+The actual-image whole-job budget is now 55 minutes, preserving every per-test
+and global browser deadline, zero retries, both architectures and all 130 required
+journeys. Aborted Playwright worker staging also raced artifact ZIP creation;
+image uploads now exclude that ephemeral staging, as source uploads already do,
+while retaining final reports, captures and completed traces. The cancelled
+job's scoped sentinel removed its surviving synthetic fixtures; no partial image
+result counts as complete CPU acceptance. Final-head CI repeats the entire suite
+without local browser contention.
 
 ## Implementation boundaries
 

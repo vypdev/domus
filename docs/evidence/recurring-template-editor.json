@@ -219,11 +219,11 @@
     "catalogJourneys": 85,
     "frontendTests": 2530,
     "independentBackendAudit": "passed",
-    "proofHead": "5253ef814399a655482937c1db0803f4caf46273",
-    "run": "https://github.com/vypdev/domus/actions/runs/46399460525",
+    "proofHead": "f1585f2344a608312ea42f77f99dafea5431c6e6",
+    "run": "https://github.com/vypdev/domus/actions/runs/46409136475",
     "sourceEntryJourneys": 185,
     "successfulJobsOnly": true,
-    "wholeRun": "Superseded before both CPU images qualified; no complete image claim."
+    "wholeRun": "Superseded after source suites passed; amd64 browser inventory had128 passes, one CDP helper failure and one unfinished case at45minute whole-job cancellation. No complete image claim."
   },
   "supersededCandidate": {
     "package": {
@@ -236,11 +236,32 @@
     "reason": "Review found same-revision restored values could bypass deliberate baseline review. Nine before-fix failing counterexamples now pass; no completed installed acceptance claimed for Edge.106."
   },
   "testReadiness": {
+    "actualImageWholeJobBudgetMinutes": 55,
+    "artifactRetention": "Exclude only ephemeral .playwright-artifacts-* worker staging; preserve final reports/captures/completed traces.",
+    "browserGlobalOrPerTestDeadlineChanges": false,
     "contrast": "Wait for the actual finite CSS surface animation, retain initial/final samples, unchanged 4.5 threshold.",
+    "creation": "Retain the actual one upstream creation POST body before fulfilling the UI response; preserve exact definition and ordinary generation assertions.",
+    "directedActualAMD64CasesPassed": 8,
+    "directedCaptureCasesPassed": 8,
     "directedCasesPassed": 8,
     "directedDarkContrast": 9.141730265691209,
+    "directedImageID": "sha256:e8b6c4b6fafa7d691a6cdba2530144527d784723c62ba2e01b5bcd053c33c073",
+    "directedImageScope": "Immutable f158 product with capture-only test followup; not a complete CPU inventory or latest-head CI claim.",
+    "directedImageSource": "f1585f2344a608312ea42f77f99dafea5431c6e6",
     "directedLightContrast": 7.112998299903268,
-    "metadata": "Retain the original browser response body as soon as the response arrives; unchanged operation/status/write-count assertions.",
-    "productRuntimeUnchanged": true
+    "eachCreationPOSTs": 1,
+    "imageFollowup": {
+      "completeImageAccepted": false,
+      "containerTestsPassed": 75,
+      "failure": "CDP response body unavailable despite immediate callback; real relative POST response status200 JSON.",
+      "partialBrowserFailed": 1,
+      "partialBrowserPassed": 128,
+      "partialBrowserUnfinished": 1,
+      "proofHead": "f1585f2344a608312ea42f77f99dafea5431c6e6"
+    },
+    "metadata": "Retain the actual one upstream original GET body before fulfilling the UI response, without retry or extra mutation; preserve status, operation and write-count assertions.",
+    "originalRecoveryGETs": 1,
+    "productRuntimeUnchanged": true,
+    "retries": 0
   }
 }
