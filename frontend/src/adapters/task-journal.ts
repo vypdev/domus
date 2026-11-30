@@ -110,4 +110,9 @@ export class TaskSessionJournal implements TaskJournalPort {
     });
   }
   detach(): void {this.active = null;}
+  retireDefinition(definitionId: string, now: number): readonly TaskRecord[] {
+    const id = taskIdentifier(definitionId);
+    return this.change(now, (state, selected) => state.records.filter(item => taskScopeKey(item.scope) !== taskScopeKey(selected)
+      || item.command.action !== 'task.definition.update' || item.command.definitionId !== id));
+  }
 }

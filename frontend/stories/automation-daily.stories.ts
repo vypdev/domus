@@ -77,7 +77,7 @@ function workspace(example: Example, deployment: Arguments['deployment']): TaskV
   return {phase: 'ready', busy: false, session: entry(deployment).session,
     access: {householdId: 'fictional-home', memberId: 'fictional-member', canCreate: example !== 'no-task-create', canReviewSchedule: false},
     scopeKey: 'fictional-workspace', readOnly: false, page: {items: [], nextCursor: null}, detail: null,
-    materialHistory: null, records: [], outcome: null, notice: null};
+    materialHistory: null, template: null, templateUnavailable: false, records: [], outcome: null, notice: null};
 }
 
 const meta: Meta<Arguments> = {

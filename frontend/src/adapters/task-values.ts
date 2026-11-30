@@ -5,6 +5,7 @@ import {categoryLabel, isCategoryCommand, taskCommand, taskIdentifier, taskQuant
 import type {TaskCategoryCatalog, TaskCommand, TaskCycleSummary, TaskDetail, TaskMaterialOutcome, TaskPage, TaskReceipt, TaskSummary, TaskMaterialCycle, TaskMaterialHistory} from '../domain/tasks';
 import type {TaskOriginal, TaskRequest} from '../application/task-ports';
 import {boolean, check, choice, fields, identifier, invalid, responseInteger, responseRevision, text} from './json-values';
+import {definitionFacts} from './task-template-values';
 
 function literal(value: unknown, maximum: number, required = true, multiline = false): string {
   try {return taskText(value, maximum, required, multiline);} catch {return invalid();}
@@ -184,6 +185,16 @@ export function taskReceipt(value: unknown, request: TaskRequest | TaskOriginal,
     if (command.action !== 'task.category.archive') check(selected.label === categoryLabel(command.payload.label));
     return Object.freeze({kind: 'receipt', stage, action: command.action, operationId,
       occurrenceId: null, revision: selected.revision, state: selected.archived ? 'archived' : 'active', cycle: null, archivedBy});
+  }
+  if (command.action === 'task.definition.update') {
+    const selected = definitionFacts(item.result, command.definitionId);
+    const proposed = command.payload;
+    check(selected.revision === nextRevision(proposed.expected_revision) && selected.title === proposed.title
+      && selected.description === proposed.description && selected.priority === proposed.priority && selected.state === proposed.state
+      && JSON.stringify(selected.tags) === JSON.stringify(proposed.tags));
+    return Object.freeze({kind: 'receipt', stage, action: command.action, operationId, definitionId: selected.definitionId,
+      revision: selected.revision, title: selected.title, description: selected.description, priority: selected.priority,
+      state: selected.state, archivedBy});
   }
   if (schedule !== undefined) {
     const result = fields(item.result, ['schedule_id', 'definition_id', 'revision', 'pattern_revision',

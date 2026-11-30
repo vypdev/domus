@@ -262,10 +262,16 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       expect(assets.every(asset=>asset.status===200)).toBe(true);
       await info.attach('unicode-text-observed-assets',{body:JSON.stringify(assets),contentType:'application/json'});
       await expect(offer).toBeEnabled();
-      const colors=await offer.evaluate(element=>{
+      const colors=await offer.evaluate(async element=>{
         // The public surface paints the background inside the transparent hit target.
         const surface=element.querySelector('[part=surface]')!;
-        return {foreground:getComputedStyle(surface).color,background:getComputedStyle(surface).backgroundColor};
+        const initial={foreground:getComputedStyle(surface).color,background:getComputedStyle(surface).backgroundColor};
+        // Re-enabling finishes a real CSS background transition after :disabled ends.
+        // Measure the final enabled surface, retaining the initial sample as evidence.
+        const transitions=surface.getAnimations();
+        await Promise.all(transitions.map(animation=>animation.finished));
+        return {foreground:getComputedStyle(surface).color,background:getComputedStyle(surface).backgroundColor,
+          initial,transitionsAwaited:transitions.length};
       });
       const luminance=(value:string)=>{
         const rgb=value.match(/[\d.]+/gu)!.slice(0,3).map(Number).map(channel=>channel/255)

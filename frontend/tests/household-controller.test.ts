@@ -482,7 +482,7 @@ function taskWorkspace(mode: 'native' | 'standalone' = 'standalone') {
     revision: revisionValue('1'), state: 'available', cycle: null, archivedBy: null};
   const server = {access: vi.fn(() => read({householdId: 'home', memberId: member.memberId, canCreate: true, canReviewSchedule: true})),
     list: vi.fn(() => read({items: [work], nextCursor: null})), detail: vi.fn(() => read(work)), original: vi.fn(() => read(result)),
-    materialHistory:vi.fn<TaskServer['materialHistory']>(),materialCycle:vi.fn<TaskServer['materialCycle']>(),
+    materialHistory:vi.fn<TaskServer['materialHistory']>(),materialCycle:vi.fn<TaskServer['materialCycle']>(),template:vi.fn<TaskServer['template']>(),
     send: vi.fn<TaskServer['send']>(async () => result)};
   const controllers: TaskController[] = [], factory = vi.fn(() => {const value = new TaskController(mode, identity, server, new TaskSessionJournal(f.storage), f.clock, f.entropy);
     controllers.push(value); return value;});

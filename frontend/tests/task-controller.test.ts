@@ -4,7 +4,8 @@ import {TaskSessionJournal} from '../src/adapters/task-journal';
 import {JournalError} from '../src/domain/journal';
 import {revisionValue} from '../src/domain/administration';
 import {EntryReadError} from '../src/application/ports';
-import type {TaskAccess, TaskDetail, TaskReceipt, TaskScheduleDraft} from '../src/domain/tasks';
+import {taskCommand} from '../src/domain/tasks';
+import type {TaskAccess, TaskDetail, TaskReceipt, TaskScheduleDraft, TaskTemplate, TaskDefinitionReceipt} from '../src/domain/tasks';
 import type {VerifiedEntrySession} from '../src/application/ports';
 import type {TaskServer} from '../src/application/task-ports';
 import type {InventoryServer} from '../src/application/inventory-controller';
@@ -22,6 +23,8 @@ function fixture(catalog?: Pick<InventoryServer, 'read'>) {
   const identity = {session: vi.fn(() => read<VerifiedEntrySession | null>(session))};
   const server = {access: vi.fn(() => read<TaskAccess>({householdId: 'home', memberId: 'member-1', canCreate: true, canReviewSchedule: true})),
     list: vi.fn(() => read({items: [detail], nextCursor: null as string | null})), detail: vi.fn<TaskServer['detail']>(() => read(detail)),
+    template: vi.fn<TaskServer['template']>(() => read({definitionId: 'def-1', householdId: 'home', revision,
+      title: 'Clean 🧹', description: '', priority: 'normal', tags: [], state: 'active', recurring: false, canManage: true})),
     materialHistory:vi.fn<TaskServer['materialHistory']>(()=>read({items:[],nextCursor:null})), materialCycle:vi.fn<TaskServer['materialCycle']>(),
     original: vi.fn<TaskServer['original']>(() => read(saved)), send: vi.fn<TaskServer['send']>(async () => saved)};
   const journal = new TaskSessionJournal({getItem: key => storage.get(key) ?? null, setItem: (key, value) => {storage.set(key, value);}, removeItem: key => {storage.delete(key);}});
@@ -30,6 +33,240 @@ function fixture(catalog?: Pick<InventoryServer, 'read'>) {
   const controller = new TaskController('native', identity, server, journal, clock, entropy, catalog);
   return {controller, server, identity, session, storage, journal, clock, entropy, setNow: (value: number) => {now = value;}, advance: () => {now = 100000;}};
 }
+async function templateFixture() {
+  const f = fixture();
+  const template: TaskTemplate = {definitionId: 'def-1', householdId: 'home', revision: revisionValue('5'), title: 'Current template',
+    description: 'Exact\r\n\tinstructions', priority: 'high', tags: ['Preserved'], state: 'paused', recurring: true, canManage: true};
+  f.server.access.mockReturnValue(read({householdId: 'home', memberId: 'member-1', canCreate: false, canReviewSchedule: false,
+    canConfigure: false, canLinkMaterials: false}));
+  f.server.template.mockReturnValue(read(template)); await f.controller.refresh(); await f.controller.select('work-1');
+  const command = taskCommand({action: 'task.definition.update', definitionId: 'def-1', payload: {expected_revision: '5',
+    title: 'Edited template', description: template.description, priority: template.priority, tags: template.tags, state: template.state}});
+  if (command?.action !== 'task.definition.update') throw Error('invalid fixture');
+  const receipt: TaskDefinitionReceipt = {kind: 'receipt', action: command.action, stage: 'committed', operationId: 'definition-operation',
+    definitionId: 'def-1', revision: revisionValue('6'), title: command.payload.title, description: template.description,
+    priority: template.priority, state: template.state, archivedBy: null};
+  return {...f, template, command, receipt};
+}
+test('C05/C09/C29 selected current template uses its own revision and only manage authority', async () => {
+  const f = await templateFixture();
+  expect(f.server.template).toHaveBeenCalledOnce(); expect(f.server.template).toHaveBeenCalledWith('def-1', 'home', context);
+  expect(f.controller.view.detail?.definitionRevision).toBe('1'); expect(f.controller.view.template?.revision).toBe('5');
+  f.server.send.mockImplementationOnce(async () => {f.server.template.mockReturnValue(read({...f.template, title: f.receipt.title, revision: f.receipt.revision})); return f.receipt;});
+  await f.controller.updateTemplate(f.command);
+  expect(f.server.send).toHaveBeenCalledWith({key: 'key-1', command: f.command}, context);
+  expect(f.controller.view.outcome).toEqual(f.receipt); expect(f.controller.view.detail).toEqual(detail);
+  expect(f.controller.view.template?.title).toBe('Edited template');
+  expect(f.controller.view.records?.[0]).toMatchObject({stage: 'committed', command: f.command, operationId: 'definition-operation'});
+});
+test('C07 current revision conflict refreshes template before admitting another intent and allocates no original', async () => {
+  const f = await templateFixture(); f.server.template.mockReturnValue(read({...f.template, revision: revisionValue('6'), title: 'Competing'}));
+  await f.controller.updateTemplate(f.command);
+  expect(f.controller.view.notice).toBe('conflict'); expect(f.controller.view.template?.title).toBe('Competing');
+  expect(f.server.send).not.toHaveBeenCalled(); expect(f.entropy.requestKey).not.toHaveBeenCalled();
+});
+test('C07 an after-read conflict obtains current facts without implicit replay', async () => {
+  const f = await templateFixture();
+  f.server.send.mockImplementationOnce(async () => {f.server.template.mockReturnValue(read({...f.template, revision: revisionValue('6'), title: 'Competing'}));
+    return {kind: 'rejected', reason: 'conflict', correlationId: null};});
+  await f.controller.updateTemplate(f.command);
+  expect(f.controller.view.template?.title).toBe('Competing'); expect(f.server.send).toHaveBeenCalledOnce();
+});
+test.each([{title: 'Restored title'}, {description: 'Restored instructions'}, {priority: 'low' as const}])(
+  'C09 preflight rejects same-revision restored content before allocating an original %j', async patch => {
+    const f = await templateFixture(); f.server.template.mockReturnValue(read({...f.template, ...patch}));
+    await f.controller.updateTemplate(f.command);
+    expect(f.controller.view.notice).toBe('conflict'); expect(f.server.send).not.toHaveBeenCalled();
+    expect(f.entropy.requestKey).not.toHaveBeenCalled(); expect(f.controller.view.records).toEqual([]);
+  });
+test('C09 an unavailable prior template cannot authorize an old submitted intent after its read recovers', async () => {
+  const f = await templateFixture();
+  f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.refreshTemplate(); expect(f.controller.view.template).toBeNull();
+  await f.controller.updateTemplate(f.command);
+  expect(f.controller.view.notice).toBe('conflict'); expect(f.server.send).not.toHaveBeenCalled();
+  expect(f.entropy.requestKey).not.toHaveBeenCalled(); expect(f.controller.view.template).toEqual(f.template);
+});
+test.each([{recurring: false}, {canManage: false}, {state: 'archived' as const}, {definitionId: 'other'}, {state: 'active' as const}, {tags: ['Changed']}])(
+  'C29 current eligibility/hidden values reject the stale intent %j', async patch => {
+    const f = await templateFixture(); f.server.template.mockReturnValue(read({...f.template, ...patch}));
+    await f.controller.updateTemplate(f.command); expect(f.server.send).not.toHaveBeenCalled(); expect(f.controller.view.notice).toBe('action_not_allowed');
+  });
+test('C08/C10 a lost definition response recovers its exact original once after reopening', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'});
+  await f.controller.updateTemplate(f.command); const original = f.server.send.mock.calls[0][0];
+  await f.controller.refresh(); await f.controller.updateTemplate(f.command);
+  expect(f.controller.view.notice).toBe('previous_request_unresolved');
+  f.server.original.mockReturnValueOnce(read(f.receipt)); await f.controller.recover('key-1');
+  expect(f.server.original).toHaveBeenCalledWith({...original, operationId: null}, context);
+  expect(f.server.send).toHaveBeenCalledOnce(); expect(f.controller.view.outcome).toEqual(f.receipt);
+});
+test('C23 saved then failed Tasks read retains completion and template retry performs its read without requiring the failed list', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt);
+  f.server.list.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.updateTemplate(f.command);
+  expect(f.controller.view.outcome).toEqual(f.receipt); expect(f.controller.view.template).toBeNull(); expect(f.controller.view.templateUnavailable).toBe(true);
+  expect(f.controller.view.detail).toEqual(detail); const calls = f.server.list.mock.calls.length;
+  f.server.template.mockReturnValue(read({...f.template, title: f.receipt.title, revision: f.receipt.revision}));
+  await f.controller.refreshTemplate(); expect(f.server.list).toHaveBeenCalledTimes(calls);
+  expect(f.controller.view.template?.title).toBe('Edited template'); expect(f.controller.view.outcome).toEqual(f.receipt);
+  expect(f.server.send).toHaveBeenCalledOnce();
+});
+test('C23 template-only retry keeps the selection without depending on another occurrence read', async () => {
+  const f = await templateFixture(); f.server.detail.mockClear();
+  f.server.detail.mockImplementation(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.refreshTemplate();
+  expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.template).toEqual(f.template);
+  expect(f.server.detail).not.toHaveBeenCalled(); expect(f.server.template).toHaveBeenLastCalledWith('def-1', 'home', context);
+  expect(f.server.send).not.toHaveBeenCalled(); expect(f.entropy.requestKey).not.toHaveBeenCalled();
+});
+test('C23 template-only retry retains committed success and its selection after another transient template failure', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt);
+  f.server.list.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.updateTemplate(f.command);
+  f.server.detail.mockClear();
+  f.server.detail.mockImplementation(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  f.server.template.mockReturnValue(read({...f.template, title: f.receipt.title, revision: f.receipt.revision}));
+  f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  const listReads = f.server.list.mock.calls.length;
+  await f.controller.refreshTemplate();
+  expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.templateUnavailable).toBe(true);
+  expect(f.controller.view.outcome).toEqual(f.receipt);
+  expect(f.controller.view.records?.[0]).toMatchObject({key: 'key-1', stage: 'committed', operationId: 'definition-operation'});
+  await f.controller.refreshTemplate();
+  expect(f.controller.view.template?.title).toBe('Edited template'); expect(f.controller.view.detail).toEqual(detail);
+  expect(f.controller.view.outcome).toEqual(f.receipt); expect(f.controller.view.templateUnavailable).toBe(false);
+  expect(f.server.detail).not.toHaveBeenCalled(); expect(f.server.list).toHaveBeenCalledTimes(listReads);
+  expect(f.server.send).toHaveBeenCalledOnce(); expect(f.entropy.requestKey).toHaveBeenCalledOnce();
+});
+test('C30 manage revocation retires definition originals from storage while keeping independent task reads', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  f.journal.prepare('second-definition', {...f.command, definitionId: 'other'}, 1000);
+  f.server.template.mockReturnValue(read({...f.template, canManage: false})); await f.controller.refresh();
+  expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.template?.canManage).toBe(false);
+  expect(f.controller.view.records).toEqual([]); expect([...f.storage.values()].join('')).not.toContain('Edited template');
+  await f.controller.recover('key-1'); expect(f.server.original).not.toHaveBeenCalled();
+});
+test('C30 a management change during PUT rechecks current read access without blanking Tasks', async () => {
+  const f = await templateFixture(); f.server.send.mockImplementationOnce(async () => {
+    f.server.template.mockReturnValue(read({...f.template, canManage: false})); return {kind: 'rejected', reason: 'forbidden', correlationId: null};});
+  await f.controller.updateTemplate(f.command); expect(f.controller.view.detail).toEqual(detail);
+  expect(f.controller.view.records).toEqual([]); expect(f.controller.view.template?.canManage).toBe(false);
+});
+test('C30 a management change during original GET rechecks current read access', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  f.server.original.mockImplementationOnce(() => {
+    f.server.template.mockReturnValue(read({...f.template, canManage: false}));
+    return {result: Promise.reject(new EntryReadError('forbidden')), cancel: vi.fn()};
+  });
+  await f.controller.recover('key-1'); expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.records).toEqual([]);
+  expect(f.controller.view.template?.canManage).toBe(false); expect(f.server.send).toHaveBeenCalledOnce();
+});
+test.each(['unavailable', 'invalid_response'] as const)('C05 current projection %s keeps ordinary Tasks readable and offers a genuine retry', async reason => {
+  const f = await templateFixture(); f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError(reason)), cancel: vi.fn()}));
+  await f.controller.refreshTemplate(); expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.templateUnavailable).toBe(true);
+  await f.controller.refreshTemplate(); expect(f.controller.view.template).toEqual(f.template); expect(f.server.send).not.toHaveBeenCalled();
+});
+test.each(['forbidden', 'authentication_required'] as const)('C30 projection %s retires all private current facts', async reason => {
+  const f = await templateFixture(); f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError(reason)), cancel: vi.fn()}));
+  await f.controller.refreshTemplate(); expect(f.controller.view.detail).toBeNull(); expect(f.controller.view.template).toBeNull(); expect(f.controller.view.notice).toBe(reason);
+});
+test('template refresh cannot reuse a different owner or invent a selected task', async () => {
+  const f = fixture(); await f.controller.refreshTemplate(); expect(f.controller.view.notice).toBe('context_changed');
+  await f.controller.refresh(); await f.controller.refreshTemplate(); expect(f.server.template).not.toHaveBeenCalled();
+  await f.controller.select('work-1'); f.session.context = {...context, subject: 'b'.repeat(32)};
+  await f.controller.refreshTemplate(); expect(f.controller.view.notice).toBe('context_changed'); expect(f.controller.view.detail).toBeNull();
+});
+test('C30 a completed definition receipt retires after manage revocation even if storage has become unavailable', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt); await f.controller.updateTemplate(f.command);
+  f.server.template.mockReturnValue(read({...f.template, canManage: false}));
+  await f.controller.refresh(); expect(f.controller.view.outcome).toBeNull(); expect(f.controller.view.records).toEqual([]);
+  vi.spyOn(f.journal, 'open').mockImplementation(() => {throw Error('storage failed');});
+  await f.controller.refresh(); expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.records).toBeNull();
+});
+test('C30 failed storage retirement blocks writes while preserving independently authorized reads', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  vi.spyOn(f.journal, 'retireDefinition').mockImplementation(() => {throw Error('storage failed');});
+  f.server.template.mockReturnValue(read({...f.template, canManage: false})); await f.controller.refresh();
+  expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.records).toBeNull(); expect(f.controller.view.notice).toBe('journal_unavailable');
+});
+test('C15 revoked management before original GET retires its proof without consulting the protected original', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  f.server.template.mockReturnValue(read({...f.template, canManage: false})); await f.controller.recover('key-1');
+  expect(f.server.original).not.toHaveBeenCalled(); expect(f.controller.view.records).toEqual([]); expect(f.controller.view.detail).toEqual(detail);
+});
+test('C10 original lookup after reopening needs no selected occurrence and never reposts the saved definition', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  await f.controller.more();
+  const reopened = new TaskController('native', f.identity, f.server, f.journal, f.clock, f.entropy);
+  await reopened.refresh(); expect(reopened.view.detail).toBeNull(); f.server.original.mockReturnValueOnce(read(f.receipt));
+  await reopened.recover('key-1'); expect(reopened.view.outcome).toEqual(f.receipt); expect(f.server.send).toHaveBeenCalledOnce();
+  f.server.original.mockReturnValueOnce(read({...f.receipt, stage: 'historical', archivedBy: 'restore'}));
+  await reopened.recover('key-1'); expect(reopened.view.outcome).toMatchObject({stage: 'historical'}); expect(reopened.view.detail).toBeNull(); reopened.close();
+});
+test.each(['unavailable', 'unexpected'] as const)('C16 failed original %s retains the uncertain definition request and never resends', async kind => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  f.server.original.mockImplementationOnce(() => ({result: Promise.reject(kind === 'unavailable' ? new EntryReadError('unavailable') : Error('unexpected')), cancel: vi.fn()}));
+  await f.controller.recover('key-1'); expect(f.controller.view.notice).toBe('unavailable'); expect(f.server.send).toHaveBeenCalledOnce();
+  expect(f.controller.view.records?.[0]).toMatchObject({stage: 'uncertain', command: f.command});
+});
+test('C30 changed ownership while rechecking a denied original cannot republish private facts', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
+  f.server.original.mockImplementationOnce(() => {f.session.context = {...context, subject: 'b'.repeat(32)};
+    return {result: Promise.reject(new EntryReadError('forbidden')), cancel: vi.fn()};});
+  await f.controller.recover('key-1'); expect(f.controller.view.detail).toBeNull(); expect(f.controller.view.template).toBeNull();
+  expect(f.controller.view.notice).toBe('context_changed'); expect(f.server.send).toHaveBeenCalledOnce();
+});
+test('C15 reopened original lookup rejects a failed authority read and a later denial without needing a selected occurrence', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt); await f.controller.updateTemplate(f.command);
+  const reopened = new TaskController('native', f.identity, f.server, f.journal, f.clock, f.entropy); await reopened.refresh();
+  f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await reopened.recover('key-1'); expect(reopened.view.notice).toBe('unavailable'); expect(f.server.original).not.toHaveBeenCalled();
+  f.server.original.mockImplementationOnce(() => {f.server.template.mockReturnValue(read({...f.template, canManage: false}));
+    return {result: Promise.reject(new EntryReadError('forbidden')), cancel: vi.fn()};});
+  await reopened.recover('key-1'); expect(reopened.view.records).toEqual([]); expect(reopened.view.page?.items).toEqual([detail]);
+  expect(reopened.view.detail).toBeNull(); expect(reopened.view.template?.canManage).toBe(false); reopened.close();
+});
+test('C30 denial retires only definition proof and preserves a separately permitted task original', async () => {
+  const f = await templateFixture();
+  const ordinary = taskCommand({action: 'task.create', payload: {expected_revision: 0, title: 'Ordinary', description: '', priority: 'normal'}})!;
+  f.journal.prepare('ordinary-original', ordinary, 1000); f.journal.record('ordinary-original', 'committed', 'ordinary-operation', 1000);
+  f.server.template.mockReturnValue(read({...f.template, canManage: false})); await f.controller.refresh();
+  expect(f.controller.view.records?.map(record => record.key)).toEqual(['ordinary-original']);
+});
+test.each(['refresh','refreshTemplate'] as const)('C30 %s retires the uncertain template outcome with its protected original',async action=>{
+  const f=await templateFixture();f.server.send.mockResolvedValueOnce({kind:'uncertain'});
+  await f.controller.updateTemplate(f.command);expect(f.controller.view.outcome).toEqual({kind:'uncertain'});
+  f.server.template.mockReturnValue(read({...f.template,canManage:false}));await f.controller[action]();
+  expect(f.controller.view.records).toEqual([]);expect(f.controller.view.outcome).toBeNull();
+  expect(f.controller.view.detail).toEqual(detail);expect(f.controller.view.page?.items).toEqual([detail]);
+  expect(f.controller.view.template?.canManage).toBe(false);expect(f.server.original).not.toHaveBeenCalled();
+  expect(f.server.send).toHaveBeenCalledOnce();
+});
+test('C30 retiring a previous template receipt preserves an independent uncertain task outcome',async()=>{
+  const f=await templateFixture();f.server.send.mockResolvedValueOnce(f.receipt);await f.controller.updateTemplate(f.command);
+  f.server.access.mockReturnValue(read({householdId:'home',memberId:'member-1',canCreate:true,canReviewSchedule:false}));
+  f.server.send.mockResolvedValueOnce({kind:'uncertain'});await f.controller.create('Independent work','','normal');
+  expect(f.controller.view.outcome).toEqual({kind:'uncertain'});
+  f.server.template.mockReturnValue(read({...f.template,canManage:false}));await f.controller.select('work-1');
+  expect(f.controller.view.outcome).toEqual({kind:'uncertain'});
+  expect(f.controller.view.records).toHaveLength(1);
+  expect(f.controller.view.records?.[0]).toMatchObject({stage:'uncertain',command:{action:'task.create'}});
+  expect(f.server.original).not.toHaveBeenCalled();expect(f.server.send).toHaveBeenCalledTimes(2);
+});
+test('current definition authority recovered without a selected task cannot start another edit', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt); await f.controller.updateTemplate(f.command);
+  const reopened = new TaskController('native', f.identity, f.server, f.journal, f.clock, f.entropy); await reopened.refresh();
+  f.server.original.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await reopened.recover('key-1'); await reopened.updateTemplate(f.command);
+  expect(reopened.view.notice).toBe('action_not_allowed'); expect(f.server.send).toHaveBeenCalledOnce(); reopened.close();
+});
+test('a reopened original loses management before its protected lookup while retaining the current task page', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt); await f.controller.updateTemplate(f.command);
+  const reopened = new TaskController('native', f.identity, f.server, f.journal, f.clock, f.entropy); await reopened.refresh();
+  f.server.template.mockReturnValue(read({...f.template, canManage: false})); await reopened.recover('key-1');
+  expect(reopened.view.records).toEqual([]); expect(reopened.view.page?.items).toEqual([detail]); expect(f.server.original).not.toHaveBeenCalled(); reopened.close();
+});
 test.each([
   {state: 'in_progress', revision: '2', allowedActions: ['transition:blocked'], notice: 'conflict'},
   {state: 'blocked', revision: '2', allowedActions: ['transition:assigned'], notice: 'conflict'},

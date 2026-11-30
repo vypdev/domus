@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.0.0-edge.110
+
+- Retire an uncertain template-save message when lost management access removes its protected recovery request.
+- Preserve independently authorized task reads and unrelated original-request recovery.
+- Retain schema 39 and all task, material, Points and original-operation history.
+
+## 0.0.0-edge.109
+
+- Preserve template recovery focus when the same household workspace returns after checking current access.
+- Respect later keyboard or pointer interaction and retain the selected task and its entered content.
+- Retain schema 39 and all task, material, Points and original-operation history.
+
+## 0.0.0-edge.108
+
+- Keep the selected task and entered content available while retrying a temporary template read failure.
+- Restore keyboard focus to the template or its remaining read recovery action, respecting later interaction.
+- Retain schema 39 and all existing task snapshots, material identities and Points history.
+
+## 0.0.0-edge.107
+
+- Require explicit review when restored recurring template values differ, including at the same revision.
+- Retain entered fields and reject stale intent before allocating or sending another save.
+- Retain schema 39 and all existing task snapshots, material identities and Points history.
+
+## 0.0.0-edge.106
+
+- Edit the current title, instructions and priority of recurring tasks from Tasks.
+- Use revised content for later ordinary generation while keeping every existing task snapshot unchanged.
+- Retain independent drafts, review concurrent changes explicitly and recover the original save without repeating it.
+- Retain schema 39, material identities and all task, stock and Points history.
+
 ## 0.0.0-edge.105
 
 - Let Refresh product details recover current Inventory before rereading the selected product after an unavailable catalog read.

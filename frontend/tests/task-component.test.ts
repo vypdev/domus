@@ -8,7 +8,7 @@ import {taskInstant, taskMessage} from '../src/presentation/task-messages';
 import {materialMessage} from '../src/presentation/task-material-messages';
 import type {TaskRecord} from '../src/application/task-ports';
 import type {TaskView} from '../src/application/task-controller';
-import type {TaskDetail, TaskReceipt} from '../src/domain/tasks';
+import type {TaskDetail, TaskReceipt, TaskTemplate} from '../src/domain/tasks';
 import {revisionValue} from '../src/domain/administration';
 import type {DomusTasks, TaskIntent} from '../src/presentation/domus-tasks';
 import '../src/presentation/domus-tasks';
@@ -20,7 +20,7 @@ const context = {installationId: '01234567-89ab-cdef-0123-456789abcdef', channel
 function view(patch: Partial<TaskView> = {}): TaskView {
   return {phase: 'ready', busy: false, session: {context, deployment: 'native', access: 'full', serverTime: 1000, expiresAt: 100000, householdApiAvailable: true},
     access: {householdId: 'private-home-id', memberId: 'private-member-id', canCreate: true, canReviewSchedule: true}, scopeKey: 'same-verified-scope',
-    readOnly: false, page: {items: [work], nextCursor: null}, detail: null, materialHistory:null, records: [], outcome: null, notice: null, ...patch};
+    readOnly: false, page: {items: [work], nextCursor: null}, detail: null, materialHistory:null, template:null, templateUnavailable:false, records: [], outcome: null, notice: null, ...patch};
 }
 const mounted: DomusTasks[] = [];
 afterEach(() => {for (const element of mounted.splice(0)) element.remove();});
@@ -33,6 +33,71 @@ async function mount(value: TaskView | null = view(), locale: 'en' | 'es' = 'en'
     field.value = value; field.dispatchEvent(new InputEvent('input', {bubbles: true})); await element.updateComplete;};
   return {element, root, intents, button, input, text: () => root.textContent!};
 }
+
+const currentTemplate: TaskTemplate = {definitionId:'def-1',householdId:'private-home-id',revision,
+  title:'Current recurring content',description:'',priority:'normal',tags:[],state:'active',recurring:true,canManage:true};
+async function templateFocusFixture(locale: 'en'|'es' = 'en') {
+  const f=await mount(view({detail:work,templateUnavailable:true}),locale);
+  const initial=f.root.querySelector('domus-task-template')!;await initial.updateComplete;
+  const retry=initial.shadowRoot!.querySelector<HaButton>('#template-refresh')!;await retry.updateComplete;
+  const focused=vi.spyOn(document,'hasFocus').mockReturnValue(true),callbacks:FrameRequestCallback[]=[];
+  const frames=vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{callbacks.push(callback);return callbacks.length;});
+  retry.focus();retry.click();expect(f.intents.at(-1)).toEqual({type:'refreshTemplate'});
+  f.element.view=view({phase:'loading',busy:true,scopeKey:null,detail:null,access:null});await f.element.updateComplete;
+  const finish=async(value:TaskView|null)=>{
+    f.element.view=value;await f.element.updateComplete;
+    const component=f.root.querySelector('domus-task-template');if(component)await component.updateComplete;
+    await Promise.resolve();await Promise.resolve();return component;
+  };
+  const flush=async()=>{for(const callback of callbacks.splice(0))callback(performance.now());await Promise.resolve();await Promise.resolve();};
+  return {...f,focused,callbacks,finish,flush,restore:()=>{frames.mockRestore();focused.mockRestore();}};
+}
+test.each(['en','es'] as const)('%s template retry restores a useful target once after the loading render',async locale=>{
+  const f=await templateFocusFixture(locale);
+  try{
+    const component=(await f.finish(view({detail:work,template:currentTemplate})))!;await f.flush();
+    expect(component.shadowRoot!.activeElement?.id).toBe('template-heading');
+    const other=document.createElement('button');document.body.append(other);
+    try{other.focus();await f.finish(view({detail:work,template:currentTemplate}));await f.flush();expect(document.activeElement).toBe(other);}
+    finally{other.remove();}
+  }finally{f.restore();}
+});
+test('a failed template retry focuses its remaining read-only recovery action',async()=>{
+  const f=await templateFocusFixture();
+  try{const component=(await f.finish(view({detail:work,templateUnavailable:true})))!;await f.flush();
+    expect(component.shadowRoot!.activeElement?.id).toBe('template-refresh');expect(f.intents).toEqual([{type:'refreshTemplate'}]);}
+  finally{f.restore();}
+});
+test('a template that is no longer recurring returns focus to the selected task',async()=>{
+  const f=await templateFocusFixture();
+  try{await f.finish(view({detail:work,template:{...currentTemplate,recurring:false}}));await f.flush();
+    expect(f.root.activeElement?.id).toBe('selected-task-title');}
+  finally{f.restore();}
+});
+test.each(['selection cleared','selection changed'] as const)('%s before template completion cannot receive the old focus intent',async reason=>{
+  const f=await templateFocusFixture();
+  try{await f.finish(view({detail:reason==='selection cleared'?null:{...work,occurrenceId:'work-2'},template:currentTemplate}));
+    expect(f.callbacks).toHaveLength(0);await f.flush();
+    expect(f.root.querySelector('domus-task-template')?.shadowRoot!.activeElement?.id).not.toBe('template-heading');}
+  finally{f.restore();}
+});
+test.each(['new input','new occurrence','cleared selection','empty view','busy read','background','retired','unmounted'] as const)(
+  'deferred template focus respects %s after its result',async reason=>{
+    const f=await templateFocusFixture();const outside=document.createElement('input');document.body.append(outside);
+    try{
+      const component=(await f.finish(view({detail:work,template:currentTemplate})))!;expect(f.callbacks.length).toBeGreaterThan(0);
+      if(reason==='new input'){outside.focus();outside.value='Later input';outside.dispatchEvent(new InputEvent('input',{bubbles:true}));}
+      if(reason==='new occurrence')await f.finish(view({detail:{...work,occurrenceId:'work-2'},template:currentTemplate}));
+      if(reason==='cleared selection')await f.finish(view({detail:null}));
+      if(reason==='empty view')await f.finish(null);
+      if(reason==='busy read')await f.finish(view({detail:work,template:currentTemplate,phase:'loading',busy:true}));
+      if(reason==='background')f.focused.mockReturnValue(false);
+      if(reason==='retired'){f.element.retired=true;await f.element.updateComplete;}
+      if(reason==='unmounted')f.element.remove();
+      await f.flush();expect(component.shadowRoot!.activeElement?.id).not.toBe('template-heading');
+      if(reason==='new input')expect(document.activeElement).toBe(outside);
+    }finally{outside.remove();f.restore();}
+  });
 
 for (const notice of ['unavailable','invalid_response'] as const)
 test.each(['en','es'] as const)('%s missing post-create facts focus recovery once and preserve later draft editing ('+notice+')', async locale => {
@@ -115,6 +180,15 @@ test('starting a material read before native toggle delivery preserves the newly
   f.element.view=view({phase:'loading',busy:true,access:null});await f.element.updateComplete;
   f.element.view=view({materialPlan:{...plan,open:true,notice:'unavailable'}});await f.element.updateComplete;
   expect(f.root.querySelector<HTMLDetailsElement>('details.new-task')!.open).toBe(true);
+});
+test('a template/navigation read before native toggle delivery preserves explicit creation disclosure intent', async () => {
+  const f = await mount(view({detail: work}));
+  for (const open of [true, false]) {
+    f.root.querySelector<HTMLDetailsElement>('details.new-task')!.open = open;
+    f.element.view = view({phase: 'loading', busy: true, access: null, detail: null}); await f.element.updateComplete;
+    f.element.view = view({detail: work}); await f.element.updateComplete;
+    expect(f.root.querySelector<HTMLDetailsElement>('details.new-task')!.open).toBe(open);
+  }
 });
 
 test.each(['en','es'] as const)('%s deferred material focus respects a newer keyboard target', async locale => {

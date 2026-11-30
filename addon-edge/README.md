@@ -3,6 +3,15 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.110 lets task managers edit a recurring task's current title, instructions
+and priority from **Tasks**. Later generated work uses the revised template;
+every task already created keeps its saved content. Review competing or restored
+content explicitly and recover an interrupted save before another change. A failed
+template read keeps the selected task and entered content available for retry.
+If management access is removed, the protected recovery request and its matching
+prompt close together; other permitted tasks and saved requests remain available.
+Schema 39 and existing task, material and Points history are retained.
+
 Edge.105 makes **Refresh product details** recover current Inventory and then
 reread the selected product after an unavailable catalog read. Your draft stays
 intact; recovering reads never repeats a save. Schema 39 is retained.

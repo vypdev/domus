@@ -29,11 +29,15 @@ function fixture(example: Example): TaskView | null {
       movementId:index===0?'fictional-movement':null,postedAt:index===0?'1800000000000':null,
     })) : [],
     materialRecording: 'review_on_completion' as const, dependencyReviewRequired: false, pendingMaterials: materials};
+  const template = example === 'available' || example === 'read_only' ? {
+    definitionId: work.definitionId, householdId: 'fictional-home', revision: revisionValue('2'),
+    title: 'Clean the kitchen — later work', description: 'Use current instructions for later work.',
+    priority: 'normal' as const, tags: [], state: 'active' as const, recurring: true, canManage: true} : null;
   return {phase: 'ready', busy: false, session: {context, deployment: 'native', access: example === 'read_only' ? 'read_only' : 'full', serverTime: 1800000000000, expiresAt: 1800000900000, householdApiAvailable: true},
     access: {householdId: 'fictional-home', memberId: 'fictional-member', canCreate: true, canReviewSchedule: true, canLinkMaterials:materials}, scopeKey: 'fictional-verified-scope', readOnly: example === 'read_only',
     ...(materials ? {materialPlan:{open:true,busy:false,canLink:true,readOnly:false,
       rows:[{referenceId:choice.referenceId,input:'1.25',choice}],choices:[choice],cursor:null,notice:null}} : {}),
-    page: {items: example === 'empty' ? [] : [work], nextCursor: null}, detail: example === 'empty' ? null : work, materialHistory:null, records: [], outcome: null, notice: null};
+    page: {items: example === 'empty' ? [] : [work], nextCursor: null}, detail: example === 'empty' ? null : work, materialHistory:null, template, templateUnavailable:false, records: [], outcome: null, notice: null};
 }
 const meta: Meta<Arguments> = {title: 'Domus/Tasks', args: {language: 'en', example: 'available'},
   argTypes: {language: {control: 'inline-radio', options: ['en', 'es']}, example: {control: false}},

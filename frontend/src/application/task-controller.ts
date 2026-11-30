@@ -1,7 +1,7 @@
 /** Task workflows coordinate current identity, durable original intents and server-owned actions. */
 import {JournalError} from '../domain/journal';
-import {isCategoryCommand, taskCommand, taskIdentifier} from '../domain/tasks';
-import type {TaskAccess, TaskCommand, TaskDetail, TaskMaterialUsage, TaskPage, TaskPriority, TaskProgressTarget, TaskScheduleDraft, TaskMaterialHistory} from '../domain/tasks';
+import {isCategoryCommand, sameTaskTemplateValues, taskCommand, taskIdentifier} from '../domain/tasks';
+import type {TaskAccess, TaskCommand, TaskDetail, TaskMaterialUsage, TaskPage, TaskPriority, TaskProgressTarget, TaskScheduleDraft, TaskMaterialHistory, TaskTemplate, TaskDefinitionCommand} from '../domain/tasks';
 import {EntryReadError} from './ports';
 import type {Revision} from '../domain/administration';
 import type {ReviewedAllocation} from '../domain/point-allocation';
@@ -21,12 +21,13 @@ interface State {
   readonly scopeKey: string | null; readonly readOnly: boolean;
   readonly page: TaskPage | null; readonly detail: TaskDetail | null;
   readonly materialHistory: TaskMaterialHistory | null;
+  readonly template: TaskTemplate | null; readonly templateUnavailable: boolean;
   readonly records: readonly TaskRecord[] | null; readonly outcome: TaskCommandResult | null; readonly notice: TaskNotice | null;
 }
 export type TaskView = Readonly<State & {busy: boolean; materialPlan?: TaskMaterialPlanView | null}>;
 function blank(phase: State['phase']): State {
   return Object.freeze({phase, session: null, access: null, scopeKey: null, readOnly: true,
-    page: null, detail: null, materialHistory: null, records: null, outcome: null, notice: null});
+    page: null, detail: null, materialHistory: null, template: null, templateUnavailable: false, records: null, outcome: null, notice: null});
 }
 function scope(session: VerifiedEntrySession, access: TaskAccess): TaskJournalScope {
   return Object.freeze({context: session.context, householdId: access.householdId, memberId: access.memberId});
@@ -99,13 +100,51 @@ export class TaskController {
   private async facts(generation: number, selected: string | null, cursor: string | null = null): Promise<void> {
     const session = this.state.session!, access = this.state.access!;
     const page = await this.read(this.server.list(session.context, cursor), generation); this.update({page});
-    if (selected !== null) this.update({detail: await this.read(this.server.detail(selected, access.householdId, session.context), generation)});
+    if (selected !== null) {
+      const detail = await this.read(this.server.detail(selected, access.householdId, session.context), generation);
+      this.update({detail}); await this.templateFacts(detail.definitionId, generation);
+    }
+  }
+  private async templateFacts(definitionId: string, generation: number): Promise<void> {
+    try {
+      const template = await this.read(this.server.template(definitionId, this.state.access!.householdId, this.state.session!.context), generation);
+      this.update({template, templateUnavailable: false});
+      if (!template.canManage) {
+        const ids = new Set([definitionId, ...this.state.records?.flatMap(record => record.command.action === 'task.definition.update'
+          ? [record.command.definitionId] : []) ?? []]);
+        for (const id of ids) this.retireTemplateProof(id);
+      }
+    } catch (error) {
+      if (error === retired || error instanceof EntryReadError && ['authentication_required', 'forbidden'].includes(error.code)) throw error;
+      this.update({template: null, templateUnavailable: true});
+    }
+  }
+  private retireTemplateProof(definitionId: string): void {
+    const owns = (command: TaskCommand) => command.action === 'task.definition.update' && command.definitionId === definitionId;
+    let records = this.state.records;
+    const outcome = this.state.outcome;
+    const uncertainOwned = outcome?.kind === 'uncertain' && records?.some(record => owns(record.command)
+      && ['prepared', 'uncertain'].includes(record.stage));
+    if (records?.some(record => owns(record.command))) {
+      try {records = this.journal.retireDefinition(definitionId, this.clock.now());}
+      catch {records = null; this.update({notice: 'journal_unavailable'});}
+    }
+    this.update({records, outcome: uncertainOwned || outcome?.kind === 'receipt' && outcome.action === 'task.definition.update'
+        && outcome.definitionId === definitionId ? null : outcome});
   }
   refresh(): Promise<void> {
     return this.run(async (prior, generation) => {
       const same = this.state.scopeKey === prior.scopeKey;
       if (same) this.update({outcome: prior.outcome});
       await this.facts(generation, same ? prior.detail?.occurrenceId ?? null : null);
+    });
+  }
+  refreshTemplate(): Promise<void> {
+    return this.run(async (prior, generation) => {
+      if (this.state.scopeKey !== prior.scopeKey) {this.update({notice: 'context_changed'}); return;}
+      this.update({page: prior.page, detail: prior.detail, outcome: prior.outcome});
+      if (prior.detail === null) return;
+      await this.templateFacts(prior.detail.definitionId, generation);
     });
   }
   more(): Promise<void> {
@@ -122,10 +161,17 @@ export class TaskController {
       if (this.state.scopeKey !== prior.scopeKey) {this.update({notice: 'context_changed'}); return;}
       const detail = await this.read(this.server.detail(id, this.state.access!.householdId, this.state.session!.context), generation);
       this.update({page: prior.page, detail, outcome: prior.outcome});
+      await this.templateFacts(detail.definitionId, generation);
     });
   }
   private accepted(command: TaskCommand): boolean {
     const access = this.state.access!;
+    if (command.action === 'task.definition.update') {
+      const template = this.state.template;
+      if (this.state.detail?.definitionId !== command.definitionId || !template?.canManage || !template.recurring || template.state === 'archived' || template.definitionId !== command.definitionId) return false;
+      if (template.revision !== command.payload.expected_revision) {this.update({notice: 'conflict'}); return false;}
+      return template.state === command.payload.state && JSON.stringify(template.tags) === JSON.stringify(command.payload.tags);
+    }
     if (command.action === 'task.create') {
       if (command.payload.category_id !== undefined && !access.categoryCatalog?.categories.some(item => item.id === command.payload.category_id))
         {this.update({notice: 'category_unavailable'}); return false;}
@@ -171,6 +217,10 @@ export class TaskController {
       if (this.state.readOnly) {this.update({notice: 'read_only'}); return;}
       if (command.action === 'task.material.settle' && prior.detail?.occurrenceId === command.occurrenceId)
         this.update({detail: prior.detail, materialHistory: prior.materialHistory});
+      if (command.action === 'task.definition.update') {
+        this.update({detail: prior.detail});
+        await this.templateFacts(command.definitionId, generation);
+      }
       if ('occurrenceId' in command) this.update({detail: await this.read(this.server.detail(command.occurrenceId, this.state.access!.householdId, this.state.session!.context), generation)});
       if (command.action === 'task.material.settle') await this.materialFacts(command.payload.cycle_id, generation, prior);
       if (!this.accepted(command)) {
@@ -180,6 +230,10 @@ export class TaskController {
           await this.facts(generation, command.occurrenceId);
         }
         return;
+      }
+      if (command.action === 'task.definition.update'
+          && (prior.template === null || !sameTaskTemplateValues(prior.template, this.state.template!))) {
+        this.update({notice: 'conflict'}); return;
       }
       if (this.state.records === null) {this.update({notice: 'journal_unavailable'}); return;}
       if (this.state.records.some(item => item.stage === 'prepared' || item.stage === 'uncertain')) {this.update({notice: 'previous_request_unresolved'}); return;}
@@ -192,7 +246,7 @@ export class TaskController {
       this.save(key, outcome);
       if (outcome.kind === 'receipt' && outcome.stage === 'committed' && command.action === 'task.create') this.planning?.clear();
       if (outcome.kind === 'rejected' && (outcome.reason === 'authentication_required' || outcome.reason === 'forbidden')) {
-        if (outcome.reason === 'forbidden' && (command.action === 'task.material.settle'
+        if (outcome.reason === 'forbidden' && (command.action === 'task.material.settle' || command.action === 'task.definition.update'
             || command.action === 'task.create' && command.payload.materials !== undefined)) {
           await this.fresh(generation);
           if (this.state.scopeKey !== prior.scopeKey) {this.planning?.bind(null); this.state = Object.freeze({...blank('ready'), notice: 'context_changed'}); return;}
@@ -206,11 +260,18 @@ export class TaskController {
       if ((command.action === 'task.assign' || command.action === 'task.transition')
           && outcome.kind === 'rejected' && outcome.reason === 'conflict')
         await this.facts(generation, command.occurrenceId);
+      if (command.action === 'task.definition.update' && outcome.kind === 'rejected' && outcome.reason === 'conflict')
+        await this.facts(generation, prior.detail!.occurrenceId);
     });
   }
   private async receiptFacts(command: TaskCommand, receipt: Extract<TaskCommandResult, {kind: 'receipt'}>, prior: State, generation: number): Promise<void> {
     if (receipt.stage === 'historical') {
       await this.facts(generation, null);
+      return;
+    }
+    if (receipt.action === 'task.definition.update') {
+      this.update({template: null, templateUnavailable: true});
+      await this.facts(generation, prior.detail?.occurrenceId ?? null);
       return;
     }
     if (isCategoryCommand(command)) {
@@ -282,6 +343,7 @@ export class TaskController {
   archiveCategory(categoryId: string, revision: Revision): Promise<void> {
     return this.execute({action: 'task.category.archive', categoryId, payload: {expected_revision: revision}});
   }
+  updateTemplate(command: TaskDefinitionCommand): Promise<void> {return this.execute(command);}
   claim(): Promise<void> {
     const work = this.state.detail;
     return work === null ? Promise.resolve() : this.execute({action: 'task.claim', occurrenceId: work.occurrenceId, payload: {expected_revision: work.revision}});
@@ -329,7 +391,22 @@ export class TaskController {
       const current = this.state.records?.find(item => item.key === key);
       if (current === undefined || JSON.stringify(current) !== JSON.stringify(original)) {this.update({notice: 'request_changed'}); return;}
       this.update({page: prior.page});
-      const outcome = await this.read(this.server.original({key, command: current.command, operationId: current.operationId}, this.state.session!.context), generation);
+      if (current.command.action === 'task.definition.update') {
+        this.update({detail: prior.detail});
+        await this.templateFacts(current.command.definitionId, generation);
+        if (this.state.template === null) {this.update({notice: 'unavailable'}); return;}
+        if (!this.state.template.canManage) {await this.facts(generation, prior.detail?.occurrenceId ?? null); return;}
+      }
+      let outcome;
+      try {outcome = await this.read(this.server.original({key, command: current.command, operationId: current.operationId}, this.state.session!.context), generation);}
+      catch (error) {
+        if (current.command.action !== 'task.definition.update' || !(error instanceof EntryReadError) || error.code !== 'forbidden') throw error;
+        await this.fresh(generation);
+        if (this.state.scopeKey !== prior.scopeKey) {this.journal.detach(); this.planning?.bind(null); this.state = Object.freeze({...blank('ready'), notice: 'context_changed'}); return;}
+        await this.templateFacts(current.command.definitionId, generation);
+        await this.facts(generation, prior.detail?.occurrenceId ?? null);
+        return;
+      }
       this.save(key, outcome);
       if (outcome.stage === 'committed' && current.command.action === 'task.create' && current.stage !== 'committed') this.planning?.clear();
       await this.receiptFacts(current.command, outcome, prior, generation);

@@ -143,6 +143,11 @@ function reviewedAllocation(value: unknown): ReviewedAllocation {
 
 export function decodeTaskIntent(value: unknown): TaskIntent | null {
   try {
+    if ((value as {type?: unknown})?.type === 'refreshTemplate') {fields(value, ['type'], []); return {type: 'refreshTemplate'};}
+    if ((value as {type?: unknown})?.type === 'updateTemplate') {
+      const item = fields(value, ['type', 'command'], []), command = taskCommand(item.command);
+      check(command?.action === 'task.definition.update'); return {type: 'updateTemplate', command};
+    }
     const item = fields(value, ['type'], ['title', 'description', 'priority', 'schedule', 'occurrenceId', 'materialUsages', 'decision', 'reason', 'key', 'categoryId', 'label', 'revision', 'reviewed', 'basePointsMinor', 'assigneeIds', 'target', 'action', 'referenceId', 'input', 'intentId', 'cycleId', 'quantity', 'more']);
     const type = item.type;
     if (type === 'materialHistory') {fields(value,['type','more'],[]); check(typeof item.more === 'boolean'); return {type,more:item.more};}
@@ -899,6 +904,8 @@ export function mountEntry(page: EntryPage): PageMount {
         retireReviewRefresh();
         switch (intent.type) {
           case 'materialHistory': await active.taskWork(controller => controller.materialHistory(intent.more)); break;
+          case 'refreshTemplate': await active.taskWork(controller => controller.refreshTemplate()); break;
+          case 'updateTemplate': await active.taskWork(controller => controller.updateTemplate(intent.command)); break;
           case 'materialPlan':
             if (intent.action === 'load' || intent.action === 'more') await active.taskWork(controller => controller.materialPlan(intent.action));
             else await active.materialDraft(intent.action, 'referenceId' in intent ? intent.referenceId : '', 'input' in intent ? intent.input : '');

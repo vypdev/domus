@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import type {Locator} from '@playwright/test';
+import type {Locator, Route} from '@playwright/test';
 
 const ingress='/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 
@@ -120,8 +120,21 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await expect(recover).toBeEnabled();await expect(brand).toHaveValue('Saved reply lost');expect(posts).toHaveLength(7);
       await brand.fill('Later local draft');await page.unroute(commands);
       const original=base+'api/v1/inventory/requests/inventory.update-product-metadata/'+originalKey;
-      const recovered=page.waitForResponse(original);await activate(recover);const receipt=await recovered;
-      expect(receipt.status()).toBe(200);expect((await receipt.json()).operation_id).toBe(operation);
+      // Capture the one real upstream reply before fulfilling the UI's GET;
+      // Chromium can retire its CDP body even during an immediate callback.
+      let recoveredBody:unknown,recoveryReads=0;
+      const captureOriginal=async(route:Route)=>{
+        expect(route.request().method()).toBe('GET');recoveryReads++;
+        const upstream=await route.fetch({maxRetries:0,maxRedirects:0});
+        expect(upstream.status()).toBe(200);recoveredBody=await upstream.json();
+        await route.fulfill({response:upstream});
+      };
+      await page.route(original,captureOriginal);
+      try{
+        const recovered=page.waitForResponse(original);await activate(recover);
+        expect((await recovered).status()).toBe(200);expect(recoveryReads).toBe(1);
+        expect(recoveredBody).toMatchObject({operation_id:operation});
+      }finally{await page.unroute(original,captureOriginal);}
       await expect(brand).toHaveValue('Later local draft');expect(posts).toHaveLength(7);
       expect(await page.evaluate(()=>sessionStorage.getItem('domus.inventory.v1'))).toBeNull();
       await expect(editor.getByText(text('Current saved values','Valores guardados actuales'),{exact:true})).toBeVisible();
@@ -232,7 +245,7 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(locale==='es'?390:1120);
         await page.screenshot({path:info.outputPath(`product-metadata-${colorScheme}.png`),fullPage:true});
       }
-      await info.attach('product-metadata-command-evidence',{body:JSON.stringify({posts,submitted,originalKey,operation,
+      await info.attach('product-metadata-command-evidence',{body:JSON.stringify({posts,submitted,originalKey,operation,recoveryReads,
         literalSeed:'protected-api-crlf',postCommitDetailsDenial:'browser-response-403-simulation',
         genericCompletionVisibleWithoutPrivateReceipt:true,explicitReadRecoveryWithoutPost:true,
         selectedDetailsRefreshRecoveredCatalog:true},null,2),contentType:'application/json'});

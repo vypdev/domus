@@ -1,5 +1,211 @@
 import {expect, test} from '@playwright/test';
-import type {BrowserContext, Locator, Page, Request} from '@playwright/test';
+import type {BrowserContext, Locator, Page, Request, Route} from '@playwright/test';
+
+for (const mode of ['native', 'standalone'] as const) for (const locale of ['en', 'es'] as const) {
+  test.describe(`recurring template ${mode}/${locale}`, () => {
+    test.use({hasTouch: locale === 'es', viewport: {width: locale === 'es' ? 390 : 1280, height: 844}, actionTimeout: 15_000});
+    test('current template editing preserves old work and changes genuine later fixed and relative generation', async ({page, context, request}, info) => {
+      test.setTimeout(180_000);
+      const t = (en: string, es: string) => locale === 'en' ? en : es;
+      const activate = async (control: Locator) => {
+        await expect(control).toBeVisible(); await expect(control).toBeEnabled();
+        if (locale === 'es') await control.tap(); else {await control.focus(); await control.press('Enter');}
+      };
+      const errors: string[] = [], external: string[] = []; let assertion = '';
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('request', value => {const current = value.headers()['x-domus-context']; if (current) assertion = current;});
+      await context.route('**/*', route => {
+        if (new URL(route.request().url()).origin === origin(mode)) return route.continue();
+        external.push(route.request().url()); return route.abort('internetdisconnected');
+      });
+      if (process.env.DOMUS_BROWSER_IMAGE) {
+        const image = await request.get(origin(mode) + '/__fixture__/image'); expect(image.ok()).toBe(true);
+        expect(await image.json()).toEqual({source_commit: process.env.DOMUS_TEST_SOURCE_COMMIT,
+          architecture: process.env.DOMUS_TEST_ARCH, image_id: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u), mode});
+      }
+      expect((await request.post(origin(mode) + '/__fixture__/reset')).ok()).toBe(true);
+      const tasks = await open(page, context, mode); await page.getByLabel('Language', {exact: true}).selectOption(locale);
+      const creation = tasks.locator('details.new-task:has(#new-task-title)');
+      expect((await request.post(origin(mode) + '/__fixture__/recurrence-start')).ok()).toBe(true);
+      const api = base(mode) + '/api/v1/tasks';
+      const read = async (path: string) => {
+        const response = await page.request.get(api + path, {headers: {'X-Domus-Context': assertion}});
+        expect(response.ok()).toBe(true); return response.json();
+      };
+      let occurrenceObservationBusyReads = 0;
+      const occurrenceCount = async (definitionId: string): Promise<number | null> => {
+        const response = await page.request.get(api + '/occurrences?definition_id=' + definitionId,
+          {headers: {'X-Domus-Context': assertion}});
+        if (response.status() === 503) {
+          // The real worker can hold the write lock while this existing bounded
+          // observation poll runs. Only its explicit storage_busy means not ready;
+          // other error statuses/codes retain their strict rejection assertion.
+          expect(await response.json()).toMatchObject({state: 'blocked', code: 'storage_busy'});
+          occurrenceObservationBusyReads++; return null;
+        }
+        expect(response.ok()).toBe(true); return (await response.json()).items.length;
+      };
+      const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+      const creationRequests: {kind: string; posts: number; definitionId: string}[] = [];
+      const create = async (kind: 'fixed' | 'relative', title: string) => {
+        const form = creation;
+        await expect(form.locator('summary')).toBeVisible();
+        if (!await form.getByLabel(t('Title', 'Título'), {exact: true}).isVisible()) await activate(form.locator('summary'));
+        await form.getByLabel(t('Title', 'Título'), {exact: true}).fill(title);
+        await form.getByLabel(t('Description', 'Descripción'), {exact: true}).fill('Original instructions');
+        await form.getByLabel(t('Scheduling', 'Programación'), {exact: true}).selectOption(kind);
+        await form.getByLabel(t('First date', 'Primera fecha'), {exact: true}).fill(today);
+        if (kind === 'fixed') await form.getByLabel(t('Recurrence rule', 'Regla de recurrencia'), {exact: true}).fill('FREQ=DAILY;INTERVAL=14;COUNT=6');
+        else {
+          await form.getByLabel(t('Local days between tasks', 'Días locales entre tareas'), {exact: true}).fill('1');
+          await form.getByLabel(t('Generate the next task', 'Generar la siguiente tarea'), {exact: true}).selectOption('at_completion');
+        }
+        const endpoint = api + '/recurrence/creation/' + kind;
+        let receipt: {result: {definition_id: string}} | undefined, posts = 0;
+        // Retain the real upstream body before delivering it to Chromium. Even an
+        // immediate Response.json callback can outlive its CDP resource after a
+        // same-document navigation. Forward this one UI request without retries.
+        const capture = async (route: Route) => {
+          if (route.request().method() !== 'POST') return route.continue();
+          posts++;
+          const upstream = await route.fetch({maxRetries: 0, maxRedirects: 0});
+          expect(upstream.status()).toBe(200); receipt = await upstream.json();
+          await route.fulfill({response: upstream});
+        };
+        await page.route(endpoint, capture);
+        try {
+          const saved = page.waitForResponse(response => response.url() === endpoint && response.request().method() === 'POST');
+          await activate(form.getByRole('button', {name: t('Create task', 'Crear tarea'), exact: true}));
+          expect((await saved).status()).toBe(200); expect(posts).toBe(1);
+          expect(receipt).toMatchObject({result: {definition_id: expect.any(String)}});
+          const definitionId = receipt!.result.definition_id;
+          creationRequests.push({kind, posts, definitionId}); return definitionId;
+        } finally {await page.unroute(endpoint, capture);}
+      };
+      const fixed = await create('fixed', 'QA154 Fixed <b>old</b>');
+      await expect.poll(() => occurrenceCount(fixed), {timeout: 20_000}).toBe(5);
+      const oldFixed = (await read('/occurrences?definition_id=' + fixed)).items as {occurrence_id: string}[];
+      const snapshots = await Promise.all(oldFixed.map(async item => ({id: item.occurrence_id, detail: await read('/occurrences/' + item.occurrence_id)})));
+      await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
+      await activate(tasks.locator('.task-link').filter({hasText: 'QA154 Fixed <b>old</b>'}).first());
+      const editor = tasks.locator('domus-task-template');
+      await expect(editor.getByRole('heading', {name: t('Recurring task template', 'Plantilla de tarea recurrente'), exact: true})).toBeVisible();
+      await expect(tasks.locator('b')).toHaveCount(0);
+      await activate(editor.getByRole('button', {name: t('Edit template', 'Editar plantilla'), exact: true}));
+      const title = editor.getByRole('textbox', {name: t('Title', 'Título'), exact: true});
+      const description = editor.getByRole('textbox', {name: t('Description', 'Descripción'), exact: true});
+      const save = editor.getByRole('button', {name: t('Save template', 'Guardar plantilla'), exact: true});
+      await expect(save).toBeDisabled();
+      await title.fill(''); await activate(save); await expect(title).toBeFocused();
+      await expect(editor.getByText(t('Enter a valid title using up to 160 characters.', 'Introduce un título válido de hasta 160 caracteres.'), {exact: true})).toBeVisible();
+      const maximumTitle = '🧹'.repeat(160), maximumDescription = '🧹'.repeat(3998) + '\n\t';
+      await title.fill(maximumTitle + 'X'); await activate(save); await expect(title).toBeFocused(); await expect(title).toHaveValue(maximumTitle + 'X');
+      await title.fill(maximumTitle); await description.fill(maximumDescription + 'X'); await activate(save);
+      await expect(description).toBeFocused(); await expect(title).toHaveValue(maximumTitle); await description.fill(maximumDescription);
+      const priority = editor.getByRole('combobox', {name: t('Priority', 'Prioridad'), exact: true});
+      await activate(priority);
+      if (locale === 'es') await editor.getByRole('option', {name: 'Urgente', exact: true}).tap();
+      else {await priority.press('End'); await priority.press('Enter');}
+      const independent = creation.getByLabel(t('Title', 'Título'), {exact: true});
+      if (!await independent.isVisible()) await activate(creation.locator('summary'));
+      await independent.fill('Independent creation draft');
+      // A second ordinary browser writer changes the same current definition.
+      const peer = await context.newPage();
+      try {
+        await peer.goto(base(mode) + '/#tasks');
+        const peerTasks = peer.locator('domus-tasks');
+        await expect(peerTasks.locator('.task-link').first()).toBeVisible();
+        await peer.getByLabel('Language', {exact: true}).selectOption(locale);
+        await expect(peerTasks).toHaveAttribute('lang', locale);
+        await activate(peerTasks.locator('.task-link').filter({hasText: 'QA154 Fixed <b>old</b>'}).first());
+        const other = peerTasks.locator('domus-task-template');
+        await activate(other.getByRole('button', {name: t('Edit template', 'Editar plantilla'), exact: true}));
+        await other.getByRole('textbox', {name: t('Title', 'Título'), exact: true}).fill('Competing current title');
+        await activate(other.getByRole('button', {name: t('Save template', 'Guardar plantilla'), exact: true}));
+        await expect(other.getByText('Competing current title', {exact: true})).toBeVisible();
+      } finally {await peer.close(); await page.bringToFront();}
+      await activate(save); await expect(editor.getByRole('alert')).toContainText(t('The template changed.', 'La plantilla ha cambiado.'));
+      await expect(title).toHaveValue(maximumTitle); await expect(description).toHaveValue(maximumDescription); await expect(save).toBeDisabled();
+      await activate(editor.getByRole('button', {name: t('Review current template', 'Revisar plantilla actual'), exact: true}));
+      let puts = 0; const path = api + '/definitions/' + fixed;
+      await page.route(path, async route => {
+        if (route.request().method() !== 'PUT') return route.continue(); puts++;
+        const body = route.request().postDataJSON(); expect(body).toEqual({expected_revision: 2, title: maximumTitle,
+          description: maximumDescription, priority: 'urgent', tags: [], state: 'active'});
+        const response = await route.fetch({maxRetries: 0, maxRedirects: 0}); expect(response.status()).toBe(200); await route.abort('connectionclosed');
+      });
+      await activate(save); await expect(tasks.getByRole('heading', {name: t('Result not confirmed', 'Resultado sin confirmar'), exact: true})).toBeVisible();
+      await expect(title).toHaveValue(maximumTitle); await expect(save).toBeDisabled();
+      await activate(tasks.getByRole('button', {name: t('Check saved request', 'Comprobar solicitud guardada'), exact: true}).first());
+      await expect(editor.locator('form')).toHaveCount(0); expect(puts).toBe(1); await expect(independent).toHaveValue('Independent creation draft');
+      await page.unroute(path);
+      for (const saved of snapshots) expect(await read('/occurrences/' + saved.id)).toEqual(saved.detail);
+      // A template retry must remain available independently of occurrence reads.
+      const templateRead = path + '/template';
+      await page.route(templateRead, route => route.abort('connectionclosed'));
+      await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
+      const retryTemplate = editor.getByRole('button', {name: t('Refresh template', 'Actualizar plantilla'), exact: true});
+      await expect(retryTemplate).toBeEnabled(); await page.unroute(templateRead);
+      const occurrenceReads = api + '/occurrences/*'; let templateRetryDetailReads = 0;
+      const rejectDetail = (route: Route) => {templateRetryDetailReads++; return route.abort('connectionclosed');};
+      await page.route(occurrenceReads, rejectDetail);
+      try {
+        await activate(retryTemplate);
+        await expect(editor.getByRole('heading', {name: t('Recurring task template', 'Plantilla de tarea recurrente'), exact: true})).toBeVisible();
+        await expect(editor.getByText(maximumTitle, {exact: true})).toBeVisible();
+        // The real HA proof reconciliation can finish after the task read.
+        // Check focus after the complete outer operation, not an earlier render.
+        await expect(page.locator('domus-app').locator('#overview')).toHaveAttribute('aria-busy', 'false');
+        if (locale === 'en') await expect(editor.getByRole('heading', {name: 'Recurring task template', exact: true})).toBeFocused();
+        await expect(independent).toHaveValue('Independent creation draft'); expect(templateRetryDetailReads).toBe(0);
+      } finally {await page.unroute(occurrenceReads, rejectDetail);}
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({colorScheme: theme}); await expect(editor).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await info.attach(`template-${mode}-${locale}-${theme}`, {body: await editor.screenshot(), contentType: 'image/png'});
+      }
+      await activate(page.getByRole('link', {name: t('Household', 'Hogar'), exact: true}));
+      const administration = page.locator('domus-administration');
+      await activate(administration.getByRole('button', {name: t('Edit household', 'Editar hogar'), exact: true}));
+      await administration.getByRole('spinbutton', {name: t('Recurrence horizon (days)', 'Horizonte de recurrencia (días)'), exact: true}).fill('80');
+      await activate(administration.getByRole('button', {name: t('Review changes', 'Revisar cambios'), exact: true}));
+      await activate(administration.getByRole('button', {name: t('Save changes', 'Guardar cambios'), exact: true}));
+      await expect(administration.getByRole('heading', {name: t('Original request processed', 'Petición original procesada'), exact: true})).toBeVisible();
+      await expect.poll(() => occurrenceCount(fixed), {timeout: 20_000}).toBe(6);
+      const laterFixed = (await read('/occurrences?definition_id=' + fixed)).items.filter((item: {occurrence_id: string}) => !oldFixed.some(old => old.occurrence_id === item.occurrence_id));
+      expect(laterFixed).toHaveLength(1); expect(laterFixed[0]).toMatchObject({title: maximumTitle, definition_revision: 3});
+      await activate(page.getByRole('link', {name: t('Tasks', 'Tareas'), exact: true}));
+      const relative = await create('relative', 'QA154 Relative original');
+      await expect.poll(() => occurrenceCount(relative), {timeout: 20_000}).toBe(1);
+      await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
+      await activate(tasks.locator('.task-link').filter({hasText: 'QA154 Relative original'}));
+      const oldRelative = (await read('/occurrences?definition_id=' + relative)).items[0];
+      await activate(editor.getByRole('button', {name: t('Edit template', 'Editar plantilla'), exact: true}));
+      await editor.getByRole('textbox', {name: t('Title', 'Título'), exact: true}).fill('QA154 Relative later');
+      await activate(editor.getByRole('button', {name: t('Save template', 'Guardar plantilla'), exact: true})); await expect(editor.locator('form')).toHaveCount(0);
+      await expect(tasks.getByRole('heading', {name: 'QA154 Relative original', exact: true})).toBeVisible();
+      await activate(tasks.getByRole('button', {name: t('Mark done now', 'Marcar como hecha ahora'), exact: true}));
+      await expect.poll(() => occurrenceCount(relative), {timeout: 20_000}).toBe(2);
+      const relativeWork = (await read('/occurrences?definition_id=' + relative)).items;
+      expect(relativeWork.find((item: {occurrence_id: string}) => item.occurrence_id !== oldRelative.occurrence_id)).toMatchObject({title: 'QA154 Relative later', definition_revision: 2});
+      const completed = await read('/occurrences/' + oldRelative.occurrence_id); expect(completed.work.definition_snapshot.content.title).toBe('QA154 Relative original');
+      expect((await request.post(origin(mode) + '/__fixture__/operator', {data: {action: 'restart'}})).ok()).toBe(true);
+      await page.reload();
+      if (mode === 'standalone') {
+        await page.getByRole('button', {name: 'Sign in with Home Assistant', exact: true}).click();
+        await page.getByRole('link', {name: 'Continue as fixture user', exact: true}).click();
+      }
+      await page.getByRole('link', {name: /^(Tasks|Tareas)$/u}).click();
+      await expect(tasks.locator('.task-link').first()).toBeVisible();
+      await page.getByLabel('Language', {exact: true}).selectOption(locale);
+      expect((await read('/definitions/' + fixed + '/template')).definition.revision).toBe(3);
+      expect((await read('/definitions/' + relative + '/template')).definition.revision).toBe(2);
+      await info.attach('recurring-template-facts', {body: JSON.stringify({mode, locale, fixed, relative, oldFixed: oldFixed.length,
+        laterFixed: laterFixed.length, relativeSuccessor: true, creationRequests, templateRetryDetailReads, occurrenceObservationBusyReads, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
+      expect(errors).toEqual([]); expect(external).toEqual([]);
+    });
+  });
+}
 
 for(const mode of ['native','standalone'] as const)for(const locale of ['en','es'] as const){
   test.describe(`storage location lifecycle ${mode}/${locale}`,()=>{

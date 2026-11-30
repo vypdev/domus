@@ -83,6 +83,22 @@ actions your role allows. Use **Retry inventory summary** if the summary could n
   each participant full points at whole-point precision, use a whole amount or ask a points manager
   to select two decimal places. Check **Family** after completing the task for posted points.
 - Select a task to inspect it. **Claim task** assigns eligible work to your own verified membership. **Mark done now** records you as the performer at the current server-anchored time.
+- For work from a current fixed or completion-based recurrence, **Recurring task template** shows
+  the current template separately from that task's saved instructions. A task manager can choose
+  **Edit template**, change its title, description or priority, then **Save template**. Titles allow
+  up to 160 Unicode characters; optional descriptions allow 4,000. For example, correct only the
+  title to preserve the exact existing instructions, or deliberately replace the instructions and
+  choose High. The change applies to work generated later. Every already generated task keeps its
+  saved content, including future tasks. Paused recurrences retain their current template; retired
+  recurrences and archived definitions have no edit action.
+  An unchanged form cannot be saved. A template at its last revision directs you to the
+  installation operator while retaining existing work. **Cancel** closes an unsent draft. A concurrent edit retains
+  your input and requires **Review current template** before a separate deliberate save. An
+  interrupted reply requires **Check saved request**, which checks the original save and does not
+  send it again. A saved confirmation followed by a read failure means the save completed: use
+  **Refresh template** to read current facts without saving again. This retry does not depend on
+  the task list being available. Read-only access permits viewing; losing management access removes
+  the editable draft and protected original while separately authorized Tasks reads remain available.
 - When task management is allowed, **Change assignment** opens the current planned
   assignees. Select up to 32 active household members and choose **Save assignment**.
   Saving becomes available when the selected members differ from the current assignment.

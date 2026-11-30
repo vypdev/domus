@@ -328,7 +328,9 @@ jobs:
       DOMUS_IMAGE_PREFIX: domus-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
       # Platform manifests from the immutable Core 2026.10.4 index.
       DOMUS_HA_CORE_IMAGE: ghcr.io/home-assistant/home-assistant@${{ matrix.core_digest }}
-    timeout-minutes: 45
+    # The emulated amd64 campaign reached its last of 130 browser cases at 45m.
+    # Keep every test deadline and zero retries; budget the complete image job.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -480,11 +482,11 @@ jobs:
         run: >-
           lockf -k -t 600 "${HOME:?}/.cache/domus-ci/entry-browser.lock" pnpm --filter @domus/frontend exec playwright test
           -c playwright.entry.config.ts tests/e2e/administration.spec.ts tests/e2e/tasks.spec.ts tests/e2e/workspace-navigation.spec.ts tests/e2e/shopping-annotations.spec.ts tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/sign-in-recovery.spec.ts tests/e2e/product-metadata.spec.ts
-      - name: Require all 126 actual-image household journeys
+      - name: Require all 130 actual-image household journeys
         run: >-
           uv run python -c "import json; from pathlib import Path;
           result=json.loads(Path('frontend/test-results/entry-results.json').read_text());
-          assert result['stats']['expected']==126 and result['stats']['unexpected']==0
+          assert result['stats']['expected']==130 and result['stats']['unexpected']==0
           and result['stats']['skipped']==0 and result['stats']['flaky']==0"
 
       - name: Retain actual-image browser evidence
@@ -492,7 +494,11 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: image-browser-${{ matrix.arch }}-${{ github.sha }}
-          path: frontend/test-results/
+          # Cancelled Playwright teardown can remove worker staging frames while
+          # upload-artifact reads them. Keep final captures/reports and traces.
+          path: |
+            frontend/test-results/
+            !frontend/test-results/**/.playwright-artifacts-*/**
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
