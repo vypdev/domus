@@ -3,12 +3,16 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
-Edge.107 lets task managers edit a recurring task's current title, instructions
+Edge.108 lets task managers edit a recurring task's current title, instructions
 and priority from **Tasks / Tareas**. Changes apply to work generated later;
 every existing task keeps its saved content, including future tasks. A competing
 change or restored content requires explicit review, even when its revision number
 is unchanged. Your entered fields stay available. Check an unconfirmed original
 save before another write; read recovery never repeats it automatically.
+If a template read temporarily fails, the selected task stays available.
+**Refresh template / Actualizar plantilla** retries the template read without
+repeating a save. Keyboard focus returns to the template, or to its retry action
+if the read remains unavailable, unless you have interacted elsewhere.
 This candidate retains schema 39 and existing task, material and Points history.
 Rolling application code back does not undo committed template edits or work
 already generated. Keep the prior compatible application and its cold data copy.

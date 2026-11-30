@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.108
+
+- Keep the selected task and entered content available while retrying a temporary template read failure.
+- Restore keyboard focus to the template or its remaining read recovery action, respecting later interaction.
+- Retain schema 39 and all existing task snapshots, material identities and Points history.
+
 ## 0.0.0-edge.107
 
 - Require explicit review when restored recurring template values differ, including at the same revision.

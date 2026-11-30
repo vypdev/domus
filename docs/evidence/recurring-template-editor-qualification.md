@@ -9,13 +9,15 @@ Its ten requirements, 32 canonical cases and prior owner contributions remain in
 
 ## Qualification state
 
-Implementation and real Edge.107 acceptance are complete; final-head image/CI and
-merge/destination qualification remain open. The authorized branch was recovered from exact base
+Implementation, the reviewed read-recovery correction and local Edge.108 source/wheel
+checks are complete. Real Edge.108 installation, final-head image/CI and
+merge/destination qualification remain open. Prior Edge.107 observations below
+remain scoped to their measured runtime. The authorized branch was recovered from exact base
 `cd5f5cf6a26eafbef6bccce72ebe67735464afa9`; its prospective specification was published
 as `49e9a75f9b182cd10f1030cfa069eae38aae8ece`. This is maintainer-authorized recovery,
 not a claim that the earlier failed automation admitted or verified this implementation.
 
-The current source passes 2,530 frontend tests with 100% global and per-file
+The current source passes 2,546 frontend tests with 100% global and per-file
 statements, branches, functions and lines; all 121 nonempty runtime modules are covered.
 Backend type checking passes across 252 modules, the 42 Node policy tests pass at
 complete coverage, and the current documentation gate passes. Directed backend
@@ -52,7 +54,8 @@ POST, and metadata recovery one GET; original status, identity, exact write-coun
 and retained-draft assertions remain. All eight directed source journeys and
 the same eight actual-amd64 journeys pass against unchanged immutable `f1585f2`
 product code. These directed runs are separate from the full 130-case CPU gates.
-The published product bytes and immutable Edge.107 pin are unchanged.
+That capture-only followup left the then-current Edge.107 product bytes unchanged;
+the later read-recovery correction below requires a new Edge.108 candidate.
 
 The actual-image whole-job budget is now 55 minutes, preserving every per-test
 and global browser deadline, zero retries, both architectures and all 130 required
@@ -87,8 +90,9 @@ without local browser contention.
   state is captured before asynchronous reads so a pending native toggle cannot
   overwrite a newer opening or closing intent.
 - A committed definition receipt followed by failed list refresh remains a saved
-  fact. Refresh template reads selected current detail/template directly and does not
-  depend on the failed list or repeat the PUT.
+  fact. Refresh template retains the selected work and reads the current template directly
+  after fresh same-scope authority. It does not depend on the failed list, reread
+  unrelated occurrence detail or repeat the PUT.
 
 No SQLite schema change is required: schema 39 and the existing definition revisions,
 receipts and snapshots remain the persistence contract. Rolling application code back
@@ -125,7 +129,7 @@ have run. Locale/composition/CPU repetitions do not increase the 32 distinct cas
 | C20 | `task-template-component.test.ts`: invalid field errors retain entered content and focus the field |
 | C21 | `task-template-component.test.ts`: current competing content is visible and explicit review preserves exposed intent |
 | C22 | `task-controller.test.ts`, `tests/e2e/tasks.spec.ts`: uncertain original remains checkable without a duplicate save |
-| C23 | `task-template-component.test.ts`, `task-controller.test.ts`: failed read after saved success offers working read recovery |
+| C23 | `task-template-component.test.ts`, `task-component.test.ts`, `task-controller.test.ts`, `tests/e2e/tasks.spec.ts`: failed read retains selected work, entered content and working focused read recovery |
 | C24 | `tests/e2e/tasks.spec.ts`: compiled English keyboard journey and both themes; real Ingress/standalone observation passes |
 | C25 | `tests/e2e/tasks.spec.ts`: compiled Spanish 390 px browser touch and both themes; real Ingress/standalone observation passes |
 | C26 | `test_recurring_template.py`: genuine later fixed generation uses current definition; compiled and real Ingress/standalone worker observations pass |
@@ -153,7 +157,35 @@ fields and require explicit review before allocating another original request.
 The complete frontend passes 2,530 cases at full required coverage. Edge.106 is
 superseded; it has no completed installed acceptance.
 
-## Immutable Edge.107 candidate
+## Reviewed read-recovery correction and immutable Edge.108
+
+The review of head `64d743e` found that template retry unnecessarily reread the
+selected occurrence before restoring it. An unavailable detail read could remove
+the template and its remaining retry action. Two counterexamples failed before
+the correction and pass afterwards. Retry now confirms current same-scope authority,
+retains selected work and reads only the current template; changed owner and
+authentication rejection still retire private facts. No mutation is repeated.
+
+A compiled keyboard counterexample also reproduced focus falling to the document
+body. The presentation now focuses the refreshed template or its remaining retry
+button, only for the same visible owner and when no later interaction supersedes
+it. Fourteen focused component counterexamples cover success, continued failure,
+selection changes, later typing, backgrounding, retirement and disconnection.
+All 2,546 frontend tests pass with 100% global and per-file coverage. Types and
+compilation pass. The four compiled native/standalone × English/Spanish journeys
+pass, retaining independent drafts, one creation POST, one uncertain-save PUT and
+zero occurrence-detail reads during template retry. These are source-fixture
+observations, separate from real installed acceptance.
+
+Edge.108 pins runtime `6a1d2a7479408d3bdf8a49865bfe7cfad58a2737`, source archive SHA-256
+`530d3bfc3e26b2e2a0f17e92a079e82355ffdba6890602701b6d995a1bfd37f1` and wheel SHA-256
+`f51167f6ea263e44983185e263ba829050ebca27d5f62b4603a0c8a438cbe497`. All archived Git files match their immutable blobs;
+all 252 installed Python modules and four UI files match before product import.
+The native and standalone composed contracts match. Genuine prior schema 20, 30,
+37 and 38 inputs pass installed-wheel compatibility at schema 39. Real Edge.108
+native/standalone acceptance and final-head CPU/CI/review remain pending.
+
+## Prior immutable Edge.107 candidate
 
 The four directed compiled journeys pass against runtime source
 `a206485f0d762b524ec65fda9cb73e0ca6bc3ced`: Ingress/standalone × English keyboard/Spanish
@@ -171,7 +203,7 @@ at schema 39. The [machine-readable record](recurring-template-editor.json)
 keeps measured wheel, source and real installation scopes distinct from pending
 final-head CPU-image qualification.
 
-## Real installed acceptance and compatible rollback
+## Prior real Edge.107 installed observations and compatible rollback
 
 Supervisor reported **Edge.107** in execution for temporary app
 `f203cf2d_domus_edge`, household **Domus QA 154 Edge106**. Its observed JavaScript
@@ -220,8 +252,9 @@ receipts, current Edge.107, its necessary cold data and the current rollback rem
 
 ## Remaining delivery gates
 
-The PR's latest head still requires all complete CI/CPU-image checks and no valid
-review finding, followed by normal merge, exact destination CI/Branch Sync and issue
-closure. The prior head's automated review completed with zero active findings;
-final-head review must reflect the test/evidence followup. No Stable/distribution
-release is implied.
+The PR's latest head still requires real Edge.108 native/standalone acceptance,
+all complete CI/CPU-image checks and no valid review finding, followed by normal
+merge, exact destination CI/Branch Sync and issue closure. The valid read-recovery
+finding on `64d743e` has a tested correction; final-head review must verify that
+correction. Workflow success alone is not a zero-finding review. No Stable or
+distribution release is implied.

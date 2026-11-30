@@ -7,12 +7,13 @@ Install Domus Edge through the durable Supervisor repository source
 offered by Supervisor to the artifact declaration. It records the preview version,
 source commit, source archive and installed file hashes. [Edge artifact](../addon-edge/artifact.json)
 
-The Edge.107 candidate adds current recurring task template editing from Tasks.
+The Edge.108 candidate adds current recurring task template editing from Tasks.
 Later ordinary fixed/relative generation uses the revised title, instructions and
 priority; already generated tasks retain their saved content. Its runtime is
-`a206485f0d762b524ec65fda9cb73e0ca6bc3ced`, using schema 39 and published ha-ui
+`6a1d2a7479408d3bdf8a49865bfe7cfad58a2737`, using schema 39 and published ha-ui
 `0.1.0-next.5`. The [qualification record](evidence/recurring-template-editor-qualification.md)
-separates completed source/wheel and installed acceptance from the final image/CI gates in
+separates completed source/wheel checks, prior Edge.107 installed observations and
+pending Edge.108 installed/image/CI gates in
 [PR #185](https://github.com/vypdev/domus/pull/185). Rolling application code back
 does not undo committed template edits or tasks already generated. Retain the
 previous compatible app and its cold private-data copy together.
