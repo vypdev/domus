@@ -1609,3 +1609,148 @@ Both [Ingress](../docs/contracts/native-household-api.openapi.json) and
 under the shared-list authorization boundary. The destination reads current
 authorized list pages and matches the selected identity. These reads use the
 existing storage schema and leave household records intact.
+
+## Exact units for free-text Shopping requests and purchases (#168)
+
+- Status: Contributor specification published through bounded manual recovery; implementation and acceptance pending
+- Issue: https://github.com/vypdev/domus/issues/168
+- Selected owner: `specs/shopping-management.md` / `shopping-management`
+- Scope: Additive unit contribution; existing requirements, cases, aliases and contribution blocks remain unchanged.
+- Identity provenance: Fresh contributor-proposed identities; no native admission/reservation or diagnosis of withheld collisions is claimed.
+
+### 1. Executive summary
+
+Request and buy real mass/volume amounts without creating Inventory products. Canonical units are piece, gram and millilitre; an explicit kilogram/litre input scale converts exactly. Unit ownership, history and original-operation recovery agree throughout the existing Shopping workflow.
+
+### 2. Problem, current behavior, and evidence
+
+The retained owner R1/C01 asks for two kilograms of fruit without a catalog product. Current CatalogCommands hardcodes piece for untracked purchases/extras and session creation does not propagate a durable extra unit. Old SQL restricts untracked rows to piece. A selector alone would reinterpret quantities or historical commands. The existing CatalogCommands, SQLite Shopping declarations/verifiers, strict HTTP DTOs and Inventory controller/journal establish these design boundaries; source inspection does not establish execution of this increment.
+
+### 3. Actors, surfaces, and terminology
+
+Requester, shopper and receiver use the existing Shopping permissions. Stock managers retain their distinct authority. Canonical quantity is an exact integer count of millionths of the base unit; display scale is an input convenience. Untracked means no Inventory binding, even when another item has the same visible name.
+
+### 4. Goals, non-goals, and fixed invariants
+
+| Requirement | Behavior |
+|---|---|
+| shopping-free-text-units-R01 | Free-text requests and direct purchases accept immutable canonical piece, gram or millilitre units. kg/litre entry is an exact metric input scale; reject nonpositive, over-bound or unrepresentable values without rounding. |
+| shopping-free-text-units-R02 | Omitting unit on direct free-text creation preserves legacy piece behavior and the original exact command shape. Selecting an existing durable extra instead derives that extra's immutable unit under R03, including when the client omits a unit. A supplied unit is part of the new command fingerprint, including explicit piece. Exact replay returns its original receipt; changed presence/value conflicts. Never rewrite historical replies or pending packets. |
+| shopping-free-text-units-R03 | A tracked product or selected durable free-text extra owns its unit. Derive it and validate any supplied value in the same authorized transaction; a client cannot override it, infer overlap by name or mutate a saved unit. |
+| shopping-free-text-units-R04 | Untracked partial receipts settle exact quantities without product, movement or task-material effects. Existing tracked-only void, correction and return restrictions remain enforced; tracked purchase/receipt/stock behavior remains unchanged. |
+| shopping-free-text-units-R05 | Keep current household grants, revocation, foreign-identity rejection, concurrent outstanding-product protection, atomic writes and explicit original recovery for all new unit-bearing operations. |
+| shopping-free-text-units-R06 | Raw amount and selected display scale belong to an independent draft generation. Freeze original key/canonical payload before send; an older result cannot clear newer unit/amount edits. Provide explicit units, retained invalid input, focus and localized EN/ES keyboard/touch journeys with published exact ha-ui controls. |
+| shopping-free-text-units-R07 | Version the schema before widening old unit constraints. Validate legacy records under their actual old rules first; preserve original identities, positions, receipts, notes and quantities through representative prior-schema and schema20 migration, failure rollback, restart and activated restore. Refuse unknown future schemas before mutation. |
+| shopping-free-text-units-R08 | Qualify complete supported global/per-file coverage, architecture, schemas, documentation, compiled source/catalog, both CPU images and separately observed immutable Edge journeys. Preserve every original owner case and distinguish planning from execution; Stable publication requires separate authority. |
+
+This increment does not complete named lists167, manual overlap, prices/refunds, packages/lots, new receipt correction authority or the HA service backlog. All remain accepted independent work. No provider, gateway or Copilot code changes are needed.
+
+### 5. Current versus proposed product journey
+
+Choose free text, enter Fruit, choose kg and enter 2; the exact canonical request is 2000 gram. Inspect its source, add it to a purchase session, receive a partial quantity and record the undelivered remainder or cancel its balance. Every view labels its unit. Old piece requests remain piece; selecting a stored product shows its existing immutable unit. A recoverable validation/conflict keeps entered values and explains the next action.
+
+### 6. Functional behavior and state model
+
+Unit is selected at creation and immutable thereafter. Canonical precision and MAX_STOCK_UNITS remain the existing domain bounds. Human entry preserves Shopping's bounded decimal conventions: trim outer whitespace; use one dot or comma as the decimal separator with digits on both sides; do not infer signs, exponents, grouping separators or extra leading zeroes. Piece entry has no fractional component. Normalize accepted mass/volume trailing zeroes only before preparing the original command. Decimal scale conversion uses strings/integers, with no binary floating point or truncation. Scaled kg/litre entry permits up to nine fractional input digits only when the final canonical amount is exactly representable; canonical precision remains six. Piece input remains whole; incompatible or too-fine amounts fail before a command. Each stored extra supplies its session unit in the write transaction. Presence of an optional new field is preserved in command fingerprints; do not fill it into old payloads. Receipt and cancellation quantities use the stored purchase unit. Nontracked receipt settles without posting stock. Legacy browser packets remain byte-exact in the existing journal slot. A frozen older decoder rejects supplied unit fields without rewriting an unsupported pending packet and blocks another write; explicit logout still retires that known slot. Protected-read denial retires private projections without silently discarding an unresolved original. The frozen-client static audit is design evidence, not execution credit.
+
+### 7. User-facing configuration
+
+No new household policy or secret. New free-text forms default to pieces for compatibility and offer pieces/g/ kg/ml/l input choices with clear localized labels. g/kg map to gram and ml/l to millilitre. A changed selector does not convert or reinterpret a pending original; it belongs to the current unsent draft. Display existing canonical amounts unambiguously. Reject unsupported combinations rather than guess intent.
+
+### 8. Clean Architecture design
+
+Pure quantity/unit policy lives with existing Inventory/Shopping values. CatalogCommands owns transaction, current authorization, authoritative unit resolution and fingerprint presence. Existing SQLite Shopping adapters own storage and old/new validation; HTTP only maps strict DTO presence. Existing Inventory controller/journal owns commands and original recovery. Presentation owns local amount/scale intent and uses the published ha-ui cohort. Neither UI nor SQL introduces an alternate allocation policy. Determine concrete authored files during implementation rather than inventing speculative ports.
+
+### 9. UI/UX and content contract
+
+Use published ha-ui select, field and button. Display unit beside every free-text amount in list/source, purchase/session/history and receipt actions. Keep raw amount, selected scale, note and priority through correctable errors. Invalid precision identifies and focuses the amount; product units are visibly fixed. Saving/checking original names the target and unit. Preserve newer drafts after an older result, intentional navigation and current owner retirement. EN keyboard and ES390px browser touch, light/dark, visible focus, readable labels and no horizontal overflow are separate acceptance observations.
+
+### 10. Failure, recovery, and cleanup
+
+Invalid amount sends no command. A stale/foreign unit cannot replace stored authority. Lost reply exposes one check-original action and never silently resends. Exact replay returns its original receipt; altered unit/presence conflicts. Current access rejection retires private proof; transient failures keep safe input. Migration failure rolls back schema/data atomically. Remove only owned synthetic QA/generated outputs and keep the current compatible artifact/data rollback and necessary original failure evidence.
+
+### 11. Security, permissions, and privacy
+
+Reuse existing Shopping request, purchase, receipt and recovery grants. Units cannot broaden stock authority or turn untracked goods into products. Recheck active household/member and selected IDs in the transaction. Reject mismatched supplied units and cross-household extras. Do not log private payloads/credentials or introduce raw network access. Existing scoped diagnostics and safe errors remain the boundary.
+
+### 12. Observability and operational UX
+
+Record one business outcome under the existing key/operation receipt. Show exact received/remaining/settled/cancelled values with the stored unit and distinguish absent reads from zero. Keep source attribution and prior replies exact. Sanitized diagnostics identify unsupported input/schema without exposing arbitrary SQL or secrets. No new telemetry.
+
+### 13. Compatibility, migration, rollout, and rollback
+
+Accepted base is `c331d1a1cdf8c216f74d634a739a78936b22f10e` after #154 and the test-only #187 repair; current schema is39. A new schema is required before widening CHECKs. Keep historical declarations and expected-schema reconstruction valid. Validate old untracked-piece rules before rebuilding only the necessary tables, preserving positions, exact columns, foreign references and indexes. Choose the rebuild mechanism only after inspecting existing transaction constraints; no unchecked rename or integrity bypass. Use a genuine accepted previous runtime plus schema20, not relabeled modern data. Unknown future schema refuses before mutation. Rollback requires a compatible old image/database pair; old code must not interpret newly widened data. Preserve current/historical original outcomes during checkpoint activation.
+
+### 14. Testing strategy and numeric budget
+
+Minimum 24 fresh distinct cases: domain4, state5, adapters3, workflow/schema4, UI4, integration4. The rows below are planning, not executed coverage; locale/composition/CPU repeats add no case credit. All retained owner cases remain obligations. Use deterministic clocks/IDs/faults and real adapter/transaction boundaries; no long unit-test sleeps.
+
+| Proposed case | Area | Requirements | Observable scenario |
+|---|---|---|---|
+| shopping-free-text-units-C01 | Domain/configuration/pure planning | shopping-free-text-units-R01 | Canonical positive piece/gram/millilitre values preserve exact physical magnitude. |
+| shopping-free-text-units-C02 | Domain/configuration/pure planning | shopping-free-text-units-R01 | kg/litre input converts exactly, including minimum representable canonical amounts. |
+| shopping-free-text-units-C03 | Domain/configuration/pure planning | shopping-free-text-units-R01 | Bounds, nonpositive values, unsupported precision and fractional pieces reject without rounding. |
+| shopping-free-text-units-C04 | Domain/configuration/pure planning | shopping-free-text-units-R03 | Product/selected-extra unit compatibility is immutable and independent of matching names. |
+| shopping-free-text-units-C05 | State/application/idempotency/races | shopping-free-text-units-R02 | Omitted legacy unit replay returns exact original; explicit new field under the same key conflicts. |
+| shopping-free-text-units-C06 | State/application/idempotency/races | shopping-free-text-units-R02 | Supplied-unit original replay and changed-unit mismatch retain one business effect. |
+| shopping-free-text-units-C07 | State/application/idempotency/races | shopping-free-text-units-R02, shopping-free-text-units-R05 | Interrupted reply recovers original without resending; scope/current denial retires private proof. |
+| shopping-free-text-units-C08 | State/application/idempotency/races | shopping-free-text-units-R03, shopping-free-text-units-R05 | Session admission derives each stored extra unit under current transaction and rolls back a rejected member. |
+| shopping-free-text-units-C09 | State/application/idempotency/races | shopping-free-text-units-R06 | Late original response cannot clear a newer quantity/unit draft or independent form. |
+| shopping-free-text-units-C10 | Adapters/provider contracts | shopping-free-text-units-R02, shopping-free-text-units-R03 | Strict optional-field presence, invalid null/unknown and exact canonical quantities in both API compositions. |
+| shopping-free-text-units-C11 | Adapters/provider contracts | shopping-free-text-units-R02 | Exact browser command/journal decoding preserves absent legacy versus supplied new unit fields. |
+| shopping-free-text-units-C12 | Adapters/provider contracts | shopping-free-text-units-R03, shopping-free-text-units-R05 | Projected source/session/purchase/receipt unit mismatch or malformed data fails closed. |
+| shopping-free-text-units-C13 | Workflow/setup/schema | shopping-free-text-units-R07 | Genuine immediately previous-schema migration preserves representative Shopping and metadata facts. |
+| shopping-free-text-units-C14 | Workflow/setup/schema | shopping-free-text-units-R07 | Genuine schema20 migration preserves original commands and creates no fictitious Shopping facts. |
+| shopping-free-text-units-C15 | Workflow/setup/schema | shopping-free-text-units-R07 | Malformed old non-piece rows fail before widening; late migration failure rolls back schema/data. |
+| shopping-free-text-units-C16 | Workflow/setup/schema | shopping-free-text-units-R07 | Fresh current schema matches migrated schema and old runtime rejects future schema without writes. |
+| shopping-free-text-units-C17 | UI/UX/localization/sanitization | shopping-free-text-units-R01, shopping-free-text-units-R06 | Free-text request and direct purchase expose exact unit/scale selection and truthful instructions. |
+| shopping-free-text-units-C18 | UI/UX/localization/sanitization | shopping-free-text-units-R06 | Invalid amount or changed unit retains all entered content, focus and explicit recovery. |
+| shopping-free-text-units-C19 | UI/UX/localization/sanitization | shopping-free-text-units-R03, shopping-free-text-units-R06 | Source, session, purchase/history and partial receipts display exact canonical units consistently. |
+| shopping-free-text-units-C20 | UI/UX/localization/sanitization | shopping-free-text-units-R06, shopping-free-text-units-R08 | English keyboard and Spanish390px browser touch, both themes, reachable actions and no overflow. |
+| shopping-free-text-units-C21 | Integration/security/compatibility | shopping-free-text-units-R04 | Partial untracked mass/volume receipt and cancellation settle exact quantities without Inventory effects. |
+| shopping-free-text-units-C22 | Integration/security/compatibility | shopping-free-text-units-R04 | Tracked lifecycle remains unchanged and tracked-only void/correction/return reject untracked items. |
+| shopping-free-text-units-C23 | Integration/security/compatibility | shopping-free-text-units-R05 | Current grants, revocation, foreign identities and same-product outstanding guard remain authoritative. |
+| shopping-free-text-units-C24 | Integration/security/compatibility | shopping-free-text-units-R02, shopping-free-text-units-R07, shopping-free-text-units-R08 | Restart/activated restore preserve unit-bearing facts and original recovery; immutable Edge and actual CPU images qualify separately. |
+
+### 15. Documentation and discoverability
+
+Update this owner additively, its catalog evidence and generated affected CATALOG block, Shopping user guide/API and migration/operations documentation, both actual OpenAPI compositions and qualification evidence. Explain canonical versus input scale, immutable units, legacy omission, retained pending originals and untracked receipt restrictions. Documentation must distinguish source, installed wheel, actual images, manual QA and final destination proof. Do not mark the broader Shopping owner complete.
+
+### 16. Acceptance scenarios
+
+Request2kg of free-text fruit, preserve its note/priority, purchase the durable unit in a session and partially receive it without a stock movement. Reject fractional pieces and values finer than canonical precision while retaining input. Reject a product/extra unit override. Recover an interrupted original once, retain a later unit draft and reopen after restart/restore. Migrate genuine prior data without reinterpretation; malformed old mass extras fail before widening.
+
+### 17. Requirements traceability
+
+| Proposed requirement | Proposed case IDs |
+|---|---|
+| shopping-free-text-units-R01 | shopping-free-text-units-C01, shopping-free-text-units-C02, shopping-free-text-units-C03, shopping-free-text-units-C17 |
+| shopping-free-text-units-R02 | shopping-free-text-units-C05, shopping-free-text-units-C06, shopping-free-text-units-C07, shopping-free-text-units-C10, shopping-free-text-units-C11, shopping-free-text-units-C24 |
+| shopping-free-text-units-R03 | shopping-free-text-units-C04, shopping-free-text-units-C08, shopping-free-text-units-C10, shopping-free-text-units-C12, shopping-free-text-units-C19 |
+| shopping-free-text-units-R04 | shopping-free-text-units-C21, shopping-free-text-units-C22 |
+| shopping-free-text-units-R05 | shopping-free-text-units-C07, shopping-free-text-units-C08, shopping-free-text-units-C12, shopping-free-text-units-C23 |
+| shopping-free-text-units-R06 | shopping-free-text-units-C09, shopping-free-text-units-C17, shopping-free-text-units-C18, shopping-free-text-units-C19, shopping-free-text-units-C20 |
+| shopping-free-text-units-R07 | shopping-free-text-units-C13, shopping-free-text-units-C14, shopping-free-text-units-C15, shopping-free-text-units-C16, shopping-free-text-units-C24 |
+| shopping-free-text-units-R08 | shopping-free-text-units-C20, shopping-free-text-units-C24 |
+
+Map actual domain/application/adapter/presentation tests and executed assertions after implementation. Root shopping-management-R1/C01 motivates this capability but is not a newly allocated or silently completed case. Keep every published alias and prior contribution inventory unchanged.
+
+### 18. Implementation sequence
+
+The #154 merge and repaired destination CI/Branch Sync are verified. This specification is published first through the maintainer-authorized bounded recovery recorded on #168; no native admission or reservation is claimed. Add meaningful failing quantity/legacy/migration cases, implement the same existing domain owners, then UI draft/transport and compiled journeys. Qualify full source/coverage and both images, pin one immutable Edge candidate, perform real HA native/standalone acceptance, review, normal merge, destination checks and owned cleanup.
+
+### 19. Definition of Done
+
+- [ ] Every proposed requirement/case is reviewed and reciprocally traced; all prior owner obligations remain intact.
+- [ ] Exact scales, immutable authoritative units, legacy fingerprints/originals and ordinary receipt semantics pass meaningful tests.
+- [ ] Genuine previous/schema20 migration, corruption rejection, failure rollback, restart, restore and compatible rollback pass.
+- [ ] All required global/per-file coverage, architecture, schemas, docs, source/catalog and both CPU images pass on the same head.
+- [ ] Real immutable Edge native/standalone EN/ES keyboard/390px browser touch and both themes pass, with retained input/focus and scoped cleanup.
+- [ ] Review has no valid finding; normal merge, exact destination CI/BranchSync and issue closure are verified.
+- [ ] Current result/rollback and necessary original evidence are retained; Stable remains separately authorized.
+
+### 20. References and decisions
+
+Issue168 and its explicit owner-selection answer; retained shopping-management R1/R3/R4/R5/R7 and C01; shopping-manual-annotations; current CatalogCommands, BaseUnit, MaterialQuantity, SQLite Shopping declarations/verifiers, HTTP DTOs and Inventory UI/controller/journal. The known native case-identity failure is not evidence that these proposed identities collided, nor permission to weaken its validator. No execution credit is inferred from publishing this contributor specification.
+
+Research note: [SQLite generalized ALTER TABLE](https://www.sqlite.org/lang_altertable.html#making_other_kinds_of_table_schema_changes) documents a transactional table rebuild with explicit foreign-key verification and restored enforcement. The implementation must qualify that procedure at the real Domus initialization and restore boundaries; a generic SQL mechanics experiment does not qualify a product migration.
