@@ -127,6 +127,22 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       await expect(editor.locator('form')).toHaveCount(0); expect(puts).toBe(1); await expect(independent).toHaveValue('Independent creation draft');
       await page.unroute(path);
       for (const saved of snapshots) expect(await read('/occurrences/' + saved.id)).toEqual(saved.detail);
+      // A template retry must remain available independently of occurrence reads.
+      const templateRead = path + '/template';
+      await page.route(templateRead, route => route.abort('connectionclosed'));
+      await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
+      const retryTemplate = editor.getByRole('button', {name: t('Refresh template', 'Actualizar plantilla'), exact: true});
+      await expect(retryTemplate).toBeEnabled(); await page.unroute(templateRead);
+      const occurrenceReads = api + '/occurrences/*'; let templateRetryDetailReads = 0;
+      const rejectDetail = (route: Route) => {templateRetryDetailReads++; return route.abort('connectionclosed');};
+      await page.route(occurrenceReads, rejectDetail);
+      try {
+        await activate(retryTemplate);
+        await expect(editor.getByRole('heading', {name: t('Recurring task template', 'Plantilla de tarea recurrente'), exact: true})).toBeVisible();
+        await expect(editor.getByText(maximumTitle, {exact: true})).toBeVisible();
+        if (locale === 'en') await expect(editor.getByRole('heading', {name: 'Recurring task template', exact: true})).toBeFocused();
+        await expect(independent).toHaveValue('Independent creation draft'); expect(templateRetryDetailReads).toBe(0);
+      } finally {await page.unroute(occurrenceReads, rejectDetail);}
       for (const theme of ['light', 'dark'] as const) {
         await page.emulateMedia({colorScheme: theme}); await expect(editor).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -169,7 +185,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       expect((await read('/definitions/' + fixed + '/template')).definition.revision).toBe(3);
       expect((await read('/definitions/' + relative + '/template')).definition.revision).toBe(2);
       await info.attach('recurring-template-facts', {body: JSON.stringify({mode, locale, fixed, relative, oldFixed: oldFixed.length,
-        laterFixed: laterFixed.length, relativeSuccessor: true, creationRequests, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
+        laterFixed: laterFixed.length, relativeSuccessor: true, creationRequests, templateRetryDetailReads, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
       expect(errors).toEqual([]); expect(external).toEqual([]);
     });
   });

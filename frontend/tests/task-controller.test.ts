@@ -112,6 +112,33 @@ test('C23 saved then failed Tasks read retains completion and template retry per
   expect(f.controller.view.template?.title).toBe('Edited template'); expect(f.controller.view.outcome).toEqual(f.receipt);
   expect(f.server.send).toHaveBeenCalledOnce();
 });
+test('C23 template-only retry keeps the selection without depending on another occurrence read', async () => {
+  const f = await templateFixture(); f.server.detail.mockClear();
+  f.server.detail.mockImplementation(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.refreshTemplate();
+  expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.template).toEqual(f.template);
+  expect(f.server.detail).not.toHaveBeenCalled(); expect(f.server.template).toHaveBeenLastCalledWith('def-1', 'home', context);
+  expect(f.server.send).not.toHaveBeenCalled(); expect(f.entropy.requestKey).not.toHaveBeenCalled();
+});
+test('C23 template-only retry retains committed success and its selection after another transient template failure', async () => {
+  const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt);
+  f.server.list.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.updateTemplate(f.command);
+  f.server.detail.mockClear();
+  f.server.detail.mockImplementation(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  f.server.template.mockReturnValue(read({...f.template, title: f.receipt.title, revision: f.receipt.revision}));
+  f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  const listReads = f.server.list.mock.calls.length;
+  await f.controller.refreshTemplate();
+  expect(f.controller.view.detail).toEqual(detail); expect(f.controller.view.templateUnavailable).toBe(true);
+  expect(f.controller.view.outcome).toEqual(f.receipt);
+  expect(f.controller.view.records?.[0]).toMatchObject({key: 'key-1', stage: 'committed', operationId: 'definition-operation'});
+  await f.controller.refreshTemplate();
+  expect(f.controller.view.template?.title).toBe('Edited template'); expect(f.controller.view.detail).toEqual(detail);
+  expect(f.controller.view.outcome).toEqual(f.receipt); expect(f.controller.view.templateUnavailable).toBe(false);
+  expect(f.server.detail).not.toHaveBeenCalled(); expect(f.server.list).toHaveBeenCalledTimes(listReads);
+  expect(f.server.send).toHaveBeenCalledOnce(); expect(f.entropy.requestKey).toHaveBeenCalledOnce();
+});
 test('C30 manage revocation retires definition originals from storage while keeping independent task reads', async () => {
   const f = await templateFixture(); f.server.send.mockResolvedValueOnce({kind: 'uncertain'}); await f.controller.updateTemplate(f.command);
   f.journal.prepare('second-definition', {...f.command, definitionId: 'other'}, 1000);

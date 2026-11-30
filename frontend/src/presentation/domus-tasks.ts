@@ -138,6 +138,10 @@ export class DomusTasks extends LitElement {
   private materialFocus: 'choices' | 'last-row' | 'outcomes' | 'history' | null = null;
   private lastForm: 'create' | 'review' | 'category' | 'assignment' | 'progress' | 'material' = 'create';
   private focusDetail = false;
+  private templateFocus: {owner: string; version: number} | null = null;
+  private templateFocusVersion = 0;
+  private readonly retireTemplateFocus = () => {this.templateFocusVersion++;};
+  private readonly templateFocusEvents = ['focusin', 'keydown', 'pointerdown', 'input'] as const;
   constructor() {super(); this.allocation = null; this.participantNames = []; this.view = null; this.retired = false; this.language = 'en'; this.titleDraft = ''; this.titleRequired = false; this.descriptionDraft = '';
     this.priorityDraft = 'normal'; this.scheduleKind = 'manual'; this.scheduleError = false; this.scheduleInput = EMPTY_SCHEDULE_FIELDS;
     this.createOpen = false; this.reasonDraft = ''; this.quantities = {}; this.quantityError = null;
@@ -146,6 +150,13 @@ export class DomusTasks extends LitElement {
     this.progressDraft = null; this.progressError = false; this.materialDrafts = {};
     this.categoryDraft = ''; this.categoryName = ''; this.categoryEdit = null; this.manageOpen = false;}
   private text(key: TaskMessageKey): string {return taskMessage(key, this.language);}
+  connectedCallback(): void {
+    super.connectedCallback();
+    for (const event of this.templateFocusEvents) this.ownerDocument.addEventListener(event, this.retireTemplateFocus, true);
+  }
+  private templateFocusOwner(view: TaskView): string {
+    return JSON.stringify([view.scopeKey, view.detail?.occurrenceId, view.detail?.definitionId]);
+  }
   private get blocked(): boolean {return this.view?.busy !== false || this.view.readOnly || this.view.records === null
     || this.view.records.some(record => record.stage === 'prepared' || record.stage === 'uncertain');}
   private get staleCategory(): boolean {
@@ -156,6 +167,7 @@ export class DomusTasks extends LitElement {
       this.basePointsDraft, this.scheduleKind, this.scheduleInput]);
   }
   private reset(): void {
+    this.templateFocus = null; this.retireTemplateFocus();
     this.templates.clear();
     this.resetProgress();
     this.materialDrafts = {};
@@ -227,6 +239,24 @@ export class DomusTasks extends LitElement {
   protected updated(changed: PropertyValues): void {
     this.lang = language(this.language, 'en');
     const current = this.retired ? null : this.view;
+    const pending = this.templateFocus;
+    if (pending && current?.phase === 'ready' && !current.busy) {
+      this.templateFocus = null;
+      const component = this.renderRoot.querySelector('domus-task-template');
+      if (component && this.templateFocusOwner(current) === pending.owner) {
+        const selector = current.templateUnavailable ? '#template-refresh' : '#template-heading';
+        void component.updateComplete.then(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))).then(() => {
+          const selected = this.view;
+          if (this.isConnected && !this.retired && selected !== null && !selected.busy
+              && this.templateFocusOwner(selected) === pending.owner && this.templateFocusVersion === pending.version
+              && this.ownerDocument.hasFocus()) {
+            const target = component.renderRoot.querySelector<HTMLElement>(selector)
+              ?? this.renderRoot.querySelector<HTMLElement>('#selected-task-title')!;
+            target.focus();
+          }
+        });
+      }
+    }
     if (changed.has('view') && current?.phase === 'ready'
         && (current.notice === 'unavailable' || current.notice === 'invalid_response')
         && current.detail === null && changed.get('view')?.notice !== current.notice) {
@@ -285,10 +315,16 @@ export class DomusTasks extends LitElement {
       }
     }
   }
-  disconnectedCallback(): void {super.disconnectedCallback(); this.reset();}
+  disconnectedCallback(): void {
+    for (const event of this.templateFocusEvents) this.ownerDocument.removeEventListener(event, this.retireTemplateFocus, true);
+    super.disconnectedCallback(); this.reset();
+  }
   private intent(detail: TaskIntent): void {
     if (this.retired || this.view?.phase !== 'ready' || this.view.busy) return;
     if (['create', 'createCategory', 'renameCategory', 'archiveCategory', 'claim', 'assign', 'transition', 'complete', 'verify', 'reopen', 'settleMaterial', 'updateTemplate'].includes(detail.type) && this.blocked) return;
+    this.retireTemplateFocus();
+    this.templateFocus = detail.type === 'refreshTemplate'
+      ? {owner: this.templateFocusOwner(this.view), version: this.templateFocusVersion} : null;
     this.dispatchEvent(new CustomEvent<TaskIntent>('domus-task-intent', {detail: Object.freeze(detail), bubbles: true, composed: true}));
   }
   private scheduleDraft(form: HTMLFormElement): TaskScheduleDraft | undefined {

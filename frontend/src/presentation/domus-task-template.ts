@@ -71,7 +71,7 @@ export class DomusTaskTemplate extends LitElement {
   protected render() {
     const view = this.view, current = view?.template, owner = this.owner();
     if (view?.templateUnavailable) return html`<section><h4>${this.text('templateTitle')}</h4>
-      <p role="status">${this.text('templateUnavailable')}</p><vyp-ha-button ?disabled=${view.busy}
+      <p role="status">${this.text('templateUnavailable')}</p><vyp-ha-button id="template-refresh" ?disabled=${view.busy}
         .state=${buttonState({label: this.text('templateRefresh'), variant: 'outlined'})}
         @ha-press-request=${() => this.owned(owner, () => this.emit({type: 'refreshTemplate'}))}></vyp-ha-button></section>`;
     if (!current?.recurring || current.state === 'archived') return nothing;

@@ -139,10 +139,9 @@ export class TaskController {
   refreshTemplate(): Promise<void> {
     return this.run(async (prior, generation) => {
       if (this.state.scopeKey !== prior.scopeKey) {this.update({notice: 'context_changed'}); return;}
-      this.update({page: prior.page, outcome: prior.outcome});
+      this.update({page: prior.page, detail: prior.detail, outcome: prior.outcome});
       if (prior.detail === null) return;
-      const detail = await this.read(this.server.detail(prior.detail.occurrenceId, this.state.access!.householdId, this.state.session!.context), generation);
-      this.update({detail}); await this.templateFacts(detail.definitionId, generation);
+      await this.templateFacts(prior.detail.definitionId, generation);
     });
   }
   more(): Promise<void> {
