@@ -168,6 +168,8 @@ export class DomusTasks extends LitElement {
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has('retired') && this.retired) this.reset();
     if (!changed.has('view')) return;
+    const creation = this.renderRoot.querySelector('#new-task-title')?.closest('details');
+    if (!this.retired && creation) this.createOpen = creation.open;
     this.templates.bind(this.retired ? null : this.view);
     if (this.view?.notice === 'category_unavailable' || this.view?.notice === 'invalid_input' && this.lastForm === 'create')
       this.createOpen = true;

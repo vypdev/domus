@@ -86,7 +86,7 @@ export class DomusTaskTemplate extends LitElement {
         ${this.drafts.editable ? html`<vyp-ha-button id="template-edit" ?disabled=${blocked}
           .state=${buttonState({label: this.text('templateEdit'), variant: 'outlined'})}
           @ha-press-request=${() => this.owned(owner, () => {this.drafts.open(); this.requestUpdate(); this.focusAfterUpdate('#template-title');})}></vyp-ha-button>` : nothing}`
-      : html`<form @submit=${(event: Event) => this.submit(event, owner)}>
+      : html`<form novalidate @submit=${(event: Event) => this.submit(event, owner)}>
         ${this.drafts.conflict ? html`<div role="alert"><p>${this.text('templateChanged')}</p>
           <dl><dt>${this.text('taskTitle')}</dt><dd>${current.title}</dd><dt>${this.text('description')}</dt><dd>${current.description || this.text('templateEmpty')}</dd>
             <dt>${this.text('priority')}</dt><dd>${this.text('priority_' + current.priority as TaskMessageKey)}</dd></dl>

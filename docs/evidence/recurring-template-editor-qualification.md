@@ -14,7 +14,7 @@ Implementation is in progress. The authorized branch was recovered from exact ba
 as `49e9a75f9b182cd10f1030cfa069eae38aae8ece`. This is maintainer-authorized recovery,
 not a claim that the earlier failed automation admitted or verified this implementation.
 
-The current source passes 2,518 frontend tests with 100% global and per-file
+The current source passes 2,521 frontend tests with 100% global and per-file
 statements, branches, functions and lines; all 121 nonempty runtime modules are covered.
 Backend type checking passes across 252 modules, the 42 Node policy tests pass at
 complete coverage, and the current documentation gate passes. Directed backend
@@ -53,6 +53,9 @@ is cancelled through GitHub rather than reusing its fixtures.
   an explicit fresh conflict review before adopting a new revision and hidden fields.
   `DomusTaskTemplate` renders published field, textarea, select and button controls;
   callbacks and deferred focus remain bound to their original visible owner.
+  Native submission uses the same localized invalid-field path. Creation disclosure
+  state is captured before asynchronous reads so a pending native toggle cannot
+  overwrite a newer opening or closing intent.
 - A committed definition receipt followed by failed list refresh remains a saved
   fact. Refresh template reads selected current detail/template directly and does not
   depend on the failed list or repeat the PUT.

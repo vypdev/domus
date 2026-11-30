@@ -64,6 +64,14 @@ test.each(['title', 'description'] as const)('C20 invalid %s remains visible, ha
   await f.submit(); const control = f.root.querySelector<HaTextField | HaTextArea>('#template-' + field)!;
   await control.updateComplete; expect(control.state.error).not.toBe(''); expect(f.root.activeElement).toBe(control); expect(f.intents).toEqual([]);
 });
+test.each(['en', 'es'] as const)('C20 %s native submit uses the localized empty-title error and retains other fields', async language => {
+  const f = await mount(language); await f.press('templateEdit');
+  await f.change('#template-description', 'Retained instructions'); await f.change('#template-title', '');
+  await f.press('templateSave'); await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  const title = f.root.querySelector<HaTextField>('#template-title')!; await title.updateComplete;
+  expect(title.state.error).toBe(f.text('templateInvalidTitle')); expect(f.root.activeElement).toBe(title);
+  expect(f.root.querySelector<HaTextArea>('#template-description')!.value).toBe('Retained instructions'); expect(f.intents).toEqual([]);
+});
 test('C21 fresh conflict review retains the draft and displays current content before another save', async () => {
   const f = await mount(); await f.press('templateEdit'); await f.change('#template-title', 'My draft');
   f.element.view = view({template: {...current, revision: revisionValue('6'), title: 'Competing'}}); await f.element.updateComplete;

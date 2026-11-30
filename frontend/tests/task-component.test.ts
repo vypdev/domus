@@ -116,6 +116,15 @@ test('starting a material read before native toggle delivery preserves the newly
   f.element.view=view({materialPlan:{...plan,open:true,notice:'unavailable'}});await f.element.updateComplete;
   expect(f.root.querySelector<HTMLDetailsElement>('details.new-task')!.open).toBe(true);
 });
+test('a template/navigation read before native toggle delivery preserves explicit creation disclosure intent', async () => {
+  const f = await mount(view({detail: work}));
+  for (const open of [true, false]) {
+    f.root.querySelector<HTMLDetailsElement>('details.new-task')!.open = open;
+    f.element.view = view({phase: 'loading', busy: true, access: null, detail: null}); await f.element.updateComplete;
+    f.element.view = view({detail: work}); await f.element.updateComplete;
+    expect(f.root.querySelector<HTMLDetailsElement>('details.new-task')!.open).toBe(open);
+  }
+});
 
 test.each(['en','es'] as const)('%s deferred material focus respects a newer keyboard target', async locale => {
   const choice={referenceId:'soap',name:'Soap',unit:'piece' as const};

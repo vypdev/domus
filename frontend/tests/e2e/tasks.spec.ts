@@ -35,6 +35,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
       const create = async (kind: 'fixed' | 'relative', title: string) => {
         const form = creation;
+        await expect(form.locator('summary')).toBeVisible();
         if (!await form.getByLabel(t('Title', 'Título'), {exact: true}).isVisible()) await activate(form.locator('summary'));
         await form.getByLabel(t('Title', 'Título'), {exact: true}).fill(title);
         await form.getByLabel(t('Description', 'Descripción'), {exact: true}).fill('Original instructions');
@@ -45,9 +46,10 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
           await form.getByLabel(t('Local days between tasks', 'Días locales entre tareas'), {exact: true}).fill('1');
           await form.getByLabel(t('Generate the next task', 'Generar la siguiente tarea'), {exact: true}).selectOption('at_completion');
         }
-        const saved = page.waitForResponse(response => response.url() === api + '/recurrence/creation/' + kind && response.request().method() === 'POST');
-        await activate(form.getByRole('button', {name: t('Create task', 'Crear tarea'), exact: true})); expect((await saved).status()).toBe(200);
-        return (await (await saved).json()).result.definition_id as string;
+        const saved = page.waitForResponse(response => response.url() === api + '/recurrence/creation/' + kind && response.request().method() === 'POST')
+          .then(async response => {expect(response.status()).toBe(200); return response.json();});
+        await activate(form.getByRole('button', {name: t('Create task', 'Crear tarea'), exact: true}));
+        return (await saved).result.definition_id as string;
       };
       const fixed = await create('fixed', 'QA154 Fixed <b>old</b>');
       await expect.poll(async () => (await read('/occurrences?definition_id=' + fixed)).items.length, {timeout: 20_000}).toBe(5);
@@ -63,6 +65,8 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       const description = editor.getByRole('textbox', {name: t('Description', 'Descripción'), exact: true});
       const save = editor.getByRole('button', {name: t('Save template', 'Guardar plantilla'), exact: true});
       await expect(save).toBeDisabled();
+      await title.fill(''); await activate(save); await expect(title).toBeFocused();
+      await expect(editor.getByText(t('Enter a valid title using up to 160 characters.', 'Introduce un título válido de hasta 160 caracteres.'), {exact: true})).toBeVisible();
       const maximumTitle = '🧹'.repeat(160), maximumDescription = '🧹'.repeat(3998) + '\n\t';
       await title.fill(maximumTitle + 'X'); await activate(save); await expect(title).toBeFocused(); await expect(title).toHaveValue(maximumTitle + 'X');
       await title.fill(maximumTitle); await description.fill(maximumDescription + 'X'); await activate(save);
