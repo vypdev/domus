@@ -226,6 +226,9 @@ class PurchaseBody(StrictModel):
     product_id: Identifier | None
     name: Annotated[str, Field(min_length=1, max_length=160)] | None
     quantity: Quantity
+    base_unit: Annotated[BaseUnit, Field(strict=False)] = Field(
+        default_factory=lambda: BaseUnit.PIECE
+    )
 
 
 class ReceivePurchaseBody(StrictModel):
@@ -246,6 +249,9 @@ class AddExtraBody(StrictModel):
     product_id: Identifier | None
     name: Annotated[str, Field(min_length=1, max_length=160)] | None
     quantity: Quantity
+    base_unit: Annotated[BaseUnit, Field(strict=False)] = Field(
+        default_factory=lambda: BaseUnit.PIECE
+    )
     note: Annotated[
         str,
         Field(
@@ -286,6 +292,9 @@ class SessionSelectionBody(StrictModel):
     product_id: Identifier | None
     extra_id: Identifier | None
     quantity: Quantity
+    base_unit: Annotated[BaseUnit, Field(strict=False)] = Field(
+        default_factory=lambda: BaseUnit.PIECE
+    )
 
 
 class PurchaseSessionBody(StrictModel):
@@ -527,7 +536,11 @@ def create_inventory_router(
             )
         elif isinstance(body, PurchaseBody):
             receipt = inventory.purchase(
-                key, body.product_id, body.name, MaterialQuantity(body.quantity)
+                key,
+                body.product_id,
+                body.name,
+                MaterialQuantity(body.quantity),
+                base_unit=body.base_unit if "base_unit" in body.model_fields_set else None,
             )
         elif isinstance(body, ReceivePurchaseBody):
             receipt = inventory.receive_purchase(
@@ -542,6 +555,7 @@ def create_inventory_router(
                 annotation=ShoppingAnnotation(body.note, ShoppingPriority(body.priority))
                 if body.model_fields_set & {"note", "priority"}
                 else None,
+                base_unit=body.base_unit if "base_unit" in body.model_fields_set else None,
             )
         elif isinstance(body, ClearExtraBody):
             receipt = inventory.clear_extra(key, body.extra_id)
@@ -550,7 +564,10 @@ def create_inventory_router(
                 key,
                 tuple(
                     SessionSelection(
-                        item.product_id, item.extra_id, MaterialQuantity(item.quantity)
+                        item.product_id,
+                        item.extra_id,
+                        MaterialQuantity(item.quantity),
+                        item.base_unit if "base_unit" in item.model_fields_set else None,
                     )
                     for item in body.items
                 ),

@@ -754,7 +754,7 @@
       "status": "proposed",
       "scope": "Shopping combines manual intent, replenishment and task materials without losing provenance. Buying an item and physically receiving it are separate recorded facts.",
       "owner": "Domus maintainers (review assignment pending)",
-      "lastVerified": "2026-11-17",
+      "lastVerified": "2026-11-30",
       "specs": [
         "specs/shopping-management.md",
         "specs/shopping-manual-annotations.md"
@@ -784,7 +784,9 @@
         "frontend/src/adapters/inventory-journal.ts",
         "frontend/src/presentation/domus-inventory.ts",
         "frontend/src/presentation/inventory-messages.ts",
-        "frontend/stories/shopping.stories.ts"
+        "frontend/stories/shopping.stories.ts",
+        "backend/src/domus/infrastructure/sqlite.py",
+        "frontend/src/presentation/inventory-operation-feedback.ts"
       ],
       "tests": [
         "tests/backend/test_shopping_http.py",
@@ -820,7 +822,23 @@
         "tests/containers/shopping_annotations_runtime.py",
         "tests/containers/test_shopping_annotations_image.py",
         "tests/fixtures/schema36-app/Dockerfile",
-        "frontend/tests/e2e/shopping-annotations.spec.ts"
+        "frontend/tests/e2e/shopping-annotations.spec.ts",
+        "tests/backend/test_shopping_free_units.py",
+        "tests/backend/test_shopping_unit_migration.py",
+        "tests/fixtures/sqlite/v39-shopping-source.sql",
+        "tests/fixtures/sqlite/v39-shopping-source.provenance.json",
+        "tests/fixtures/sqlite/generate_v39_shopping_source.py",
+        "tests/fixtures/schema39-app/Dockerfile",
+        "frontend/tests/shopping-free-units.test.ts",
+        "frontend/tests/shopping-free-units-view.test.ts",
+        "frontend/tests/e2e/shopping-free-units.spec.ts",
+        "frontend/tests/fixtures/edge110-inventory-journal.mjs",
+        "frontend/tests/fixtures/edge110-inventory-journal.d.mts",
+        "frontend/tests/fixtures/edge110-inventory-journal.provenance.json",
+        "tests/containers/test_shopping_free_units_image.py",
+        "tests/containers/shopping_free_units_runtime.py",
+        "tests/containers/test_app_compatibility.py",
+        "tests/python/test_ci_contract.py"
       ],
       "documentation": [
         "docs/product-vision.md",
@@ -842,11 +860,14 @@
         "docs/evidence/shopping-manual-annotations.json",
         "addon-edge/README.md",
         "addon-edge/DOCS.md",
-        "addon-edge/CHANGELOG.md"
+        "addon-edge/CHANGELOG.md",
+        "docs/evidence/shopping-free-text-units-qualification.md",
+        "docs/household-api.md",
+        "docs/evidence/shopping-free-text-units.json"
       ],
       "readiness": {
         "state": "draft",
-        "implementationEvidence": "Issue #74 qualifies one-item purchasing, physical receiving and Pantry posting. Issue #76 qualifies the shared list, exact source coverage and manual extra lifecycle. Issue #78 qualifies grouped purchase sessions and per-item receipt progress. Issue #80 qualifies attributed cancellation of an item\u2019s unreceived balance and recalculation of incoming supply. Issue #82 qualifies attributed voids of pending tracked receipts and correction of the receipt balance. Issue #84 qualifies linked corrections of receipts already posted to Pantry. Issue #86 qualifies physical returns from fully received and posted purchase items. Issue #94 qualifies optional store names on purchase sessions with protected history and original-operation recovery. Issue #104 maps the exact Overview count, authorized list projection and focused navigation to inventory1-C01 through inventory1-C03 in the shopping specification.",
+        "implementationEvidence": "Issue #74 qualifies one-item purchasing, physical receiving and Pantry posting. Issue #76 qualifies the shared list, exact source coverage and manual extra lifecycle. Issue #78 qualifies grouped purchase sessions and per-item receipt progress. Issue #80 qualifies attributed cancellation of an item\u2019s unreceived balance and recalculation of incoming supply. Issue #82 qualifies attributed voids of pending tracked receipts and correction of the receipt balance. Issue #84 qualifies linked corrections of receipts already posted to Pantry. Issue #86 qualifies physical returns from fully received and posted purchase items. Issue #94 qualifies optional store names on purchase sessions with protected history and original-operation recovery. Issue #104 maps the exact Overview count, authorized list projection and focused navigation to inventory1-C01 through inventory1-C03 in the shopping specification. Issue #168 adds exact free-text Shopping units, legacy field-presence recovery and genuine schema39/20 migration; its qualification keeps source, CPU images, installed Edge and final destination evidence separate.",
         "blockingDecisions": "Multiple lists, manual overlap, purchase allocation to individual sources, pricing and refunds have separate acceptance.",
         "copilotChangesAllowed": false
       }

@@ -18,6 +18,7 @@ class SessionSelection:
     product_id: str | None
     extra_id: str | None
     quantity: MaterialQuantity
+    base_unit: BaseUnit | None = None
 
 
 @dataclass(frozen=True, slots=True)

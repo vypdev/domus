@@ -101,6 +101,9 @@
             "title": "Action",
             "type": "string"
           },
+          "base_unit": {
+            "$ref": "#/components/schemas/BaseUnit"
+          },
           "name": {
             "anyOf": [
               {
@@ -6373,6 +6376,9 @@
             "title": "Action",
             "type": "string"
           },
+          "base_unit": {
+            "$ref": "#/components/schemas/BaseUnit"
+          },
           "name": {
             "anyOf": [
               {
@@ -9421,6 +9427,9 @@
       "SessionSelectionBody": {
         "additionalProperties": false,
         "properties": {
+          "base_unit": {
+            "$ref": "#/components/schemas/BaseUnit"
+          },
           "extra_id": {
             "anyOf": [
               {

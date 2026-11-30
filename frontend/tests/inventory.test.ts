@@ -766,13 +766,13 @@ test('Shopping distinguishes tracked stock posting from an untracked receipt and
   const purchaseForm = shop.querySelector<HTMLFormElement>('#purchase-form')!;
   const quantity = purchaseForm.querySelector<HTMLInputElement>('input[name=quantity]')!;
   submit(purchaseForm); await element.updateComplete;
-  expect(purchaseForm.querySelector('[role=alert]')?.textContent).toContain('Enter a quantity');
+  expect(purchaseForm.querySelector('[role=alert]')?.textContent).toContain('Enter a positive amount');
   quantity.value = '2';
   submit(purchaseForm); await element.updateComplete;
   expect(purchaseForm.querySelector('vyp-ha-field')?.state.error).toContain('Enter a product name');
   purchaseForm.querySelector<HaTextField>('vyp-ha-field[name=name]')!.value = 'Apples';
   submit(purchaseForm); await element.updateComplete;
-  expect(command()).toEqual({type:'submit',command:{action:buy.action,product_id:null,name:'Apples',quantity:'2'}});
+  expect(command()).toEqual({type:'submit',command:{action:buy.action,product_id:null,name:'Apples',quantity:'2',base_unit:'piece'}});
   const select = purchaseForm.querySelector('select')!;
   expect(select.querySelector<HTMLOptionElement>('option[value=other]')?.disabled).toBe(true);
   select.value='product'; select.dispatchEvent(new Event('change'));
@@ -780,7 +780,7 @@ test('Shopping distinguishes tracked stock posting from an untracked receipt and
   expect(purchaseForm.textContent).toContain('Still to buy for Pantry');
   quantity.value='6,000001';
   submit(purchaseForm);
-  expect(command()).toEqual({type:'submit',command:buy});
+  expect(command()).toEqual({type:'submit',command:{...buy,base_unit:'millilitre'}});
   const committedPurchase = {kind:'committed',operationId:'buy',movement:null,productId:null,shoppingAction:buy.action} as const;
   await assign({...shopping,result:committedPurchase});
   expect(root.textContent).toContain('Purchase recorded.');
@@ -1203,7 +1203,7 @@ test('shared Shopping decodes bounded pages, exact quantities, linked sources an
       {...wireShoppingItem,total:'6'}, {...wireShoppingItem,total:'06.000002'},
       {...wireShoppingItem,extra_id:'also-extra'}, {...wireShoppingItem,attribution:extraAuthor},
       {...wireFreeExtra,extra_id:null}, {...wireFreeExtra,attribution:null},
-      {...wireFreeExtra,base_unit:'gram'}, {...wireFreeExtra,pantry:'1',total:'2'},
+      {...wireFreeExtra,base_unit:'kilogram'}, {...wireFreeExtra,pantry:'1',total:'2'},
       {...wireFreeExtra,tasks:'1',total:'2'}, {...wireFreeExtra,manual:'0',total:'0'},
       {...wireFreeExtra,manual:'0.5',total:'0.5'},
     ].map(item => ({...wireList,items:[annotatedItem(item)]})),
@@ -1364,10 +1364,10 @@ test('shared Shopping renders bilingual per-source totals and controls for autho
   quantity.value='1'; submit(form); await list.updateComplete;
   expect(name.state.error).toContain('Enter a product name');
   name.value='Olive oil'; submit(form); await list.updateComplete;
-  expect(command()).toEqual({type:'submit',command:{...addExtra,product_id:null,name:'Olive oil',quantity:'1',note:'',priority:'normal'}});
+  expect(command()).toEqual({type:'submit',command:{...addExtra,product_id:null,name:'Olive oil',quantity:'1',base_unit:'piece',note:'',priority:'normal'}});
   selector.value='product'; selector.dispatchEvent(new Event('change')); await list.updateComplete;
   quantity.value='2.000002'; submit(form); await list.updateComplete;
-  expect(command()).toEqual({type:'submit',command:{...addExtra,note:'',priority:'normal'}});
+  expect(command()).toEqual({type:'submit',command:{...addExtra,base_unit:'millilitre',note:'',priority:'normal'}});
   await assign({...current,pending:true});
   events.mockClear(); submit(form);
   expect(events).not.toHaveBeenCalled();
@@ -1583,10 +1583,10 @@ test('a manager reviews exact session quantities, retains a rejected draft and o
   await list.updateComplete;
   enter(0,'2,000001'); await list.updateComplete;
   submit(draft()); await list.updateComplete;
-  expect(command()).toEqual({type:'submit',command:namedSession});
+  expect(command()).toEqual({type:'submit',command:{...namedSession,items:[{...namedSession.items[0],base_unit:'millilitre'},{...namedSession.items[1],base_unit:'piece'}]}});
   enterStore(''); await list.updateComplete;
   submit(draft()); await list.updateComplete;
-  expect(command()).toEqual({type:'submit',command:recordSession});
+  expect(command()).toEqual({type:'submit',command:{...recordSession,items:[{...recordSession.items[0],base_unit:'millilitre'},{...recordSession.items[1],base_unit:'piece'}]}});
   enterStore(storeName); await list.updateComplete;
   await assign({...open,pending:true});
   events.mockClear(); submit(draft());
@@ -2895,7 +2895,7 @@ test('an untracked purchase retains 160 supplementary characters and preserves i
   form.reset();expect(name.value).toBe('');
   node.view=view;await node.updateComplete;quantity.value='1';enterField(name,full);
   form.dispatchEvent(new Event('submit',{cancelable:true}));
-  expect(events.mock.lastCall?.[0].detail.command).toEqual({action:'shopping.purchase',product_id:null,name:full,quantity:'1'});
+  expect(events.mock.lastCall?.[0].detail.command).toEqual({action:'shopping.purchase',product_id:null,name:full,quantity:'1',base_unit:'piece'});
 });
 
 test.each(['cancel','void','correct','return'] as const)('Shopping %s preserves codepoint-bounded reasons and native reset ownership', async action => {

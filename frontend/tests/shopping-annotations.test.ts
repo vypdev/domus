@@ -268,7 +268,7 @@ test.each(['historical','rejected'] as const)('a resolved %s request retires its
 
 test('the shared priority selector keeps closed defaults, all four labels and the exact submitted choice', async () => {
   const {node,view,form,name,quantity} = await shoppingForm();
-  const select = form.querySelector('vyp-ha-select')!;await select.updateComplete;
+  const select = form.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#shopping-extra-priority')!;await select.updateComplete;
   expect(select.value).toBe('normal');expect(select.defaultValue).toBe('normal');
   expect(select.state.label).toBe('Priority');
   expect(select.state.options.map(option => option.label)).toEqual(['Low','Normal','High','Urgent']);
@@ -283,7 +283,7 @@ test('the shared priority selector keeps closed defaults, all four labels and th
     expect(new FormData(form).get('priority')).toBe(priority);
     form.dispatchEvent(new Event('submit',{cancelable:true}));
     expect(intents.mock.lastCall?.[0].detail).toEqual({type:'submit',command:{action:'shopping.add-extra',
-      product_id:null,name:'Tea',quantity:'2',note:'',priority}});
+      product_id:null,name:'Tea',quantity:'2',base_unit:'piece',note:'',priority}});
   }
   for (const invalid of [null, [], 'red']) {
     await choose(invalid);expect(select.value).toBe('urgent');expect(select.state.error).toContain('Choose Low');
@@ -302,7 +302,7 @@ test('the shared priority selector keeps closed defaults, all four labels and th
 
 test('a committed unchanged priority draft clears only its own form and returns to normal', async () => {
   const {node,view,form,name,quantity} = await shoppingForm();
-  const select = form.querySelector('vyp-ha-select')!;await select.updateComplete;
+  const select = form.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#shopping-extra-priority')!;await select.updateComplete;
   select.dispatchEvent(new CustomEvent('ha-select-request',{detail:{value:'urgent',reason:'change'}}));
   await node.updateComplete;await select.updateComplete;
   name.value='Tea';quantity.value='1';form.dispatchEvent(new Event('submit',{cancelable:true}));
@@ -383,7 +383,7 @@ test('the published multiline note keeps literal codepoints, localized help and 
     expect(new FormData(form).get('note')).toBe(value);
     form.dispatchEvent(new Event('submit',{cancelable:true}));
     expect(intents.mock.lastCall?.[0].detail.command).toEqual({action:'shopping.add-extra',product_id:null,
-      name:'Literal request',quantity:'2',note:value,priority:'normal'});
+      name:'Literal request',quantity:'2',base_unit:'piece',note:value,priority:'normal'});
   }
   const submitted=intents.mock.calls.length;
   await edit('😀'.repeat(1001));
@@ -417,7 +417,7 @@ test('the published multiline note keeps literal codepoints, localized help and 
 test.each(['rejected','historical','uncertain'] as const)('notes and priorities survive %s without a replacement command', async kind => {
   const {node,view,form,name,quantity,note,edit} = await noteForm();
   name.value='Keep draft';quantity.value='2';await edit(annotated.note);
-  const priority=form.querySelector('vyp-ha-select')!;
+  const priority=form.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#shopping-extra-priority')!;
   priority.dispatchEvent(new CustomEvent('ha-select-request',{detail:{value:'urgent',reason:'change'}}));
   await node.updateComplete;
   const intents=vi.fn();node.addEventListener('domus-inventory-intent',intents);
@@ -439,7 +439,7 @@ test.each(['rejected','historical','uncertain'] as const)('notes and priorities 
 test('an unchanged committed busy request resets its own note and priority together', async () => {
   const {node,view,form,name,quantity,note,edit} = await noteForm();
   name.value='Owned request';quantity.value='1';await edit(annotated.note);
-  const priority=form.querySelector('vyp-ha-select')!;
+  const priority=form.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#shopping-extra-priority')!;
   priority.dispatchEvent(new CustomEvent('ha-select-request',{detail:{value:'high',reason:'change'}}));
   await node.updateComplete;
   form.dispatchEvent(new Event('submit',{cancelable:true}));

@@ -29,6 +29,15 @@ uses the fixture namespace and contains schemas only, with no live credentials o
 
 ## Routes and authority
 
+Shopping commands share the exact optional-unit contract documented in
+[operations](operations.md#shopping-purchases-and-receipts). The actual OpenAPI
+models expose optional non-null `base_unit` without a schema default for free-text
+purchases/extras and each purchase-session selection. Canonical values are `piece`,
+`gram` and `millilitre`; omission and explicit `piece` have distinct idempotency
+fingerprints. Product and selected-extra units remain server-owned. Untracked
+mass/volume receipts settle without Inventory movements; tracked-only void,
+correction, return and posting rules retain their existing restrictions.
+
 All routes use the validated server-owned session. Forwarding/Ingress identity headers are rejected
 by the standalone listener. These routes do not accept an actor, installation ID or household selector.
 

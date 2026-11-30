@@ -62,7 +62,7 @@ async def wait_for(predicate):
 
 
 def exercise(mode, restart_admitted):
-    assert SCHEMA_VERSION == 39
+    assert SCHEMA_VERSION == 40
     clock, actor, identifiers = Clock(), Actor(), SecureIdentifiers()
     planner = DailyAutomationPlanner(PinnedRecurrenceTime())
 

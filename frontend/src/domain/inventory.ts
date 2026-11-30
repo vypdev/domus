@@ -7,6 +7,8 @@ import type {ProductMetadataCommand} from './product-metadata';
 
 export const BASE_UNITS = ['piece', 'gram', 'millilitre'] as const;
 export type BaseUnit = typeof BASE_UNITS[number];
+export const SHOPPING_INPUT_UNITS = ['piece', 'gram', 'kilogram', 'millilitre', 'litre'] as const;
+export type ShoppingInputUnit = typeof SHOPPING_INPUT_UNITS[number];
 export type ReplenishmentRevision = Revision | '0';
 export type ShoppingAction = 'shopping.purchase' | 'shopping.receive' | 'shopping.post-receipt'
   | 'shopping.return-receipt' | 'shopping.correct-posted-receipt' | 'shopping.void-receipt' | 'shopping.cancel-balance' | 'shopping.add-extra' | 'shopping.clear-extra' | 'shopping.record-session';
@@ -70,6 +72,7 @@ export interface SessionSelection {
   readonly product_id: string | null;
   readonly extra_id: string | null;
   readonly quantity: string;
+  readonly base_unit?: BaseUnit;
 }
 
 export type InventoryCommand =
@@ -88,9 +91,10 @@ export type InventoryCommand =
   | Readonly<{action: 'inventory.correct-intake'; product_id: string; movement_id: string; reason: string}>
   | Readonly<{action: 'inventory.configure-replenishment'; product_id: string; minimum: string;
     target: string; expected_revision: ReplenishmentRevision}>
-  | Readonly<{action: 'shopping.purchase'; product_id: string | null; name: string | null; quantity: string}>
+  | Readonly<{action: 'shopping.purchase'; product_id: string | null; name: string | null; quantity: string;
+    base_unit?: BaseUnit}>
   | Readonly<{action: 'shopping.add-extra'; product_id: string | null; name: string | null; quantity: string;
-    note?: string; priority?: ShoppingPriority}>
+    base_unit?: BaseUnit; note?: string; priority?: ShoppingPriority}>
   | Readonly<{action: 'shopping.receive'; purchase_id: string; quantity: string; expected_revision: Revision}>
   | Readonly<{action: 'shopping.cancel-balance'; purchase_id: string; reason: string; expected_revision: Revision}>
   | Readonly<{action: 'shopping.void-receipt'; purchase_id: string; receipt_id: string; reason: string;
@@ -353,10 +357,22 @@ function sessionSelection(value: unknown): SessionSelection {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     throw new Error('invalid_inventory_command');
   const item = value as Record<string, unknown>;
-  if (!hasFields(item, ['product_id','extra_id','quantity']) || (item.product_id === null) === (item.extra_id === null))
+  const keys = ['product_id','extra_id','quantity'];
+  if (Object.hasOwn(item, 'base_unit')) keys.push('base_unit');
+  if (!hasFields(item, keys) || (item.product_id === null) === (item.extra_id === null))
     throw new Error('invalid_inventory_command');
   return {product_id:item.product_id === null ? null : taskIdentifier(item.product_id),
-    extra_id:item.extra_id === null ? null : taskIdentifier(item.extra_id), quantity:positiveQuantity(item.quantity)};
+    extra_id:item.extra_id === null ? null : taskIdentifier(item.extra_id), quantity:positiveQuantity(item.quantity),
+    ...shoppingCommandUnit(item)};
+}
+
+/** Absence is part of the durable command, including legacy packet ordering. */
+function shoppingCommandUnit(record: Record<string, unknown>): Readonly<{base_unit?: BaseUnit}> {
+  if (!Object.hasOwn(record, 'base_unit')) return {};
+  const unit = record.base_unit;
+  if (typeof unit !== 'string' || !BASE_UNITS.includes(unit as BaseUnit))
+    throw new Error('invalid_inventory_command');
+  return {base_unit:unit as BaseUnit};
 }
 
 export function inventoryCommand(value: unknown): InventoryCommand {
@@ -420,6 +436,7 @@ export function inventoryCommand(value: unknown): InventoryCommand {
       target: taskQuantity(record.target), expected_revision: replenishmentRevision(record.expected_revision)};
   }
   const shoppingKeys = ['action','product_id','name','quantity'];
+  if (Object.hasOwn(record, 'base_unit')) shoppingKeys.push('base_unit');
   if (action === 'shopping.add-extra') {
     if (Object.hasOwn(record, 'note')) shoppingKeys.push('note');
     if (Object.hasOwn(record, 'priority')) shoppingKeys.push('priority');
@@ -428,7 +445,8 @@ export function inventoryCommand(value: unknown): InventoryCommand {
     const product_id = record.product_id === null ? null : taskIdentifier(record.product_id);
     const name = record.name === null ? null : taskText(record.name, 160, true);
     if ((product_id === null) !== (name === null)) {
-      const base = {action, product_id, name, quantity: positiveQuantity(record.quantity)} as const;
+      const base = {action, product_id, name, quantity: positiveQuantity(record.quantity),
+        ...shoppingCommandUnit(record)} as const;
       // Omitted annotations keep the exact legacy command and idempotency fingerprint.
       return {...base, ...(Object.hasOwn(record, 'note') ? {note:shoppingNote(record.note)} : {}),
         ...(Object.hasOwn(record, 'priority') ? {priority:shoppingPriority(record.priority)} : {})};
@@ -496,4 +514,24 @@ export function policyQuantity(value: string, unit: BaseUnit): string | null {
 export function stockUnits(quantity: string): bigint {
   const [whole, fraction = ''] = quantity.split('.');
   return BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, '0'));
+}
+
+export function shoppingInputUnit(value: unknown): ShoppingInputUnit {
+  if (typeof value !== 'string' || !SHOPPING_INPUT_UNITS.includes(value as ShoppingInputUnit))
+    throw new Error('invalid_inventory_unit');
+  return value as ShoppingInputUnit;
+}
+
+/** Metric input scale changes magnitude exactly; persisted units remain canonical. */
+export function shoppingQuantity(value: string, scale: ShoppingInputUnit): Readonly<{unit: BaseUnit; quantity: string}> | null {
+  if (scale !== 'kilogram' && scale !== 'litre') {
+    const quantity = intakeQuantity(value, scale);
+    return quantity === null ? null : {unit:scale, quantity};
+  }
+  const match = /^(0|[1-9][0-9]{0,11})(?:[.,]([0-9]{1,9}))?$/u.exec(value.trim());
+  if (match === null) return null;
+  const units = BigInt(match[1]) * 1_000_000_000n + BigInt((match[2] ?? '').padEnd(9, '0'));
+  if (units === 0n || units >= 1_000_000_000_000_000_000n) return null;
+  const whole = String(units / 1_000_000n), fraction = String(units % 1_000_000n).padStart(6, '0').replace(/0+$/u, '');
+  return {unit:scale === 'kilogram' ? 'gram' : 'millilitre', quantity:fraction ? whole + '.' + fraction : whole};
 }

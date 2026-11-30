@@ -13,8 +13,8 @@ import {registerSelect} from '@vypdev/ha-ui/select';
 import type {SelectValueEvent} from '@vypdev/ha-ui/select';
 import {selectState, selectValueDetail} from '@vypdev/ha-ui/select-contracts';
 import type {InventoryState} from '../application/inventory-controller';
-import {MAX_SESSION_ITEMS, MIN_SESSION_ITEMS, MAX_SHOPPING_NOTE_CODEPOINTS, SHOPPING_PRIORITIES, intakeQuantity, purchaseStoreName, shoppingItemKey, shoppingPriority, shoppingNote, shoppingNoteCharacters} from '../domain/inventory';
-import type {BaseUnit, ExtraAttribution, InventoryCommand, SessionSelection, ShoppingAnnotation, ShoppingItem, ShoppingPriority, ShoppingSource} from '../domain/inventory';
+import {MAX_SESSION_ITEMS, MIN_SESSION_ITEMS, MAX_SHOPPING_NOTE_CODEPOINTS, SHOPPING_INPUT_UNITS, SHOPPING_PRIORITIES, intakeQuantity, purchaseStoreName, shoppingInputUnit, shoppingItemKey, shoppingPriority, shoppingQuantity, shoppingNote, shoppingNoteCharacters} from '../domain/inventory';
+import type {BaseUnit, ExtraAttribution, InventoryCommand, SessionSelection, ShoppingAnnotation, ShoppingInputUnit, ShoppingItem, ShoppingPriority, ShoppingSource} from '../domain/inventory';
 import {taskText} from '../domain/tasks';
 import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
@@ -36,7 +36,7 @@ interface SessionDraft {
 
 export class DomusShoppingList extends LitElement {
   static properties = {view:{attribute:false}, language:{attribute:false}, selected:{state:true}, error:{state:true},
-    sessionDraft:{state:true}, sessionStoreDraft:{state:true}, sessionError:{state:true}, extraPriority:{state:true}, extraNote:{state:true}};
+    sessionDraft:{state:true}, sessionStoreDraft:{state:true}, sessionError:{state:true}, extraPriority:{state:true}, extraNote:{state:true}, extraUnit:{state:true}};
 
   static styles = css`
     vyp-ha-field {--vyp-ha-danger:var(--warning);--vyp-ha-font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -50,7 +50,7 @@ export class DomusShoppingList extends LitElement {
       border-radius:8px;min-width:0}
     li {overflow-wrap:anywhere}
     .manual-note {white-space:pre-wrap}
-    #shopping-extra-note, #shopping-extra-priority {
+    #shopping-extra-note, #shopping-extra-priority, #shopping-extra-unit {
       --vyp-ha-danger:var(--warning);
       --vyp-ha-font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
     }
@@ -60,7 +60,8 @@ export class DomusShoppingList extends LitElement {
   declare view: InventoryState;
   declare language: Language;
   private declare selected: string;
-  private declare error: 'invalidName' | 'invalidQuantity' | 'invalid_shopping_priority' | 'invalid_shopping_note' | null;
+  private declare error: 'invalidName' | 'invalidQuantity' | 'invalid_inventory_unit' | 'invalid_shopping_priority' | 'invalid_shopping_note' | null;
+  private declare extraUnit: ShoppingInputUnit;
   private declare extraPriority: ShoppingPriority;
   private declare extraNote: string;
   private declare sessionDraft: readonly SessionDraft[];
@@ -73,6 +74,7 @@ export class DomusShoppingList extends LitElement {
     super();
     this.selected = '';
     this.error = null;
+    this.extraUnit = 'piece';
     this.extraPriority = 'normal';
     this.extraNote = '';
     this.sessionDraft = [];
@@ -111,6 +113,7 @@ export class DomusShoppingList extends LitElement {
           && submitted.fingerprint === this.extraFingerprint(form)) {
         this.selected = '';
         this.extraPriority = 'normal';
+        this.extraUnit = 'piece';
         this.extraNote = '';
         this.error = null;
         form.reset();
@@ -129,7 +132,7 @@ export class DomusShoppingList extends LitElement {
   private extraFingerprint(form: HTMLFormElement): string {
     // Successful FormData entries disappear while a request disables its controls.
     // Ownership tracks entered values, independently of that temporary disabled state.
-    return JSON.stringify([this.selected, this.extraPriority, this.extraNote,
+    return JSON.stringify([this.selected, this.extraUnit, this.extraPriority, this.extraNote,
       form.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')?.value ?? null,
       form.querySelector<HTMLInputElement>('input[name="quantity"]')!.value]);
   }
@@ -153,15 +156,19 @@ export class DomusShoppingList extends LitElement {
   private extraForm(blocked: boolean) {
     const products = this.view.report!.products;
     const product = products.find(item => item.id === this.selected);
-    const unit = product?.unit ?? 'piece';
+    const scale = product?.unit ?? this.extraUnit;
     const error = this.error;
     return html`<form id="shopping-extra-form" novalidate @input=${() => {this.extraRevision++;}}
       @submit=${(event: SubmitEvent) => {
       event.preventDefault();
       if (blocked) return;
       const fields = new FormData(event.currentTarget as HTMLFormElement);
-      const quantity = intakeQuantity(String(fields.get('quantity')), unit);
-      if (quantity === null) {this.error = 'invalidQuantity'; return;}
+      const amount = shoppingQuantity(String(fields.get('quantity')), scale);
+      if (amount === null) {
+        this.error = 'invalidQuantity';
+        this.renderRoot.querySelector<HTMLInputElement>('#shopping-extra-form input[name="quantity"]')?.focus();
+        return;
+      }
       let name: string | null = null;
       if (product === undefined) {
         try {name = taskText(fields.get('name'), 160, true);}
@@ -178,7 +185,8 @@ export class DomusShoppingList extends LitElement {
       const form = event.currentTarget as HTMLFormElement;
       this.extraSubmission = {scope:this.view.scope.key, form, revision:this.extraRevision,
         fingerprint:this.extraFingerprint(form)};
-      this.intent({type:'submit', command:{action:'shopping.add-extra', product_id:product?.id ?? null, name, quantity, note,
+      this.intent({type:'submit', command:{action:'shopping.add-extra', product_id:product?.id ?? null, name,
+        quantity:amount.quantity, base_unit:amount.unit, note,
         priority:this.extraPriority}});
     }}>
       <label>${this.text('extraItem')}<select .value=${this.selected} ?disabled=${blocked}
@@ -195,10 +203,23 @@ export class DomusShoppingList extends LitElement {
           if (this.error === 'invalidName') this.error = null;
           this.extraRevision++;
         }}></vyp-ha-field>` : nothing}
-      <label>${this.text('extraQuantity')} · ${this.text(unit)}
-        <input name="quantity" inputmode="decimal" maxlength="20" ?disabled=${blocked}
-          aria-invalid=${error === 'invalidQuantity'} aria-describedby="shopping-extra-error">
+      ${product === undefined ? html`<vyp-ha-select id="shopping-extra-unit" .name=${'input_unit'}
+        .value=${this.extraUnit} .defaultValue=${'piece'} ?disabled=${blocked}
+        .state=${selectState({label:this.text('shoppingInputUnit'), clearable:false,
+          options:SHOPPING_INPUT_UNITS.map(value => ({value,label:this.text(value)})),
+          error:error === 'invalid_inventory_unit' ? this.text('invalid_inventory_unit') : ''})}
+        @ha-select-request=${(event: SelectValueEvent) => {
+          if (blocked) return;
+          try {this.extraUnit = shoppingInputUnit(selectValueDetail(event.detail).value);}
+          catch {this.error = 'invalid_inventory_unit'; return;}
+          this.extraRevision++;
+          this.error = null;
+        }}></vyp-ha-select>` : html`<p>${this.text('unit')} · ${this.text(product.unit)}. ${this.text('fixedShoppingUnit')}</p>`}
+      <label>${this.text('extraQuantity')} · ${this.text(scale)}
+        <input name="quantity" inputmode=${scale === 'piece' ? 'numeric' : 'decimal'} maxlength="22" ?disabled=${blocked}
+          aria-invalid=${error === 'invalidQuantity'} aria-describedby="shopping-extra-quantity-help shopping-extra-error">
       </label>
+      <p id="shopping-extra-quantity-help">${this.text('shoppingAmountHelp')}</p>
       <vyp-ha-textarea id="shopping-extra-note" .name=${'note'} .value=${this.extraNote} .defaultValue=${''}
         ?disabled=${blocked} .state=${textAreaState({label:this.text('extraNoteOptional'),
           description:this.text('extraNoteHelp'), maxLength:MAX_SHOPPING_NOTE_CODEPOINTS,
@@ -227,7 +248,8 @@ export class DomusShoppingList extends LitElement {
           this.extraRevision++;
           if (this.error === 'invalid_shopping_priority') this.error = null;
         }}></vyp-ha-select>
-      <span id="shopping-extra-error" role="alert">${error === null || error === 'invalidName' ? nothing : this.text(error)}</span>
+      <span id="shopping-extra-error" role="alert">${error === null || error === 'invalidName' || error === 'invalid_inventory_unit'
+        ? nothing : this.text(error === 'invalidQuantity' ? 'shoppingInvalidQuantity' : error)}</span>
       ${this.button('addExtra', blocked)}
     </form>`;
   }
@@ -257,7 +279,7 @@ export class DomusShoppingList extends LitElement {
     for (const {key, item, quantity: entered} of this.sessionDraft) {
       const quantity = intakeQuantity(entered, item.unit);
       if (quantity === null) {this.sessionError = key; return;}
-      items.push({product_id:item.productId, extra_id:item.extraId, quantity});
+      items.push({product_id:item.productId, extra_id:item.extraId, quantity, base_unit:item.unit});
     }
     this.sessionError = null;
     const command = {action:'shopping.record-session',items} as const;

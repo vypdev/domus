@@ -8,9 +8,12 @@ import {cardState} from '@vypdev/ha-ui/card-contracts';
 import {registerField} from '@vypdev/ha-ui/field';
 import type {FieldValueEvent} from '@vypdev/ha-ui/field';
 import {textFieldState} from '@vypdev/ha-ui/field-contracts';
+import {registerSelect} from '@vypdev/ha-ui/select';
+import type {SelectValueEvent} from '@vypdev/ha-ui/select';
+import {selectState, selectValueDetail} from '@vypdev/ha-ui/select-contracts';
 import type {InventoryState} from '../application/inventory-controller';
-import {STOCK_REASON_LIMIT, intakeQuantity, stockUnits} from '../domain/inventory';
-import type {BaseUnit, InventoryCommand, PhysicalReceipt, ProductStock, Purchase, PurchaseReceipts, PurchaseSession} from '../domain/inventory';
+import {SHOPPING_INPUT_UNITS, STOCK_REASON_LIMIT, intakeQuantity, shoppingInputUnit, shoppingQuantity, stockUnits} from '../domain/inventory';
+import type {BaseUnit, InventoryCommand, PhysicalReceipt, ProductStock, Purchase, PurchaseReceipts, PurchaseSession, ShoppingInputUnit} from '../domain/inventory';
 import {taskText} from '../domain/tasks';
 import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
@@ -33,10 +36,10 @@ const RECEIPT_ACTIONS = {
 
 export class DomusShopping extends LitElement {
   static properties = {view:{attribute:false}, language:{attribute:false}, selected:{state:true},
-    purchaseError:{state:true}, arrivalError:{state:true}, cancelError:{state:true}, receiptError:{state:true}};
+    purchaseError:{state:true}, purchaseUnit:{state:true}, arrivalError:{state:true}, cancelError:{state:true}, receiptError:{state:true}};
 
   static styles = css`
-    vyp-ha-field {--vyp-ha-danger:var(--warning);--vyp-ha-font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    vyp-ha-field, vyp-ha-select {--vyp-ha-danger:var(--warning);--vyp-ha-font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     .shopping, form, label, li {display:grid;gap:8px}
     ol {display:grid;gap:12px;margin:0;padding:0;list-style:none}
     li + li {padding-block-start:8px;border-block-start:1px solid var(--line)}
@@ -51,7 +54,10 @@ export class DomusShopping extends LitElement {
   declare view: InventoryState;
   declare language: Language;
   private declare selected: string;
-  private declare purchaseError: 'invalidName' | 'invalidQuantity' | null;
+  private declare purchaseError: 'invalidName' | 'invalidQuantity' | 'invalid_inventory_unit' | null;
+  private declare purchaseUnit: ShoppingInputUnit;
+  private purchaseRevision = 0;
+  private purchaseSubmission: {scope: string; form: HTMLFormElement; revision: number; fingerprint: string} | null = null;
   private declare cancelError: boolean;
   private declare receiptError: string | null;
   private declare arrivalError: 'invalidQuantity' | 'shopping_receipt_exceeds_purchase' | null;
@@ -60,6 +66,7 @@ export class DomusShopping extends LitElement {
     super();
     this.selected = '';
     this.purchaseError = null;
+    this.purchaseUnit = 'piece';
     this.arrivalError = null;
     this.cancelError = false;
     this.receiptError = null;
@@ -80,17 +87,33 @@ export class DomusShopping extends LitElement {
       const confirmation = this.renderRoot.querySelector<HTMLDetailsElement>('#cancel-confirmation');
       if (confirmation) confirmation.open = false;
     }
-    if (result?.kind === 'committed' && result !== previous?.result) {
-      if (result.shoppingAction === 'shopping.purchase') {
+    const purchaseResult = (result?.kind === 'rejected' ? result.command.action : result?.shoppingAction) === 'shopping.purchase';
+    if (purchaseResult && result !== previous?.result) {
+      const submitted = this.purchaseSubmission;
+      this.purchaseSubmission = null;
+      const form = this.renderRoot.querySelector<HTMLFormElement>('#purchase-form');
+      if (result?.kind === 'committed' && submitted !== null && submitted.scope === this.view.scope.key
+          && submitted.form === form && submitted.revision === this.purchaseRevision
+          && submitted.fingerprint === this.purchaseFingerprint(form)) {
         this.selected = '';
-        this.renderRoot.querySelector<HTMLFormElement>('#purchase-form')?.reset();
+        this.purchaseUnit = 'piece';
+        this.purchaseError = null;
+        form.reset();
       }
+    }
+    if (result?.kind === 'committed' && result !== previous?.result) {
       if (result.shoppingAction === 'shopping.receive')
         this.renderRoot.querySelector<HTMLFormElement>('#arrival-form')?.reset();
     }
   }
 
   private text(key: InventoryMessage): string {return inventoryMessage(key, this.language);}
+
+  private purchaseFingerprint(form: HTMLFormElement): string {
+    return JSON.stringify([this.selected, this.purchaseUnit,
+      form.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')?.value ?? null,
+      form.querySelector<HTMLInputElement>('input[name="quantity"]')!.value]);
+  }
   private amount(quantity: string, unit: BaseUnit): string {
     return (this.language === 'es' ? quantity.replace('.', ',') : quantity) + ' ' + this.text(inventoryUnitMessage(unit, quantity));
   }
@@ -105,23 +128,32 @@ export class DomusShopping extends LitElement {
 
   private purchaseForm(products: readonly ProductStock[], blocked: boolean) {
     const product = products.find(item => item.id === this.selected);
-    const unit = product?.unit ?? 'piece';
-    return html`<form id="purchase-form" novalidate @submit=${(event: SubmitEvent) => {
+    const scale = product?.unit ?? this.purchaseUnit;
+    return html`<form id="purchase-form" novalidate @input=${() => {this.purchaseRevision++;}}
+      @submit=${(event: SubmitEvent) => {
       event.preventDefault();
       if (blocked) return;
       const fields = new FormData(event.currentTarget as HTMLFormElement);
-      const quantity = intakeQuantity(String(fields.get('quantity')), unit);
-      if (quantity === null) {this.purchaseError = 'invalidQuantity'; return;}
+      const amount = shoppingQuantity(String(fields.get('quantity')), scale);
+      if (amount === null) {
+        this.purchaseError = 'invalidQuantity';
+        this.renderRoot.querySelector<HTMLInputElement>('#purchase-form input[name="quantity"]')?.focus();
+        return;
+      }
       let name: string | null = null;
       if (product === undefined) {
         try {name = taskText(fields.get('name'), 160, true);}
         catch {this.purchaseError = 'invalidName'; return;}
       }
       this.purchaseError = null;
-      this.intent({type:'submit',command:{action:'shopping.purchase',product_id:product?.id ?? null,name,quantity}});
+      const form = event.currentTarget as HTMLFormElement;
+      this.purchaseSubmission = {scope:this.view.scope.key, form, revision:this.purchaseRevision,
+        fingerprint:this.purchaseFingerprint(form)};
+      this.intent({type:'submit',command:{action:'shopping.purchase',product_id:product?.id ?? null,name,
+        quantity:amount.quantity,base_unit:amount.unit}});
     }}>
       <label>${this.text('shoppingItem')}<select .value=${this.selected} ?disabled=${blocked}
-        @change=${(event: Event) => {this.selected = (event.target as HTMLSelectElement).value; this.purchaseError = null;}}>
+        @change=${(event: Event) => {this.selected = (event.target as HTMLSelectElement).value; this.purchaseError = null; this.purchaseRevision++;}}>
         <option value="">${this.text('freeItem')}</option>
         ${products.map(item => html`<option value=${item.id} ?disabled=${item.outstandingPurchase !== '0'}>${item.name}</option>`)}
       </select></label>
@@ -132,15 +164,28 @@ export class DomusShopping extends LitElement {
             @ha-value-request=${(event: FieldValueEvent) => {
               if (blocked && event.detail.reason !== 'reset') return;
               (event.currentTarget as HTMLElementTagNameMap['vyp-ha-field']).value = event.detail.value;
+              this.purchaseRevision++;
               if (this.purchaseError === 'invalidName') this.purchaseError = null;
             }}></vyp-ha-field>`
-        : html`<p>${this.text('shoppingNeeded')} · ${this.amount(product.shoppingNeeded, unit)}</p>`}
-      <label>${this.text('purchaseQuantity')}<input name="quantity" required maxlength="19"
-        inputmode=${unit === 'piece' ? 'numeric' : 'decimal'} ?disabled=${blocked}
+        : html`<p>${this.text('shoppingNeeded')} · ${this.amount(product.shoppingNeeded, product.unit)}</p>`}
+      ${product === undefined ? html`<vyp-ha-select id="purchase-input-unit" .name=${'input_unit'}
+        .value=${this.purchaseUnit} .defaultValue=${'piece'} ?disabled=${blocked}
+        .state=${selectState({label:this.text('shoppingInputUnit'), clearable:false,
+          options:SHOPPING_INPUT_UNITS.map(value => ({value,label:this.text(value)})),
+          error:this.purchaseError === 'invalid_inventory_unit' ? this.text('invalid_inventory_unit') : ''})}
+        @ha-select-request=${(event: SelectValueEvent) => {
+          if (blocked) return;
+          try {this.purchaseUnit = shoppingInputUnit(selectValueDetail(event.detail).value);}
+          catch {this.purchaseError = 'invalid_inventory_unit'; return;}
+          this.purchaseRevision++;
+          this.purchaseError = null;
+        }}></vyp-ha-select>` : html`<p>${this.text('unit')} · ${this.text(product.unit)}. ${this.text('fixedShoppingUnit')}</p>`}
+      <label>${this.text('purchaseQuantity')}<input name="quantity" required maxlength="22"
+        inputmode=${scale === 'piece' ? 'numeric' : 'decimal'} ?disabled=${blocked}
         aria-invalid=${this.purchaseError === 'invalidQuantity'}
-        aria-describedby=${this.purchaseError === 'invalidQuantity' ? 'purchase-error' : nothing}></label>
-      <p>${this.text('unit')} · ${this.text(unit)}</p>
-      ${this.purchaseError === 'invalidQuantity' ? html`<p role="alert" id="purchase-error">${this.text(this.purchaseError)}</p>` : nothing}
+        aria-describedby=${'purchase-quantity-help' + (this.purchaseError === 'invalidQuantity' ? ' purchase-error' : '')}></label>
+      <p id="purchase-quantity-help">${this.text('shoppingAmountHelp')}</p>
+      ${this.purchaseError === 'invalidQuantity' ? html`<p role="alert" id="purchase-error">${this.text('shoppingInvalidQuantity')}</p>` : nothing}
       ${this.button('recordPurchase', blocked)}
     </form>`;
   }
@@ -170,7 +215,8 @@ export class DomusShopping extends LitElement {
       <label>${this.text('arrivalQuantity')}<input name="quantity" required maxlength="19"
         inputmode=${purchase.unit === 'piece' ? 'numeric' : 'decimal'} ?disabled=${blocked}
         aria-invalid=${this.arrivalError !== null}
-        aria-describedby=${this.arrivalError === null ? nothing : 'arrival-error'}></label>
+        aria-describedby=${'arrival-unit' + (this.arrivalError === null ? '' : ' arrival-error')}></label>
+      <p id="arrival-unit">${this.text('unit')} · ${this.text(purchase.unit)}</p>
       ${this.arrivalError === null ? nothing : html`<p role="alert" id="arrival-error">${this.text(this.arrivalError)}</p>`}
       ${this.button('recordArrival', blocked)}
     </form>`;
@@ -343,6 +389,7 @@ export class DomusShopping extends LitElement {
 registerButton();
 registerCard();
 registerField();
+registerSelect();
 customElements.define('domus-shopping', DomusShopping);
 
 declare global {

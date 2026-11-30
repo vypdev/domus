@@ -102,7 +102,9 @@ from domus.infrastructure.sqlite_shopping import (
     SHOPPING_SESSION_TABLES,
     SHOPPING_STATEMENTS,
     SHOPPING_TABLES,
+    SHOPPING_UNIT_STATEMENTS,
     SQLiteShopping,
+    verify_legacy_shopping_units,
 )
 from domus.infrastructure.sqlite_task_categories import (
     CATEGORY_STATEMENTS,
@@ -125,7 +127,7 @@ from domus.infrastructure.sqlite_task_schema import (
 )
 from domus.infrastructure.sqlite_tasks import SQLiteTasks
 
-SCHEMA_VERSION = 39
+SCHEMA_VERSION = 40
 APPLICATION_ID = 0x444F4D55
 BASE_STATEMENTS = (
     "CREATE TABLE installation(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
@@ -221,6 +223,7 @@ SCHEMA_STATEMENTS = (
     *LOCATION_LIFECYCLE_STATEMENTS,
     PENDING_LOCATION_STATEMENT,
     PRODUCT_METADATA_STATEMENT,
+    *SHOPPING_UNIT_STATEMENTS,
 )
 BASE_TABLES = {"installation", "households", "receipts", "audit", "outbox"}
 IDENTITY_TABLES = BASE_TABLES | {"members", "household_policy"}
@@ -307,6 +310,7 @@ def _expected_schema(version: int) -> tuple[tuple[str, str], ...]:
             *(LOCATION_LIFECYCLE_STATEMENTS if version >= 38 else ()),
             *((PENDING_LOCATION_STATEMENT,) if version >= 38 else ()),
             *((PRODUCT_METADATA_STATEMENT,) if version >= 39 else ()),
+            *(SHOPPING_UNIT_STATEMENTS if version >= 40 else ()),
         )
         for statement in statements:
             connection.execute(statement)
@@ -319,6 +323,13 @@ def _storage_error(error: sqlite3.Error) -> DomusError:
     if getattr(error, "sqlite_errorcode", 0) & 0xFF in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
         return StorageBusy("storage_busy")
     return StorageFailure("storage_failure")
+
+
+def _migration_integrity(connection: sqlite3.Connection) -> None:
+    if connection.execute("PRAGMA integrity_check(1)").fetchone()[0] != "ok":
+        raise DatabaseRejected("invalid_database")
+    if connection.execute("PRAGMA foreign_key_check").fetchone() is not None:
+        raise DatabaseRejected("invalid_database")
 
 
 _HOUSEHOLD_SELECT = (
@@ -626,12 +637,17 @@ class SQLiteDatabase:
                 os.close(descriptor)
         with self._connection() as connection:
             self._inspect(connection, allow_empty=not require_existing, allow_previous=True)
-            connection.execute("PRAGMA foreign_keys=ON")
+            # This dedicated initialization connection must rebuild referenced
+            # Shopping tables. Configure before BEGIN, re-inspect under the
+            # writer lock, and validate every FK before committing the rebuild.
+            connection.execute("PRAGMA foreign_keys=OFF")
             try:
                 connection.execute("BEGIN IMMEDIATE")
                 version = self._inspect(
                     connection, allow_empty=not require_existing, allow_previous=True
                 )
+                if version >= 9 and _schema(connection) != _expected_schema(version):
+                    raise DatabaseRejected("unrelated_database")
                 if version == 0:
                     for statement in SCHEMA_STATEMENTS:
                         connection.execute(statement)
@@ -642,8 +658,6 @@ class SQLiteDatabase:
                     connection.execute(f"PRAGMA application_id={APPLICATION_ID}")
                     connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 elif version < SCHEMA_VERSION:
-                    if version >= 9 and _schema(connection) != _expected_schema(version):
-                        raise DatabaseRejected("unrelated_database")
                     migration = (
                         *(IDENTITY_STATEMENTS if version == 1 else ()),
                         *(RECOVERY_STATEMENTS if version < 3 else ()),
@@ -693,7 +707,16 @@ class SQLiteDatabase:
                         )
                     if version < 6:
                         migrate_task_documents(connection)
+                    _migration_integrity(connection)
+                    try:
+                        verify_legacy_shopping_units(connection)
+                    except DomusError as error:
+                        raise DatabaseRejected("invalid_database") from error
+                    for statement in SHOPPING_UNIT_STATEMENTS:
+                        connection.execute(statement)
                     connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+                if version < SCHEMA_VERSION:
+                    _migration_integrity(connection)
                 connection.execute("COMMIT")
             except BaseException as error:
                 if connection.in_transaction:
@@ -701,6 +724,8 @@ class SQLiteDatabase:
                 if isinstance(error, sqlite3.Error):
                     raise _storage_error(error) from None
                 raise
+            finally:
+                connection.execute("PRAGMA foreign_keys=ON")
 
     @contextmanager
     def _transaction(self, *, write: bool) -> Iterator[UnitOfWork]:

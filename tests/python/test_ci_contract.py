@@ -560,7 +560,8 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
     assert (
         "playwright.entry.config.ts tests/e2e/administration.spec.ts tests/e2e/tasks.spec.ts"
         " tests/e2e/workspace-navigation.spec.ts tests/e2e/shopping-annotations.spec.ts"
-        " tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/sign-in-recovery.spec.ts"
+        " tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/shopping-free-units.spec.ts"
+        " tests/e2e/sign-in-recovery.spec.ts"
         " tests/e2e/product-metadata.spec.ts" in actual["run"]
     )
     assert actual["run"].startswith(
@@ -574,10 +575,10 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
     audit = next(
         step
         for step in steps
-        if step.get("name") == "Require all 130 actual-image household journeys"
+        if step.get("name") == "Require all 138 actual-image household journeys"
     )
     assert all(field in audit["run"] for field in ["expected", "unexpected", "skipped", "flaky"])
-    assert "expected']==130" in audit["run"]
+    assert "expected']==138" in audit["run"]
     cleanup = next(
         step for step in steps if step.get("name") == "Require no surviving image browser fixtures"
     )
@@ -632,6 +633,31 @@ def test_both_cpu_images_require_and_retire_the_previous_schema38_application() 
         in recipe
     )
     assert "BUILD_VERSION=0.0.0-edge.98" in recipe
+
+
+def test_both_cpu_images_require_and_retire_the_previous_schema39_application() -> None:
+    steps = workflow()["jobs"]["containers"]["steps"]
+    build = next(
+        step
+        for step in steps
+        if step.get("name") == "Build the immutable previous schema-39 application"
+    )
+    assert '--platform "$DOCKER_DEFAULT_PLATFORM"' in build["run"]
+    assert '-t "$DOMUS_IMAGE_PREFIX:schema39" tests/fixtures/schema39-app' in build["run"]
+    verify = next(
+        step for step in steps if step.get("name") == "Verify the real image, listener and cleanup"
+    )
+    assert verify["env"]["DOMUS_SCHEMA39_IMAGE"] == "${{ env.DOMUS_IMAGE_PREFIX }}:schema39"
+    assert steps.index(build) < steps.index(verify)
+    cleanup = next(step for step in steps if step.get("name") == "Remove this job's image tags")
+    assert "schema38 schema39" in cleanup["run"]
+    recipe = (ROOT / "tests/fixtures/schema39-app/Dockerfile").read_text()
+    assert recipe.count("DOMUS_SOURCE_COMMIT=3c872e3b41dcfe1523d4845d38afa136b8cb2c51") == 2
+    assert (
+        "DOMUS_SOURCE_SHA256=12e9c00b812e566f630c176fb81fe43468367a88637a5c2e5c0f3b0f295120f0"
+        in recipe
+    )
+    assert "BUILD_VERSION=0.0.0-edge.110" in recipe
 
 
 def test_both_cpu_images_require_the_immutable_schema9_application_rollback_pair() -> None:

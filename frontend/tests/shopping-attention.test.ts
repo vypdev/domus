@@ -40,7 +40,7 @@ test.each([
   group({...wireItem, base_unit:'piece'}),
   group({...wireItem, extra_id:'extra'}),
   group({...wireExtra, extra_id:null}),
-  group({...wireExtra, base_unit:'gram'}),
+  group({...wireExtra, base_unit:'kilogram'}),
   {total:2, items:[wireItem, wireItem]},
 ])('fails closed when the shopping summary is malformed or incomplete', async body => {
   const server = new HttpInventoryServer(endpoint, async path => reply(path, body));

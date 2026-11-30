@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "issue": 168,
+  "status": "Local source qualified; final exact-head CI, actual CPU images, immutable installed Edge, substantive review and destination remain pending.",
+  "currentSource": {
+    "storageSchema": 40,
+    "haUI": "0.1.0-next.5",
+    "compiledUI": {
+      "index.html": "891fb489780459ee17b32182ca5a1e20a2cf9c77d3330cb2a0038c01c14da31e",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "assets/index-CiuNzxUW.js": "ced7ed429737229950d6076b685340e35b3956ffb0d510f1e630cf67108a8180",
+      ".vite/manifest.json": "8ff5bd768991c2eb503de12199143cca265a8cdeed1a4b93e3c59a7576d5e2cc"
+    }
+  },
+  "localSourceChecks": {
+    "backend": {
+      "uniquePassingCases": 6437,
+      "fullSandboxRun": {
+        "passed": 6357,
+        "failed": 80,
+        "allFailures": "Local socket EPERM; original report retained"
+      },
+      "scopedOutsideSandboxRun": {
+        "passed": 103,
+        "composition": "Exact80failednodes plus23migration/source cases",
+        "runtimeSourceUnchanged": true
+      },
+      "statements": 19600,
+      "branches": 5270,
+      "allFilesAndGlobalCoverage": 100,
+      "independentSourceASTAudit": "PASS"
+    },
+    "frontend": {
+      "cases": 2602,
+      "nonemptyFiles": 121,
+      "emptyFiles": 7,
+      "statements": 10647,
+      "branches": 9937,
+      "functions": 2239,
+      "lines": 7721,
+      "globalAndPerFileCoverage": 100,
+      "independentCoverageAudit": "PASS"
+    },
+    "sourceBrowser": {
+      "expected": 193,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "newUnitJourneys": 8,
+      "actualImages": false
+    },
+    "catalogBrowser": {
+      "expected": 85,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "fictional": true
+    },
+    "architectureCases": 51,
+    "applicationImportContracts": 3,
+    "toolingCases": 202,
+    "toolingCoverage": 100,
+    "nodePolicyCases": "all passed, 100%24statements/19branches/3functions/21lines",
+    "mypyFiles": 252,
+    "ruff": "PASS",
+    "docs": "PASS"
+  },
+  "migration": {
+    "genuinePriorSchemas": [
+      20,
+      39
+    ],
+    "previousRuntime": "Accepted Edge105schema39, same schema as immediately previous Edge110",
+    "SQLSHA256": "027046335312edab90e143cd29d5468f19c5bd667955131fb536c248e32fe6cf",
+    "byteExactReproduction": true,
+    "CRLFTabSupplementaryUnicodeRetained": true,
+    "isolatedRuntimeScriptsPassBothInputs": true,
+    "actualImageExecution": "pending"
+  },
+  "olderClient": {
+    "fixture": "frontend/tests/fixtures/edge110-inventory-journal.provenance.json",
+    "actualAcceptedSlice": true,
+    "wholeApplicationRollback": "pending actual images/installed candidate"
+  },
+  "catalog": {
+    "capabilities": 11,
+    "metadataValidation": "unchanged SDK PASS",
+    "affectedGeneratedBlocks": "exact renderer bytes",
+    "globalRendererMain": "not claimed; preexisting guidance/grammar drift outside Shopping retained"
+  },
+  "installedCandidate": "pending Edge111; isolated QA110 installed to seed real previous-schema upgrade; user demo105 protected",
+  "finalCI": null,
+  "review": null,
+  "merge": null
+}
