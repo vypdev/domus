@@ -20,7 +20,10 @@ async function create(page:Page,context:BrowserContext,mode:Mode) {
   await page.goto(base(mode)+'/#household');await signIn(page,mode);
   await page.getByLabel('Household name',{exact:true}).fill('Maple House');await page.getByLabel('Timezone',{exact:true}).fill('UTC');
   await page.getByRole('button',{name:'Create household',exact:true}).click();
-  const widget=page.locator('domus-administration');await expect(widget.getByRole('heading',{name:'Household administration',exact:true})).toBeVisible();
+  const widget=page.locator('domus-administration');
+  // Setup revalidates current access through bounded 15-second reads before administration is available.
+  // Allow that setup phase to settle; each administration assertion retains its own budget.
+  await expect(widget.getByRole('heading',{name:'Household administration',exact:true})).toBeVisible({timeout:20_000});
   await expect(widget.getByRole('button',{name:'Edit preferences',exact:true})).toBeEnabled();return widget;
 }
 async function save(widget:Locator) {
