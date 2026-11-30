@@ -122,12 +122,15 @@ export class TaskController {
   private retireTemplateProof(definitionId: string): void {
     const owns = (command: TaskCommand) => command.action === 'task.definition.update' && command.definitionId === definitionId;
     let records = this.state.records;
+    const outcome = this.state.outcome;
+    const uncertainOwned = outcome?.kind === 'uncertain' && records?.some(record => owns(record.command)
+      && ['prepared', 'uncertain'].includes(record.stage));
     if (records?.some(record => owns(record.command))) {
       try {records = this.journal.retireDefinition(definitionId, this.clock.now());}
       catch {records = null; this.update({notice: 'journal_unavailable'});}
     }
-    this.update({records, outcome: this.state.outcome?.kind === 'receipt' && this.state.outcome.action === 'task.definition.update'
-        && this.state.outcome.definitionId === definitionId ? null : this.state.outcome});
+    this.update({records, outcome: uncertainOwned || outcome?.kind === 'receipt' && outcome.action === 'task.definition.update'
+        && outcome.definitionId === definitionId ? null : outcome});
   }
   refresh(): Promise<void> {
     return this.run(async (prior, generation) => {

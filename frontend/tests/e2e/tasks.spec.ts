@@ -32,6 +32,19 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
         const response = await page.request.get(api + path, {headers: {'X-Domus-Context': assertion}});
         expect(response.ok()).toBe(true); return response.json();
       };
+      let occurrenceObservationBusyReads = 0;
+      const occurrenceCount = async (definitionId: string): Promise<number | null> => {
+        const response = await page.request.get(api + '/occurrences?definition_id=' + definitionId,
+          {headers: {'X-Domus-Context': assertion}});
+        if (response.status() === 503) {
+          // The real worker can hold the write lock while this existing bounded
+          // observation poll runs. Only its explicit storage_busy means not ready;
+          // other error statuses/codes retain their strict rejection assertion.
+          expect(await response.json()).toMatchObject({state: 'blocked', code: 'storage_busy'});
+          occurrenceObservationBusyReads++; return null;
+        }
+        expect(response.ok()).toBe(true); return (await response.json()).items.length;
+      };
       const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
       const creationRequests: {kind: string; posts: number; definitionId: string}[] = [];
       const create = async (kind: 'fixed' | 'relative', title: string) => {
@@ -70,7 +83,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
         } finally {await page.unroute(endpoint, capture);}
       };
       const fixed = await create('fixed', 'QA154 Fixed <b>old</b>');
-      await expect.poll(async () => (await read('/occurrences?definition_id=' + fixed)).items.length, {timeout: 20_000}).toBe(5);
+      await expect.poll(() => occurrenceCount(fixed), {timeout: 20_000}).toBe(5);
       const oldFixed = (await read('/occurrences?definition_id=' + fixed)).items as {occurrence_id: string}[];
       const snapshots = await Promise.all(oldFixed.map(async item => ({id: item.occurrence_id, detail: await read('/occurrences/' + item.occurrence_id)})));
       await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
@@ -158,12 +171,12 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       await activate(administration.getByRole('button', {name: t('Review changes', 'Revisar cambios'), exact: true}));
       await activate(administration.getByRole('button', {name: t('Save changes', 'Guardar cambios'), exact: true}));
       await expect(administration.getByRole('heading', {name: t('Original request processed', 'Petición original procesada'), exact: true})).toBeVisible();
-      await expect.poll(async () => (await read('/occurrences?definition_id=' + fixed)).items.length, {timeout: 20_000}).toBe(6);
+      await expect.poll(() => occurrenceCount(fixed), {timeout: 20_000}).toBe(6);
       const laterFixed = (await read('/occurrences?definition_id=' + fixed)).items.filter((item: {occurrence_id: string}) => !oldFixed.some(old => old.occurrence_id === item.occurrence_id));
       expect(laterFixed).toHaveLength(1); expect(laterFixed[0]).toMatchObject({title: maximumTitle, definition_revision: 3});
       await activate(page.getByRole('link', {name: t('Tasks', 'Tareas'), exact: true}));
       const relative = await create('relative', 'QA154 Relative original');
-      await expect.poll(async () => (await read('/occurrences?definition_id=' + relative)).items.length, {timeout: 20_000}).toBe(1);
+      await expect.poll(() => occurrenceCount(relative), {timeout: 20_000}).toBe(1);
       await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
       await activate(tasks.locator('.task-link').filter({hasText: 'QA154 Relative original'}));
       const oldRelative = (await read('/occurrences?definition_id=' + relative)).items[0];
@@ -172,7 +185,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       await activate(editor.getByRole('button', {name: t('Save template', 'Guardar plantilla'), exact: true})); await expect(editor.locator('form')).toHaveCount(0);
       await expect(tasks.getByRole('heading', {name: 'QA154 Relative original', exact: true})).toBeVisible();
       await activate(tasks.getByRole('button', {name: t('Mark done now', 'Marcar como hecha ahora'), exact: true}));
-      await expect.poll(async () => (await read('/occurrences?definition_id=' + relative)).items.length, {timeout: 20_000}).toBe(2);
+      await expect.poll(() => occurrenceCount(relative), {timeout: 20_000}).toBe(2);
       const relativeWork = (await read('/occurrences?definition_id=' + relative)).items;
       expect(relativeWork.find((item: {occurrence_id: string}) => item.occurrence_id !== oldRelative.occurrence_id)).toMatchObject({title: 'QA154 Relative later', definition_revision: 2});
       const completed = await read('/occurrences/' + oldRelative.occurrence_id); expect(completed.work.definition_snapshot.content.title).toBe('QA154 Relative original');
@@ -188,7 +201,7 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       expect((await read('/definitions/' + fixed + '/template')).definition.revision).toBe(3);
       expect((await read('/definitions/' + relative + '/template')).definition.revision).toBe(2);
       await info.attach('recurring-template-facts', {body: JSON.stringify({mode, locale, fixed, relative, oldFixed: oldFixed.length,
-        laterFixed: laterFixed.length, relativeSuccessor: true, creationRequests, templateRetryDetailReads, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
+        laterFixed: laterFixed.length, relativeSuccessor: true, creationRequests, templateRetryDetailReads, occurrenceObservationBusyReads, lostReplyPuts: puts, errors, external}), contentType: 'application/json'});
       expect(errors).toEqual([]); expect(external).toEqual([]);
     });
   });

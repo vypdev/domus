@@ -234,6 +234,26 @@ test('C30 denial retires only definition proof and preserves a separately permit
   f.server.template.mockReturnValue(read({...f.template, canManage: false})); await f.controller.refresh();
   expect(f.controller.view.records?.map(record => record.key)).toEqual(['ordinary-original']);
 });
+test.each(['refresh','refreshTemplate'] as const)('C30 %s retires the uncertain template outcome with its protected original',async action=>{
+  const f=await templateFixture();f.server.send.mockResolvedValueOnce({kind:'uncertain'});
+  await f.controller.updateTemplate(f.command);expect(f.controller.view.outcome).toEqual({kind:'uncertain'});
+  f.server.template.mockReturnValue(read({...f.template,canManage:false}));await f.controller[action]();
+  expect(f.controller.view.records).toEqual([]);expect(f.controller.view.outcome).toBeNull();
+  expect(f.controller.view.detail).toEqual(detail);expect(f.controller.view.page?.items).toEqual([detail]);
+  expect(f.controller.view.template?.canManage).toBe(false);expect(f.server.original).not.toHaveBeenCalled();
+  expect(f.server.send).toHaveBeenCalledOnce();
+});
+test('C30 retiring a previous template receipt preserves an independent uncertain task outcome',async()=>{
+  const f=await templateFixture();f.server.send.mockResolvedValueOnce(f.receipt);await f.controller.updateTemplate(f.command);
+  f.server.access.mockReturnValue(read({householdId:'home',memberId:'member-1',canCreate:true,canReviewSchedule:false}));
+  f.server.send.mockResolvedValueOnce({kind:'uncertain'});await f.controller.create('Independent work','','normal');
+  expect(f.controller.view.outcome).toEqual({kind:'uncertain'});
+  f.server.template.mockReturnValue(read({...f.template,canManage:false}));await f.controller.select('work-1');
+  expect(f.controller.view.outcome).toEqual({kind:'uncertain'});
+  expect(f.controller.view.records).toHaveLength(1);
+  expect(f.controller.view.records?.[0]).toMatchObject({stage:'uncertain',command:{action:'task.create'}});
+  expect(f.server.original).not.toHaveBeenCalled();expect(f.server.send).toHaveBeenCalledTimes(2);
+});
 test('current definition authority recovered without a selected task cannot start another edit', async () => {
   const f = await templateFixture(); f.server.send.mockResolvedValueOnce(f.receipt); await f.controller.updateTemplate(f.command);
   const reopened = new TaskController('native', f.identity, f.server, f.journal, f.clock, f.entropy); await reopened.refresh();
