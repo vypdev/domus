@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.110
+
+- Retire an uncertain template-save message when lost management access removes its protected recovery request.
+- Preserve independently authorized task reads and unrelated original-request recovery.
+- Retain schema 39 and all task, material, Points and original-operation history.
+
 ## 0.0.0-edge.109
 
 - Preserve template recovery focus when the same household workspace returns after checking current access.

@@ -28,11 +28,11 @@
     "sealedColdOriginalUnchanged": true
   },
   "currentPackage": {
-    "sourceArchiveSHA256": "e420ddf83401fb3dd22db44a58ca95a1c4afa2dbc2bc6b19beae5347f60c2590",
-    "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
+    "sourceArchiveSHA256": "12e9c00b812e566f630c176fb81fe43468367a88637a5c2e5c0f3b0f295120f0",
+    "sourceCommit": "3c872e3b41dcfe1523d4845d38afa136b8cb2c51",
     "storageSchema": 39,
-    "version": "0.0.0-edge.109",
-    "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
+    "version": "0.0.0-edge.110",
+    "wheelSHA256": "c3ac3f73b221792a1d2d27731a56cf9a9d0ea3f9f7bc993db968809aa03b29bf"
   },
   "installedWheelChecks": {
     "compatibility": {
@@ -92,9 +92,9 @@
         }
       ],
       "scope": "Installed wheel with genuine public synthetic prior inputs; not real HA or Docker image acceptance.",
-      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
-      "version": "0.0.0-edge.109",
-      "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
+      "sourceCommit": "3c872e3b41dcfe1523d4845d38afa136b8cb2c51",
+      "version": "0.0.0-edge.110",
+      "wheelSHA256": "c3ac3f73b221792a1d2d27731a56cf9a9d0ea3f9f7bc993db968809aa03b29bf"
     },
     "qualification": {
       "actualComposedSchemas": [
@@ -111,10 +111,10 @@
       "exactInstalledInventoriesMatch": true,
       "installed252PythonAnd4UIFilesMatchBeforeProductImport": true,
       "scope": "Installed wheel with synthetic fixture transports only; no real HA, Docker image or installed browser acceptance.",
-      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
+      "sourceCommit": "3c872e3b41dcfe1523d4845d38afa136b8cb2c51",
       "uiByteEqualToQualifiedWorkspace": true,
-      "version": "0.0.0-edge.109",
-      "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
+      "version": "0.0.0-edge.110",
+      "wheelSHA256": "c3ac3f73b221792a1d2d27731a56cf9a9d0ea3f9f7bc993db968809aa03b29bf"
     }
   },
   "issue": 154,
@@ -125,10 +125,10 @@
       "source": "8c3f809d5fc11eb420b7d33531e0ac23f3631f39"
     },
     "compiledUI": {
-      ".vite/manifest.json": "72aed81fd52bbee213454b24952134de176fb2fe520c39ab152eb5f44f161124",
-      "assets/index-CIkA2l1K.js": "6e3ce612f452cdb8a8751d0c3ba9eac362cbc9d4b0a0018450277317dbdb47cc",
+      ".vite/manifest.json": "54edf7255885dd6b12d5ad7e98708a7090c28a8599b40e38810bfa22a7800159",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "index.html": "aa4f4ffdd821f28595ab9a42384332d0366a60b8d1af18db7c630f1c1d718d8a"
+      "assets/index-DGaZzuDM.js": "dbb50827d072873487ebff1835be757650bbc73b1b7dadbac25d34ce45861d93",
+      "index.html": "5205fb4115d96a5996338053229669dc6a19318294f5d7f861b1b31fe3aec308"
     },
     "directedCompiledJourneys": {
       "actualLaterFixedAndRelativeGeneration": true,
@@ -149,7 +149,7 @@
       "lostReplyPuts": 1,
       "oldOccurrencesUnchanged": true,
       "restartThenCurrentVerifiedAccess": true,
-      "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
+      "sourceCommit": "3c872e3b41dcfe1523d4845d38afa136b8cb2c51",
       "templateRetryOccurrenceDetailReads": 0,
       "themes": [
         "light",
@@ -157,10 +157,10 @@
       ]
     },
     "frontendGlobalAndPerFileCoverage": "100% statements, branches, functions and lines",
-    "frontendUnitTests": 2552
+    "frontendUnitTests": 2555
   },
   "pending": [
-    "real native and standalone Edge.109 acceptance",
+    "real native and standalone Edge.110 acceptance after this preparation snapshot",
     "latest-head complete CI including both CPU image inventories",
     "latest-head review",
     "normal merge and destination CI/Branch Sync/issue closure"
@@ -173,6 +173,13 @@
       "job": "https://github.com/vypdev/domus/actions/runs/46428329667/job/141881041998"
     },
     "arm64AtRecordTime": "Executing actual-image browser journeys; not counted complete here.",
+    "arm64Final": {
+      "browserJourneysFailed": 1,
+      "browserJourneysPassed": 129,
+      "containerTestsPassed": 75,
+      "failure": "The generation observation GET returned503 with blocked/storage_busy while the ordinary worker held a transaction. Original trace/screenshot/context are retained in CI artifact15389263595.",
+      "wholeImageAccepted": false
+    },
     "backendCoverageGlobalAndPerFile": 100,
     "backendTestsPassed": 6400,
     "catalogJourneysPassed": 85,
@@ -195,7 +202,100 @@
     "selectedWorkAndEnteredTitleRetained": true,
     "successfulRetryFinalFocus": "Tasks section, not the template heading"
   },
+  "priorEdge109Installed": {
+    "native": {
+      "bootConfirmed": true,
+      "mainJourneyAccepted": false,
+      "state": "stopped",
+      "version": "0.0.0-edge.109"
+    },
+    "standalone": {
+      "coldRollback": {
+        "accepted105AndCurrent109CanonicalFactsEqual": true,
+        "definitionOriginals": 4,
+        "definitions": 4,
+        "logicalRowsUnchanged": true,
+        "occurrences": 17,
+        "sealedSourceUnchanged": true
+      },
+      "fixed": {
+        "editedDescription": "Edge109 later instructions\nKeep every old snapshot.",
+        "editedPriority": "urgent",
+        "editedTitle": "QA 154 Standalone109 Fixed later",
+        "independentCreationDraftRetained": true,
+        "invalidTitleRetainedAndFocused": true,
+        "laterDate": "2027-02-22",
+        "laterOccurrences": 1,
+        "oldDescription": "Original Edge109 instructions\nKeep existing work unchanged.",
+        "oldOccurrences": 6,
+        "oldTitle": "QA 154 Standalone109 Fixed original",
+        "ordinaryCreation": "UI, FREQ=DAILY;INTERVAL=14;COUNT=7, first2026-11-30, horizon80",
+        "reviewedHorizon": 95,
+        "savePUTs": 1,
+        "unchangedSaveDisabled": true
+      },
+      "household": "Domus QA 154 Standalone106",
+      "noClockOrPrivateStoreMutation": true,
+      "observedScript": "assets/index-CIkA2l1K.js",
+      "ordinaryWorkersOnly": true,
+      "priorOccurrencesRetained": 8,
+      "readRecovery": {
+        "completeNetworkBuffers": true,
+        "eachOccurrenceDetailGETs": 0,
+        "eachPUTs": 0,
+        "eachTemplateGETs": 1,
+        "enteredTitleRetained": "QA 154 Edge109 retained retry draft",
+        "failedRetryFocusedButton": true,
+        "successfulRetryFocusedHeadingAfterOuterBusyEnded": true,
+        "temporaryBlockingCleared": true
+      },
+      "realCurrentHASessionVerified": true,
+      "relative": {
+        "editedDescription": "",
+        "editedPriority": "urgent",
+        "editedTitle": "QA 154 Standalone109 Relativa siguiente",
+        "oldDescription": "Instrucciones originales Edge109.",
+        "oldTitle": "QA 154 Standalone109 Relativa original",
+        "ordinaryCompletion": true,
+        "successorCurrentEditedFields": true,
+        "successorDate": "2026-12-01"
+      },
+      "reopen": {
+        "PUTs": 0,
+        "browserReload": true,
+        "completeNetworkBuffer": true,
+        "originalGETs": 1,
+        "savedTemplateReceiptShown": true,
+        "selectedOccurrenceAbsentBeforeRecovery": true
+      },
+      "runtimeSource": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
+      "scope": "Observed real installed standalone UI and actual Home Assistant identity; separate from native QA, full CPU images and source CI.",
+      "state": "stopped",
+      "ux": {
+        "englishKeyboard": true,
+        "measuredScrollWidth": 390,
+        "measuredViewportWidth": 390,
+        "physicalDeviceClaim": false,
+        "spanish390x844BrowserTouch": true,
+        "themes": [
+          "light",
+          "dark"
+        ],
+        "touchActions": [
+          "create relative rule",
+          "open template editor",
+          "save template",
+          "ordinary completion"
+        ],
+        "viewportMediaAndTouchOverridesReset": true,
+        "visibleFocusAndLegibleControls": true
+      },
+      "version": "0.0.0-edge.109",
+      "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
+    }
+  },
   "pullRequest": "https://github.com/vypdev/domus/pull/185",
+  "qualificationSnapshot": "Candidate preparation. Later installed, exact-head CI/review and merge/destination results are recorded in the linked PR185 delivery record.",
   "realInstalled": {
     "bothCompositions": {
       "bothThemesLegible": true,
@@ -263,6 +363,15 @@
       "frontendTestsPassed": 2552,
       "resolution": "Presentation retains the owned pending focus until it settles; automatic workspace focus defers to that continuation. Success, continued read failure and later user input are tested in EN/ES. Existing owner, input, background, retirement and disconnect fences remain.",
       "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce"
+    },
+    {
+      "afterFixPassed": 3,
+      "allCoverageMetricsGlobalAndPerFile": 100,
+      "beforeFixFailed": 2,
+      "finding": "An uncertain template outcome could direct the user to a protected original that management retirement had removed.",
+      "frontendTestsPassed": 2555,
+      "resolution": "Identify the matching unresolved definition original before retirement and clear its uncertain outcome with it. Retain independently authorized work and an unrelated uncertain task outcome.",
+      "sourceCommit": "3c872e3b41dcfe1523d4845d38afa136b8cb2c51"
     }
   ],
   "schemaVersion": 1,
@@ -308,6 +417,16 @@
         "wheelSHA256": "f51167f6ea263e44983185e263ba829050ebca27d5f62b4603a0c8a438cbe497"
       },
       "reason": "Real standalone Edge.108 retained work, draft and read-only retry, but independent entry/administration reconciliation moved focus to the Tasks section after successful template recovery. No complete Edge.108 installed acceptance is claimed."
+    },
+    {
+      "package": {
+        "sourceArchiveSHA256": "e420ddf83401fb3dd22db44a58ca95a1c4afa2dbc2bc6b19beae5347f60c2590",
+        "sourceCommit": "91cd2f6e54145deb16d3df67a316346173bbf0ce",
+        "storageSchema": 39,
+        "version": "0.0.0-edge.109",
+        "wheelSHA256": "a6f4f212066c88c16d81c34c49a18aed7193d125a1fedf763f8d9beebeee2eda"
+      },
+      "reason": "Real standalone109 main/recovery/rollback observations passed, but review found that management retirement could leave uncertain-template guidance after removing its matching protected request. Native109 booted and was stopped; no complete native109 main journey is claimed."
     }
   ],
   "testReadiness": {
@@ -335,6 +454,15 @@
       "proofHead": "f1585f2344a608312ea42f77f99dafea5431c6e6"
     },
     "metadata": "Retain the actual one upstream original GET body before fulfilling the UI response, without retry or extra mutation; preserve status, operation and write-count assertions.",
+    "occurrenceObservation": {
+      "directedSourceCasesPassed": 4,
+      "mutationResends": 0,
+      "pollDeadlineSeconds": 20,
+      "runtimeChangeForObservationHelper": false,
+      "scope": "Only the four already bounded generation-count observation polls.",
+      "testDeadlinesChanged": false,
+      "transient": "HTTP503 with exact blocked/storage_busy body means not ready; all other statuses/codes retain strict assertions."
+    },
     "originalRecoveryGETs": 1,
     "productRuntimeUnchanged": true,
     "retries": 0

@@ -9,15 +9,15 @@ Its ten requirements, 32 canonical cases and prior owner contributions remain in
 
 ## Qualification state
 
-Implementation, the reviewed read-recovery correction and local Edge.109 source/wheel
-checks are complete. Real Edge.109 installation, final-head image/CI and
+Implementation, the reviewed read-recovery correction and local Edge.110 source/wheel
+checks are complete. At this candidate-preparation snapshot, real Edge.110 installation, final-head image/CI and
 merge/destination qualification remain open. Prior Edge.107 observations below
 remain scoped to their measured runtime. The authorized branch was recovered from exact base
 `cd5f5cf6a26eafbef6bccce72ebe67735464afa9`; its prospective specification was published
 as `49e9a75f9b182cd10f1030cfa069eae38aae8ece`. This is maintainer-authorized recovery,
 not a claim that the earlier failed automation admitted or verified this implementation.
 
-The current source passes 2,552 frontend tests with 100% global and per-file
+The current source passes 2,555 frontend tests with 100% global and per-file
 statements, branches, functions and lines; all 121 nonempty runtime modules are covered.
 Backend type checking passes across 252 modules, the 42 Node policy tests pass at
 complete coverage, and the current documentation gate passes. Directed backend
@@ -164,7 +164,51 @@ all 75 container tests and all 130 browser journeys. ARM64 was executing browser
 journeys at this recording point; it is not counted complete here. These prior
 successful jobs do not accept the corrected Edge.109 runtime.
 
-## Workspace focus reconciliation and immutable Edge.109
+## Protected original retirement and immutable Edge.110
+
+This is a candidate-preparation snapshot. The linked [PR185 delivery record](https://github.com/vypdev/domus/pull/185)
+records later installed acceptance, exact-head full CI/review and merge/destination
+results; pending rows here are not a later delivery-status assertion.
+
+Review found that losing template management after an uncertain save removed its
+protected original but retained an instruction to check it. Two refresh-path
+counterexamples failed before the correction. Retirement now clears only the
+uncertain outcome belonging to that unresolved definition original. Three cases
+pass afterwards, including preservation of a separate uncertain task original.
+Independent Task reads remain authorized. All 2,555 frontend tests pass at full
+required coverage, types/compilation and all four compiled task journeys pass.
+
+The previous ARM64 campaign completed all 75 container checks and 129/130 browser
+journeys. The sole failure was an observation GET returning HTTP503 with explicit
+`blocked/storage_busy` while the normal generation worker held a transaction.
+The original trace, screenshot, context and response are retained. Only that
+specific response now means not ready within the existing four 20-second count
+polls. Other errors remain strict; test deadlines, zero test retries and all
+mutation counts remain unchanged. This test-helper change does not repin product
+bytes on its own. The complete final CPU inventories remain separate gates.
+
+Real standalone Edge.109 passed English keyboard and Spanish 390 px browser touch,
+light/dark themes, invalid/no-op states and an independent creation draft. Six old
+fixed tasks retained their content; ordinary horizon80→95 generated one edited task
+for 2027-02-22. Ordinary relative completion generated one edited urgent successor
+for 2026-12-01 with explicitly empty instructions. Failed and successful template
+retries used one template GET, zero detail GETs/PUTs and retained draft/selection;
+final focus followed the complete outer operation. Browser reopening with no
+selection recovered one template original GET and no PUT. The stopped real QA
+data has four definitions, 17 occurrences and four template originals: installed
+Edge.105/109 cold readers agree canonically, preserve all logical rows and leave the
+sealed original unchanged. Native109 booted, was confirmed running after a UI
+reload and was stopped. Its main journey was not accepted. These observations
+remain scoped to Edge.109 and do not accept the retirement correction in Edge.110.
+
+Edge.110 pins runtime `3c872e3b41dcfe1523d4845d38afa136b8cb2c51`, archive SHA-256
+`12e9c00b812e566f630c176fb81fe43468367a88637a5c2e5c0f3b0f295120f0` and wheel SHA-256
+`c3ac3f73b221792a1d2d27731a56cf9a9d0ea3f9f7bc993db968809aa03b29bf`. All immutable archived blobs, 252 installed Python
+modules and four UI files match before product import. Both composed contracts and
+genuine schema 20/30/37/38 compatibility pass at retained schema 39. Real installed
+Edge.110 and exact-head CPU/CI/review are pending at preparation.
+
+## Prior workspace focus reconciliation and immutable Edge.109
 
 Real Edge.108 standalone sign-in retained all eight old tasks. With only browser
 template/detail reads temporarily blocked, failed and successful template retries
@@ -289,7 +333,7 @@ receipts, current Edge.107, its necessary cold data and the current rollback rem
 
 ## Remaining delivery gates
 
-The PR's latest head still requires real Edge.109 native/standalone acceptance,
+At preparation, the PR's latest head still requires real Edge.110 native/standalone acceptance,
 all complete CI/CPU-image checks and no valid review finding, followed by normal
 merge, exact destination CI/Branch Sync and issue closure. The valid read-recovery
 finding on `64d743e` has a tested correction; final-head review must verify that
