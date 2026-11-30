@@ -120,8 +120,12 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await expect(recover).toBeEnabled();await expect(brand).toHaveValue('Saved reply lost');expect(posts).toHaveLength(7);
       await brand.fill('Later local draft');await page.unroute(commands);
       const original=base+'api/v1/inventory/requests/inventory.update-product-metadata/'+originalKey;
-      const recovered=page.waitForResponse(original);await activate(recover);const receipt=await recovered;
-      expect(receipt.status()).toBe(200);expect((await receipt.json()).operation_id).toBe(operation);
+      // Retain the browser body as soon as the original response arrives, before
+      // a touch action's completion or another read can retire its CDP resource.
+      const recovered=page.waitForResponse(original).then(async response=>{
+        expect(response.status()).toBe(200);return response.json();
+      });
+      await activate(recover);expect((await recovered).operation_id).toBe(operation);
       await expect(brand).toHaveValue('Later local draft');expect(posts).toHaveLength(7);
       expect(await page.evaluate(()=>sessionStorage.getItem('domus.inventory.v1'))).toBeNull();
       await expect(editor.getByText(text('Current saved values','Valores guardados actuales'),{exact:true})).toBeVisible();

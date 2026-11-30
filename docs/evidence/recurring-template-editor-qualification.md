@@ -9,7 +9,8 @@ Its ten requirements, 32 canonical cases and prior owner contributions remain in
 
 ## Qualification state
 
-Implementation is in progress. The authorized branch was recovered from exact base
+Implementation and real Edge.107 acceptance are complete; final-head image/CI and
+merge/destination qualification remain open. The authorized branch was recovered from exact base
 `cd5f5cf6a26eafbef6bccce72ebe67735464afa9`; its prospective specification was published
 as `49e9a75f9b182cd10f1030cfa069eae38aae8ece`. This is maintainer-authorized recovery,
 not a claim that the earlier failed automation admitted or verified this implementation.
@@ -22,16 +23,31 @@ qualification additionally exercises genuine fixed/relative generation, restart,
 rollback, actual restoration, current grants and preserved closed-cycle material and
 nonzero Points ledger history in both HTTP compositions.
 
-The complete backend campaign passes 6,398 tests at 100% global/per-file coverage,
-with two additional closed-history HTTP cases passing separately and all 28 directed
-template cases passing. All 201 Python tooling cases pass at complete coverage.
-The complete source/catalog browser inventory, both CPU
-images, substantive review, immutable installed Edge and destination checks are separate
-pending gates. A local source browser startup collision ran no product case; its log
-is retained. Subsequent test preparation failures are retained separately and do not
-count as successful user journeys. Shared fixture ports use the existing bounded
-browser lock; fixture ownership is verified before cleanup. Superseded preliminary #154 CI
-is cancelled through GitHub rather than reusing its fixtures.
+On proof head `5253ef814399a655482937c1db0803f4caf46273`, self-hosted CI
+[46399460525](https://github.com/vypdev/domus/actions/runs/46399460525) completed
+all 6,400 backend tests at 100% global/per-file coverage and the independent source
+audit. Its frontend job completed 2,530 tests at full required coverage, all 185
+compiled source journeys and all 85 catalog journeys. All 201 Python tooling and
+42 Node policy tests also pass. These successful jobs are separate from the
+whole run, which was superseded before both CPU images qualified.
+
+A separate local full source campaign passed 184/185 cases: its remaining Rewards
+contrast sample was taken during the public button's finite re-enable transition.
+The test now awaits that actual animation's completion and keeps both initial/final
+samples; the 4.5 contrast threshold remains unchanged. The directed EN/ES and
+Ingress/standalone measurements pass at final ratios 7.113 (light) and 9.142 (dark).
+The partial amd64 browser campaign exposed a test-only CDP response-body lifetime
+race in metadata recovery. That test now begins retaining the response body when
+the response arrives, preserving its status/operation assertions and exact write
+count. All eight directed metadata/Unicode journeys pass after these test fixes.
+Neither change alters Edge.107's immutable product bytes.
+
+Earlier startup/test-preparation failures and original diagnostics are retained
+separately. Shared fixture ports use the existing bounded browser lock. The earlier
+amd64 job spent part of its 45-minute budget waiting behind the local full campaign,
+then was cancelled mid-browser inventory. Its scoped cleanup removed its two
+surviving synthetic containers. The next final-head CI must run without that local
+browser contention; no partial image result counts as complete CPU acceptance.
 
 ## Implementation boundaries
 
@@ -96,9 +112,9 @@ have run. Locale/composition/CPU repetitions do not increase the 32 distinct cas
 | C21 | `task-template-component.test.ts`: current competing content is visible and explicit review preserves exposed intent |
 | C22 | `task-controller.test.ts`, `tests/e2e/tasks.spec.ts`: uncertain original remains checkable without a duplicate save |
 | C23 | `task-template-component.test.ts`, `task-controller.test.ts`: failed read after saved success offers working read recovery |
-| C24 | `tests/e2e/tasks.spec.ts`: compiled English keyboard journey and both themes; installed observation pending |
-| C25 | `tests/e2e/tasks.spec.ts`: compiled Spanish 390 px browser touch and both themes; installed observation pending |
-| C26 | `test_recurring_template.py`: genuine later fixed generation uses current definition; compiled worker observation passes; real native observation pending |
+| C24 | `tests/e2e/tasks.spec.ts`: compiled English keyboard journey and both themes; real Ingress/standalone observation passes |
+| C25 | `tests/e2e/tasks.spec.ts`: compiled Spanish 390 px browser touch and both themes; real Ingress/standalone observation passes |
+| C26 | `test_recurring_template.py`: genuine later fixed generation uses current definition; compiled and real Ingress/standalone worker observations pass |
 | C27 | `test_recurring_template.py`: actual completion, durable source ingestion and restarted relative worker create one current-definition successor |
 | C28 | `test_recurring_template.py`, `test_recurring_template_http.py`: existing/future snapshots, closed-cycle materials and posted/reversed nonzero awards remain exact |
 | C29 | `test_recurring_template_http.py`, `task-template-component.test.ts`: management without create/configure/link authority; one-time/retired/archive affordance exclusion |
@@ -138,11 +154,60 @@ Edge.107 pins that exact source, archive SHA-256
 Both actual composed schemas match their published contracts. Installed-wheel
 compatibility passes with genuine prior schema 20, 30, 37 and 38 inputs, ending
 at schema 39. The [machine-readable record](recurring-template-editor.json)
-keeps these measured scopes distinct from pending images and real installations.
+keeps measured wheel, source and real installation scopes distinct from pending
+final-head CPU-image qualification.
+
+## Real installed acceptance and compatible rollback
+
+Supervisor reported **Edge.107** in execution for temporary app
+`f203cf2d_domus_edge`, household **Domus QA 154 Edge106**. Its observed JavaScript
+`assets/index-Cx5lR_h_.js` and stylesheet `assets/index-CjJnHZzV.css` match the
+immutable manifest's resource names. This is an observed resource identity; the
+CPU image checks independently verify complete installed runtime inventories.
+Standalone runs the verified installed wheel with real Home Assistant sign-in and
+its separate synthetic household **Domus QA 154 Standalone106**.
+
+Both real compositions pass English keyboard and Spanish 390 px browser touch
+journeys in light/dark themes. The browser touch events and native iframe offset
+were exercised; these are not physical-device observations. Unchanged Save is
+disabled, invalid titles stay focused and retain input, and clearing the optional
+instructions is deliberate. Standalone retains an independent creation draft.
+
+Each composition first generated five fixed tasks under the preceding template.
+Editing its title, instructions and priority changed none of those five snapshots.
+Reviewing the ordinary household horizon from 60 to 80 days let the actual worker
+create the sixth task for 2027-02-08 from revision 2 with the new content. No clock,
+private store or fixture endpoint was changed. For relative work, the original
+occurrence kept its instructions; ordinary completion created one successor for
+2026-12-01 with the new title, Urgent priority and an empty description.
+
+Native Supervisor's visible **Stopped**, subsequent start progress and **Running**
+states were observed. Reopening after that confirmed Stop/Start retained all eight
+tasks. With no occurrence selected, checking a saved template original emitted one
+`GET /api/v1/tasks/requests/task.definition.update/{key}` and no PUT; the bounded
+network buffer was complete. The saved result remained truthful. Initial semantic
+service-button clicks alone were not counted as restart proof.
+
+Standalone was stopped by its exact owned process identity before copying data.
+Separate installed Edge.105 and Edge.107 processes cold-read copies of the real
+synthetic post-write state through production model/receipt repositories. Both read
+two definitions, eight occurrences and both definition originals with equal canonical
+hashes, integrity/foreign-key checks and no changed logical row. The sealed original
+cold state remained byte-identical. This proves compatible stored-data/code rollback,
+not old-client support for the new editor or HTTP variant. Rolling code back does
+not undo committed edits or already-generated work.
+
+Both QA processes are stopped. The existing Edge.105 user demo remains live on its
+original loopback endpoint. The four obsolete native Edge.92–.95 apps, their synthetic
+data and their exact temporary sources were removed under the owner's authorization.
+The superseded local Edge.106 extraction, wheel and thin runtime were retired after
+consumer/Git/input checks (1,587 entries; 26,099,712 allocated bytes). Archive/diagnostic
+receipts, current Edge.107, its necessary cold data and the current rollback remain.
 
 ## Remaining delivery gates
 
-Record the exact final source/head, all source/CPU check results, substantive findings
-and resolutions, immutable Edge source/archive/wheel/UI identities, real native and
-standalone acceptance, bounded rollback and owned cleanup, then the normal merge,
-destination CI/Branch Sync and issue closure. No Stable/distribution release is implied.
+The PR's latest head still requires all complete CI/CPU-image checks and no valid
+review finding, followed by normal merge, exact destination CI/Branch Sync and issue
+closure. The prior head's automated review completed with zero active findings;
+final-head review must reflect the test/evidence followup. No Stable/distribution
+release is implied.

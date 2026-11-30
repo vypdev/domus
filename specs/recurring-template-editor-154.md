@@ -364,16 +364,16 @@ qualification record without treating design prose as a test execution.
 
 4. Add localized current-template UI, explicit conflict/original/partial-success recovery, per-owner draft/focus handling and user/contributor docs in the same bounded change.
 
-5. Qualify all coverage/source/catalog/both images/review gates and one immutable Edge, actual HA native/standalone keyboard/touch/restart/generation, then normalmerge/exactdestinationCI/BranchSync/issueclosure and ownedcleanup.
+5. Qualify all coverage/source/catalog/both images/review gates and one immutable Edge, actual HA native/standalone keyboard/touch/restart/generation, then normal merge, exact destination CI/Branch Sync, issue closure and owned cleanup.
 
 ## 19. Definition of Done
 
 - [ ] All ten requirements and all 32 new distinct cases have reciprocal implemented/executed traceability; all prior owner obligations remain intact.
-- [ ] Existing reads, strict packets, permissions, hidden fields, snapshots, maximum-revision/no-op ordering and original results remain correct.
-- [ ] Both ordinary fixed and relative generation use the new definition only for genuinely later-created work; existing future-dated work is unchanged.
+- [x] Existing reads, strict packets, permissions, hidden fields, snapshots, maximum-revision/no-op ordering and original results remain correct.
+- [x] Both ordinary fixed and relative generation use the new definition only for genuinely later-created work; existing future-dated work is unchanged.
 - [ ] All coverage, architecture, typing, strict-schema, documentation, source/catalog and both CPU image checks pass on the same head, with no valid review finding.
-- [ ] Actual immutable Edge native/standalone acceptance covers EN/ES, keyboard/390px browser touch, both themes, saved/cleared data, restart and required recovery/rollback evidence.
-- [ ] User, contributor/API, recovery, migration and rollout documentation agrees with implementation and observed limitations.
+- [x] Actual immutable Edge native/standalone acceptance covers EN/ES, keyboard/390px browser touch, both themes, saved/cleared data, restart and required recovery/rollback evidence.
+- [x] User, contributor/API, recovery, migration and rollout documentation agrees with implementation and observed limitations.
 - [ ] The catalog and generated affected view are current; scoped cleanup retains only the current result/rollback and necessary evidence.
 - [ ] Normal merge, exact destination tree/CI/Branch Sync and issue closure are verified. Stable/distribution publication remains separately authorized.
 

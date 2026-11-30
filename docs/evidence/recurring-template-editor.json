@@ -1,4 +1,32 @@
 {
+  "cleanup": {
+    "allocatedBytesRemoved": 26099712,
+    "current107AndNecessaryRollbackRetained": true,
+    "existing105UserDemoRetained": true,
+    "filesystemFreeChange": 0,
+    "obsolete106GeneratedEntriesRemoved": 1587,
+    "obsoleteNativeVersionsRemoved": [
+      92,
+      93,
+      94,
+      95
+    ],
+    "theirExactSourcesRemoved": true
+  },
+  "coldRollback": {
+    "canonicalFactsEqual": true,
+    "definitionOriginals": 2,
+    "definitions": 2,
+    "logicalRowsUnchanged": true,
+    "occurrences": 8,
+    "readers": [
+      "0.0.0-edge.105",
+      "0.0.0-edge.107"
+    ],
+    "schema": 39,
+    "scope": "Installed production repositories read copied real synthetic standalone UI data; no old-client HTTP/editor support claim.",
+    "sealedColdOriginalUnchanged": true
+  },
   "currentPackage": {
     "sourceArchiveSHA256": "1ce215bda560a6ffe20e85c1d922dc3fb4f5c3ce0f701c27a0897ce16369951c",
     "sourceCommit": "a206485f0d762b524ec65fda9cb73e0ca6bc3ced",
@@ -129,14 +157,51 @@
     "frontendUnitTests": 2530
   },
   "pending": [
-    "exact-head CI including both CPU images",
-    "substantive review",
-    "real Home Assistant acceptance",
-    "real standalone acceptance",
-    "compatible cold rollback",
-    "merge and destination qualification"
+    "latest-head complete CI including both CPU image inventories",
+    "latest-head review",
+    "normal merge and destination CI/Branch Sync/issue closure"
   ],
   "pullRequest": "https://github.com/vypdev/domus/pull/185",
+  "realInstalled": {
+    "bothCompositions": {
+      "bothThemesLegible": true,
+      "englishKeyboard": true,
+      "fixedLaterDate": "2027-02-08",
+      "fixedLaterOccurrences": 1,
+      "fixedOldOccurrencesUnchanged": 5,
+      "invalidTitleRetainedAndFocused": true,
+      "noClockOrPrivateStoreMutation": true,
+      "ordinaryWorkersOnly": true,
+      "physicalDeviceClaim": false,
+      "relativeInstructionsExplicitlyCleared": true,
+      "relativeSuccessorDate": "2026-12-01",
+      "relativeSuccessorHasEditedContent": true,
+      "spanish390PixelBrowserTouch": true,
+      "unchangedSaveDisabled": true
+    },
+    "native": {
+      "application": "f203cf2d_domus_edge",
+      "confirmedStopStart": true,
+      "household": "Domus QA 154 Edge106",
+      "observedResources": [
+        "assets/index-Cx5lR_h_.js",
+        "assets/index-CjJnHZzV.css"
+      ],
+      "postRestartOccurrences": 8,
+      "postRestartOriginalGET": 1,
+      "postRestartPUT": 0,
+      "state": "stopped"
+    },
+    "runtimeSource": "a206485f0d762b524ec65fda9cb73e0ca6bc3ced",
+    "standalone": {
+      "household": "Domus QA 154 Standalone106",
+      "independentCreationDraftRetained": true,
+      "realHASignIn": true,
+      "state": "stopped",
+      "verifiedInstalledWheel": true
+    },
+    "version": "0.0.0-edge.107"
+  },
   "reviewResolutions": [
     {
       "afterFixPassed": 9,
@@ -148,6 +213,18 @@
     }
   ],
   "schemaVersion": 1,
+  "sourceCI": {
+    "backendGlobalAndPerFileCoverage": 100,
+    "backendTests": 6400,
+    "catalogJourneys": 85,
+    "frontendTests": 2530,
+    "independentBackendAudit": "passed",
+    "proofHead": "5253ef814399a655482937c1db0803f4caf46273",
+    "run": "https://github.com/vypdev/domus/actions/runs/46399460525",
+    "sourceEntryJourneys": 185,
+    "successfulJobsOnly": true,
+    "wholeRun": "Superseded before both CPU images qualified; no complete image claim."
+  },
   "supersededCandidate": {
     "package": {
       "sourceArchiveSHA256": "5b78af382885de405264efd7c0a98a640f650c1a85d0631c9c676d9c6a819955",
@@ -157,5 +234,13 @@
       "wheelSHA256": "001eb9bfcf38e6a3663da3d9b54969f9e22ce9a8eb190a562a3e186136fb4272"
     },
     "reason": "Review found same-revision restored values could bypass deliberate baseline review. Nine before-fix failing counterexamples now pass; no completed installed acceptance claimed for Edge.106."
+  },
+  "testReadiness": {
+    "contrast": "Wait for the actual finite CSS surface animation, retain initial/final samples, unchanged 4.5 threshold.",
+    "directedCasesPassed": 8,
+    "directedDarkContrast": 9.141730265691209,
+    "directedLightContrast": 7.112998299903268,
+    "metadata": "Retain the original browser response body as soon as the response arrives; unchanged operation/status/write-count assertions.",
+    "productRuntimeUnchanged": true
   }
 }
