@@ -138,7 +138,7 @@ export class DomusTasks extends LitElement {
   private materialFocus: 'choices' | 'last-row' | 'outcomes' | 'history' | null = null;
   private lastForm: 'create' | 'review' | 'category' | 'assignment' | 'progress' | 'material' = 'create';
   private focusDetail = false;
-  private templateFocus: {owner: string; version: number} | null = null;
+  private templateFocus: {owner: string; version: number; scheduled: boolean} | null = null;
   private templateFocusVersion = 0;
   private readonly retireTemplateFocus = () => {this.templateFocusVersion++;};
   private readonly templateFocusEvents = ['focusin', 'keydown', 'pointerdown', 'input'] as const;
@@ -156,6 +156,9 @@ export class DomusTasks extends LitElement {
   }
   private templateFocusOwner(view: TaskView): string {
     return JSON.stringify([view.scopeKey, view.detail?.occurrenceId, view.detail?.definitionId]);
+  }
+  hasPendingTemplateFocus(): boolean {
+    return this.templateFocus !== null;
   }
   private get blocked(): boolean {return this.view?.busy !== false || this.view.readOnly || this.view.records === null
     || this.view.records.some(record => record.stage === 'prepared' || record.stage === 'uncertain');}
@@ -240,8 +243,8 @@ export class DomusTasks extends LitElement {
     this.lang = language(this.language, 'en');
     const current = this.retired ? null : this.view;
     const pending = this.templateFocus;
-    if (pending && current?.phase === 'ready' && !current.busy) {
-      this.templateFocus = null;
+    if (pending && !pending.scheduled && current?.phase === 'ready' && !current.busy) {
+      pending.scheduled = true;
       const component = this.renderRoot.querySelector('domus-task-template');
       if (component && this.templateFocusOwner(current) === pending.owner) {
         const selector = current.templateUnavailable ? '#template-refresh' : '#template-heading';
@@ -254,8 +257,9 @@ export class DomusTasks extends LitElement {
               ?? this.renderRoot.querySelector<HTMLElement>('#selected-task-title')!;
             target.focus();
           }
+          if (this.templateFocus === pending) this.templateFocus = null;
         });
-      }
+      } else this.templateFocus = null;
     }
     if (changed.has('view') && current?.phase === 'ready'
         && (current.notice === 'unavailable' || current.notice === 'invalid_response')
@@ -324,7 +328,7 @@ export class DomusTasks extends LitElement {
     if (['create', 'createCategory', 'renameCategory', 'archiveCategory', 'claim', 'assign', 'transition', 'complete', 'verify', 'reopen', 'settleMaterial', 'updateTemplate'].includes(detail.type) && this.blocked) return;
     this.retireTemplateFocus();
     this.templateFocus = detail.type === 'refreshTemplate'
-      ? {owner: this.templateFocusOwner(this.view), version: this.templateFocusVersion} : null;
+      ? {owner: this.templateFocusOwner(this.view), version: this.templateFocusVersion, scheduled: false} : null;
     this.dispatchEvent(new CustomEvent<TaskIntent>('domus-task-intent', {detail: Object.freeze(detail), bubbles: true, composed: true}));
   }
   private scheduleDraft(form: HTMLFormElement): TaskScheduleDraft | undefined {

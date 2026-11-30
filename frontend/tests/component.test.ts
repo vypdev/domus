@@ -1,7 +1,8 @@
 import type {AutomationDraftView} from '../src/application/automation-drafts';
 import type {TaskView} from '../src/application/task-controller';
 import {revisionValue} from '../src/domain/administration';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
+import type {TaskDetail, TaskTemplate} from '../src/domain/tasks';
 import {DomusApp} from '../src/presentation/domus-app';
 import type {EntryIntent} from '../src/presentation/domus-app';
 import type {EntryView, EntryNotice} from '../src/application/entry-controller';
@@ -330,4 +331,40 @@ test('the task workspace keeps household metadata and resolved setup recovery in
   f.element.workspaceDestination = 'tasks'; f.element.view = {...current, outcome: {kind: 'uncertain'}, journal: {...current.journal!, records: [record('uncertain')]}}; await f.element.updateComplete;
   expect(f.root.querySelector('#requests-title')).not.toBeNull(); expect(f.text()).toContain('Result not confirmed');
   f.element.view = {...current, household: null}; await f.element.updateComplete; expect(f.root.querySelector('h1')!.textContent).toBe('Your household');
+});
+
+test.each((['en','es'] as const).flatMap(locale=>(['success','unavailable','later input'] as const).map(result=>({locale,result}))))(
+  '$locale same-owner workspace reconciliation preserves template recovery focus after $result',async({locale,result})=>{
+  const current=view('active',{household:{householdId:'home',name:'QA template recovery',timeZone:'Europe/Madrid',revision:revisionValue('1')}});
+  const detail:TaskDetail={occurrenceId:'occurrence',definitionId:'definition',definitionRevision:revisionValue('1'),
+    title:'Original work',description:'Original instructions',priority:'normal',state:'available',revision:revisionValue('1'),
+    assigneeIds:[],dueAt:null,currentCycleId:null,allowedActions:[],cycle:null,materials:[],materialRecording:'review_on_completion',dependencyReviewRequired:false,pendingMaterials:false};
+  const template:TaskTemplate={definitionId:'definition',householdId:'home',revision:revisionValue('1'),title:'Current template',description:'',priority:'normal',tags:[],state:'active',recurring:true,canManage:true};
+  const tasks:TaskView={phase:'ready',busy:false,session:current.session,access:{householdId:'home',memberId:'member',canCreate:true,canReviewSchedule:true},
+    scopeKey:'same-owner',readOnly:false,page:{items:[detail],nextCursor:null},detail,materialHistory:null,template:null,templateUnavailable:true,records:[],outcome:null,notice:null};
+  const f=await mount(current,locale);f.element.tasks=tasks;f.element.workspaceDestination='tasks';await f.element.updateComplete;
+  const child=f.root.querySelector('domus-tasks')!;await child.updateComplete;
+  const initial=child.shadowRoot!.querySelector('domus-task-template')!;await initial.updateComplete;
+  const retry=initial.shadowRoot!.querySelector<HTMLElement>('#template-refresh')!;await (retry as import('lit').LitElement).updateComplete;
+  const focused=vi.spyOn(document,'hasFocus').mockReturnValue(true),callbacks:FrameRequestCallback[]=[];
+  const frames=vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{callbacks.push(callback);return callbacks.length;});
+  try{
+    retry.focus();retry.click();
+    // The real HouseholdController hides tasks while independently refreshing
+    // entry/administration proof. The same destination then becomes visible.
+    f.element.tasks=null;f.element.view={...current,phase:'loading',busy:true,decision:null};await f.element.updateComplete;await child.updateComplete;
+    const language=f.root.querySelector('select')!;
+    if(result==='later input')language.focus();
+    f.element.tasks=result==='unavailable'?tasks:{...tasks,template,templateUnavailable:false};f.element.view=current;
+    await f.element.updateComplete;await child.updateComplete;
+    const restored=child.shadowRoot!.querySelector('domus-task-template')!;await restored.updateComplete;
+    await Promise.resolve();await Promise.resolve();
+    for(const callback of callbacks.splice(0))callback(performance.now());
+    await Promise.resolve();await Promise.resolve();
+    if(result==='later input')expect(f.root.activeElement).toBe(language);
+    else{
+      expect(restored.shadowRoot!.activeElement?.id).toBe(result==='unavailable'?'template-refresh':'template-heading');
+      expect(f.root.activeElement).toBe(child);
+    }
+  }finally{frames.mockRestore();focused.mockRestore();}
 });

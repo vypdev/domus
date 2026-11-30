@@ -140,6 +140,9 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
         await activate(retryTemplate);
         await expect(editor.getByRole('heading', {name: t('Recurring task template', 'Plantilla de tarea recurrente'), exact: true})).toBeVisible();
         await expect(editor.getByText(maximumTitle, {exact: true})).toBeVisible();
+        // The real HA proof reconciliation can finish after the task read.
+        // Check focus after the complete outer operation, not an earlier render.
+        await expect(page.locator('domus-app').locator('#overview')).toHaveAttribute('aria-busy', 'false');
         if (locale === 'en') await expect(editor.getByRole('heading', {name: 'Recurring task template', exact: true})).toBeFocused();
         await expect(independent).toHaveValue('Independent creation draft'); expect(templateRetryDetailReads).toBe(0);
       } finally {await page.unroute(occurrenceReads, rejectDetail);}

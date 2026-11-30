@@ -155,6 +155,9 @@ export class DomusApp extends LitElement {
   }
   private focusWorkspace(destination: WorkspaceDestination): void {
     const region = this.renderRoot.querySelector<HTMLElement>('#' + destination)!;
+    // Returning from independent access reconciliation must not cancel the
+    // task's owned keyboard continuation. Later user input already retires it.
+    if (destination === 'tasks' && region.querySelector('domus-tasks')!.hasPendingTemplateFocus()) return;
     region.focus();
     if (destination === 'shopping' || destination === 'inventory') region.scrollIntoView({block:'start'});
   }
