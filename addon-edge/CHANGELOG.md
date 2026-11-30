@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.107
+
+- Require explicit review when restored recurring template values differ, including at the same revision.
+- Retain entered fields and reject stale intent before allocating or sending another save.
+- Retain schema 39 and all existing task snapshots, material identities and Points history.
+
 ## 0.0.0-edge.106
 
 - Edit the current title, instructions and priority of recurring tasks from Tasks.

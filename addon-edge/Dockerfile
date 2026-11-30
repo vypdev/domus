@@ -1,8 +1,8 @@
 # The Supervisor builds this folder. Fetch only the reviewed immutable runtime and UI.
 FROM ghcr.io/astral-sh/uv:0.11.29@sha256:eb2843a1e56fd9e30c7276ce1a52cba86e64c7b385f5e3279a0e08e02dd058fc AS uv
 FROM python:3.14.6-slim-trixie@sha256:7bec7ddcddeff7975d6ba9b4be7dd6f6b2f55e7491539145e2978f7f97ce9144 AS source
-ARG DOMUS_SOURCE_COMMIT=9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f
-ARG DOMUS_SOURCE_SHA256=5b78af382885de405264efd7c0a98a640f650c1a85d0631c9c676d9c6a819955
+ARG DOMUS_SOURCE_COMMIT=a206485f0d762b524ec65fda9cb73e0ca6bc3ced
+ARG DOMUS_SOURCE_SHA256=1ce215bda560a6ffe20e85c1d922dc3fb4f5c3ce0f701c27a0897ce16369951c
 ADD https://codeload.github.com/vypdev/domus/tar.gz/${DOMUS_SOURCE_COMMIT} /tmp/source.tar.gz
 RUN printf '%s  /tmp/source.tar.gz\n' "$DOMUS_SOURCE_SHA256" | sha256sum --check - \
     && mkdir /app \
@@ -24,9 +24,9 @@ RUN uv sync --frozen --no-dev --package domus-server --no-editable
 RUN .venv/bin/python -c "from pathlib import Path; import domus; from domus.entrypoints.ui_bundle import load_bundle; assert load_bundle(Path(domus.__file__).parent / 'ui') is not None"
 
 FROM python:3.14.6-slim-trixie@sha256:7bec7ddcddeff7975d6ba9b4be7dd6f6b2f55e7491539145e2978f7f97ce9144
-ARG BUILD_VERSION=0.0.0-edge.106
+ARG BUILD_VERSION=0.0.0-edge.107
 ARG BUILD_ARCH
-ARG DOMUS_SOURCE_COMMIT=9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f
+ARG DOMUS_SOURCE_COMMIT=a206485f0d762b524ec65fda9cb73e0ca6bc3ced
 LABEL io.hass.type="app" \
       io.hass.version="${BUILD_VERSION}" \
       io.hass.arch="${BUILD_ARCH}" \

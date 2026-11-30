@@ -14,7 +14,7 @@ Implementation is in progress. The authorized branch was recovered from exact ba
 as `49e9a75f9b182cd10f1030cfa069eae38aae8ece`. This is maintainer-authorized recovery,
 not a claim that the earlier failed automation admitted or verified this implementation.
 
-The current source passes 2,521 frontend tests with 100% global and per-file
+The current source passes 2,530 frontend tests with 100% global and per-file
 statements, branches, functions and lines; all 121 nonempty runtime modules are covered.
 Backend type checking passes across 252 modules, the 42 Node policy tests pass at
 complete coverage, and the current documentation gate passes. Directed backend
@@ -114,17 +114,26 @@ ordinary household horizon through UI to permit genuinely later fixed work. Rela
 completion uses the normal durable worker. It changes neither HA clocks nor private
 stores. The image inventory increases from 126 to 130 journeys with matching CI audit.
 
-## Immutable Edge.106 candidate
+## Substantive review resolution
+
+Review found that restoration can select different template values at the same
+revision. Nine counterexamples failed before the fix and pass afterwards. Drafts
+and command preflight now compare the exact scoped template values, retain entered
+fields and require explicit review before allocating another original request.
+The complete frontend passes 2,530 cases at full required coverage. Edge.106 is
+superseded; it has no completed installed acceptance.
+
+## Immutable Edge.107 candidate
 
 The four directed compiled journeys pass against runtime source
-`9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f`: Ingress/standalone × English keyboard/Spanish
+`a206485f0d762b524ec65fda9cb73e0ca6bc3ced`: Ingress/standalone × English keyboard/Spanish
 390 px browser touch, both themes, real later fixed/relative generation, unchanged
 old work, explicit competing-writer review, one lost-reply PUT and verified access
 after restart. This is fixture-backed source evidence, separate from real HA.
 
-Edge.106 pins that exact source, archive SHA-256
-`5b78af382885de405264efd7c0a98a640f650c1a85d0631c9c676d9c6a819955` and wheel SHA-256
-`001eb9bfcf38e6a3663da3d9b54969f9e22ce9a8eb190a562a3e186136fb4272`. Every archived file matches its Git blob, and all
+Edge.107 pins that exact source, archive SHA-256
+`1ce215bda560a6ffe20e85c1d922dc3fb4f5c3ce0f701c27a0897ce16369951c` and wheel SHA-256
+`eeeba0acb1b19b50329601556f15057e693807e3256016f2fc812203aa31f78d`. Every archived file matches its Git blob, and all
 252 installed Python modules and four UI files match before any product import.
 Both actual composed schemas match their published contracts. Installed-wheel
 compatibility passes with genuine prior schema 20, 30, 37 and 38 inputs, ending
