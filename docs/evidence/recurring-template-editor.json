@@ -1,0 +1,136 @@
+{
+  "currentPackage": {
+    "sourceArchiveSHA256": "5b78af382885de405264efd7c0a98a640f650c1a85d0631c9c676d9c6a819955",
+    "sourceCommit": "9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f",
+    "storageSchema": 39,
+    "version": "0.0.0-edge.106",
+    "wheelSHA256": "001eb9bfcf38e6a3663da3d9b54969f9e22ce9a8eb190a562a3e186136fb4272"
+  },
+  "installedWheelChecks": {
+    "compatibility": {
+      "allExecutionExitCodes": 0,
+      "priorSchemas": [
+        {
+          "atomic_write_rollback": true,
+          "current_schema": 39,
+          "field_presence_replay": true,
+          "fresh_process_replay": true,
+          "historical_restore_did_not_reenact": true,
+          "literal_metadata": true,
+          "migration_rollback": true,
+          "no_stock_or_demand_effect": true,
+          "original_columns_preserved": true,
+          "snapshot_restoration": true,
+          "source_schema": 20
+        },
+        {
+          "atomic_write_rollback": true,
+          "current_schema": 39,
+          "field_presence_replay": true,
+          "fresh_process_replay": true,
+          "historical_restore_did_not_reenact": true,
+          "literal_metadata": true,
+          "migration_rollback": true,
+          "no_stock_or_demand_effect": true,
+          "original_columns_preserved": true,
+          "snapshot_restoration": true,
+          "source_schema": 30
+        },
+        {
+          "atomic_write_rollback": true,
+          "current_schema": 39,
+          "field_presence_replay": true,
+          "fresh_process_replay": true,
+          "historical_restore_did_not_reenact": true,
+          "literal_metadata": true,
+          "migration_rollback": true,
+          "no_stock_or_demand_effect": true,
+          "original_columns_preserved": true,
+          "snapshot_restoration": true,
+          "source_schema": 37
+        },
+        {
+          "atomic_write_rollback": true,
+          "current_schema": 39,
+          "field_presence_replay": true,
+          "fresh_process_replay": true,
+          "historical_restore_did_not_reenact": true,
+          "literal_metadata": true,
+          "migration_rollback": true,
+          "no_stock_or_demand_effect": true,
+          "original_columns_preserved": true,
+          "snapshot_restoration": true,
+          "source_schema": 38
+        }
+      ],
+      "scope": "Installed wheel with genuine public synthetic prior inputs; not real HA or Docker image acceptance.",
+      "sourceCommit": "9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f",
+      "version": "0.0.0-edge.106",
+      "wheelSHA256": "001eb9bfcf38e6a3663da3d9b54969f9e22ce9a8eb190a562a3e186136fb4272"
+    },
+    "qualification": {
+      "actualComposedSchemas": [
+        {
+          "installedActualComposedPathsAndSchemasMatchPublishedContract": true,
+          "mode": "native"
+        },
+        {
+          "installedActualComposedPathsAndSchemasMatchPublishedContract": true,
+          "mode": "standalone"
+        }
+      ],
+      "allPythonBytesEqualToQualifiedWorkspace": true,
+      "exactInstalledInventoriesMatch": true,
+      "installed252PythonAnd4UIFilesMatchBeforeProductImport": true,
+      "scope": "Installed wheel with synthetic fixture transports only; no real HA, Docker image or installed browser acceptance.",
+      "sourceCommit": "9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f",
+      "uiByteEqualToQualifiedWorkspace": true,
+      "version": "0.0.0-edge.106",
+      "wheelSHA256": "001eb9bfcf38e6a3663da3d9b54969f9e22ce9a8eb190a562a3e186136fb4272"
+    }
+  },
+  "issue": 154,
+  "localSourceChecks": {
+    "compiledUI": {
+      ".vite/manifest.json": "631f1a46424d593840d078a7bd3ac25b8f81628c5dfc0b64c2860a495040b3c2",
+      "assets/index-CGZgqDSI.js": "b4511152b6159c7b4ebbefdfc82a8f0a89f3955897c7f6ccbe2b0d42f7367aa1",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "index.html": "7e6c73aed2ff2bfc2ac58a288f1aef7c51c3f89e1035beaa63758dd9634f7e74"
+    },
+    "directedCompiledJourneys": {
+      "actualLaterFixedAndRelativeGeneration": true,
+      "browserTouchSpanishWidth": 390,
+      "compositions": [
+        "native",
+        "standalone"
+      ],
+      "concurrentExplicitReview": true,
+      "count": 4,
+      "keyboardEnglish": true,
+      "locales": [
+        "en",
+        "es"
+      ],
+      "lostReplyPuts": 1,
+      "oldOccurrencesUnchanged": true,
+      "restartThenCurrentVerifiedAccess": true,
+      "sourceCommit": "9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f",
+      "themes": [
+        "light",
+        "dark"
+      ]
+    },
+    "frontendGlobalAndPerFileCoverage": "100% statements, branches, functions and lines",
+    "frontendUnitTests": 2521
+  },
+  "pending": [
+    "exact-head CI including both CPU images",
+    "substantive review",
+    "real Home Assistant acceptance",
+    "real standalone acceptance",
+    "compatible cold rollback",
+    "merge and destination qualification"
+  ],
+  "pullRequest": "https://github.com/vypdev/domus/pull/185",
+  "schemaVersion": 1
+}

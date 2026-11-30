@@ -98,7 +98,7 @@ have run. Locale/composition/CPU repetitions do not increase the 32 distinct cas
 | C23 | `task-template-component.test.ts`, `task-controller.test.ts`: failed read after saved success offers working read recovery |
 | C24 | `tests/e2e/tasks.spec.ts`: compiled English keyboard journey and both themes; installed observation pending |
 | C25 | `tests/e2e/tasks.spec.ts`: compiled Spanish 390 px browser touch and both themes; installed observation pending |
-| C26 | `test_recurring_template.py`: genuine later fixed generation uses current definition; compiled/native worker observations pending |
+| C26 | `test_recurring_template.py`: genuine later fixed generation uses current definition; compiled worker observation passes; real native observation pending |
 | C27 | `test_recurring_template.py`: actual completion, durable source ingestion and restarted relative worker create one current-definition successor |
 | C28 | `test_recurring_template.py`, `test_recurring_template_http.py`: existing/future snapshots, closed-cycle materials and posted/reversed nonzero awards remain exact |
 | C29 | `test_recurring_template_http.py`, `task-template-component.test.ts`: management without create/configure/link authority; one-time/retired/archive affordance exclusion |
@@ -113,6 +113,23 @@ the disposable fixture wrapper, creates rules through product UI and expands the
 ordinary household horizon through UI to permit genuinely later fixed work. Relative
 completion uses the normal durable worker. It changes neither HA clocks nor private
 stores. The image inventory increases from 126 to 130 journeys with matching CI audit.
+
+## Immutable Edge.106 candidate
+
+The four directed compiled journeys pass against runtime source
+`9f7bf99e65dae1a65a9d0a4fa94c414ebd8aa92f`: Ingress/standalone × English keyboard/Spanish
+390 px browser touch, both themes, real later fixed/relative generation, unchanged
+old work, explicit competing-writer review, one lost-reply PUT and verified access
+after restart. This is fixture-backed source evidence, separate from real HA.
+
+Edge.106 pins that exact source, archive SHA-256
+`5b78af382885de405264efd7c0a98a640f650c1a85d0631c9c676d9c6a819955` and wheel SHA-256
+`001eb9bfcf38e6a3663da3d9b54969f9e22ce9a8eb190a562a3e186136fb4272`. Every archived file matches its Git blob, and all
+252 installed Python modules and four UI files match before any product import.
+Both actual composed schemas match their published contracts. Installed-wheel
+compatibility passes with genuine prior schema 20, 30, 37 and 38 inputs, ending
+at schema 39. The [machine-readable record](recurring-template-editor.json)
+keeps these measured scopes distinct from pending images and real installations.
 
 ## Remaining delivery gates
 

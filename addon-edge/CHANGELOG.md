@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.106
+
+- Edit the current title, instructions and priority of recurring tasks from Tasks.
+- Use revised content for later ordinary generation while keeping every existing task snapshot unchanged.
+- Retain independent drafts, review concurrent changes explicitly and recover the original save without repeating it.
+- Retain schema 39, material identities and all task, stock and Points history.
+
 ## 0.0.0-edge.105
 
 - Let Refresh product details recover current Inventory before rereading the selected product after an unavailable catalog read.
