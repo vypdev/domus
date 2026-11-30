@@ -81,8 +81,11 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       // A second ordinary browser writer changes the same current definition.
       const peer = await context.newPage();
       try {
-        await peer.goto(base(mode) + '/#tasks'); await peer.getByLabel('Language', {exact: true}).selectOption(locale);
+        await peer.goto(base(mode) + '/#tasks');
         const peerTasks = peer.locator('domus-tasks');
+        await expect(peerTasks.locator('.task-link').first()).toBeVisible();
+        await peer.getByLabel('Language', {exact: true}).selectOption(locale);
+        await expect(peerTasks).toHaveAttribute('lang', locale);
         await activate(peerTasks.locator('.task-link').filter({hasText: 'QA154 Fixed <b>old</b>'}).first());
         const other = peerTasks.locator('domus-task-template');
         await activate(other.getByRole('button', {name: t('Edit template', 'Editar plantilla'), exact: true}));
@@ -137,7 +140,14 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       expect(relativeWork.find((item: {occurrence_id: string}) => item.occurrence_id !== oldRelative.occurrence_id)).toMatchObject({title: 'QA154 Relative later', definition_revision: 2});
       const completed = await read('/occurrences/' + oldRelative.occurrence_id); expect(completed.work.definition_snapshot.content.title).toBe('QA154 Relative original');
       expect((await request.post(origin(mode) + '/__fixture__/operator', {data: {action: 'restart'}})).ok()).toBe(true);
-      await activate(tasks.getByRole('button', {name: t('Refresh tasks', 'Actualizar tareas'), exact: true}));
+      await page.reload();
+      if (mode === 'standalone') {
+        await page.getByRole('button', {name: 'Sign in with Home Assistant', exact: true}).click();
+        await page.getByRole('link', {name: 'Continue as fixture user', exact: true}).click();
+      }
+      await page.getByRole('link', {name: /^(Tasks|Tareas)$/u}).click();
+      await expect(tasks.locator('.task-link').first()).toBeVisible();
+      await page.getByLabel('Language', {exact: true}).selectOption(locale);
       expect((await read('/definitions/' + fixed + '/template')).definition.revision).toBe(3);
       expect((await read('/definitions/' + relative + '/template')).definition.revision).toBe(2);
       await info.attach('recurring-template-facts', {body: JSON.stringify({mode, locale, fixed, relative, oldFixed: oldFixed.length,
