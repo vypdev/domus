@@ -1,6 +1,6 @@
 /** In-memory field intent only; TaskController owns identity, reads and durable commands. */
 import {nextRevision} from '../domain/administration';
-import {taskText, TASK_TEXT_LIMITS} from '../domain/tasks';
+import {sameTaskTemplateValues, taskText, TASK_TEXT_LIMITS} from '../domain/tasks';
 import type {TaskDefinitionCommand, TaskPriority, TaskTemplate} from '../domain/tasks';
 import type {TaskView} from './task-controller';
 
@@ -52,7 +52,7 @@ export class TaskTemplateDrafts {
     return this.view?.busy !== false || this.view.records === null
       || this.view.records.some(record => record.stage === 'prepared' || record.stage === 'uncertain');
   }
-  get conflict(): boolean {return !!this.draft && this.draft.baseline.revision !== this.current!.revision;}
+  get conflict(): boolean {return !!this.draft && !sameTaskTemplateValues(this.draft.baseline, this.current!);}
   get exhausted(): boolean {
     if (!this.current) return false;
     try {nextRevision(this.current.revision); return false;} catch {return true;}

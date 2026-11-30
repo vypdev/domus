@@ -1,6 +1,6 @@
 /** Task workflows coordinate current identity, durable original intents and server-owned actions. */
 import {JournalError} from '../domain/journal';
-import {isCategoryCommand, taskCommand, taskIdentifier} from '../domain/tasks';
+import {isCategoryCommand, sameTaskTemplateValues, taskCommand, taskIdentifier} from '../domain/tasks';
 import type {TaskAccess, TaskCommand, TaskDetail, TaskMaterialUsage, TaskPage, TaskPriority, TaskProgressTarget, TaskScheduleDraft, TaskMaterialHistory, TaskTemplate, TaskDefinitionCommand} from '../domain/tasks';
 import {EntryReadError} from './ports';
 import type {Revision} from '../domain/administration';
@@ -228,6 +228,10 @@ export class TaskController {
           await this.facts(generation, command.occurrenceId);
         }
         return;
+      }
+      if (command.action === 'task.definition.update'
+          && (prior.template === null || !sameTaskTemplateValues(prior.template, this.state.template!))) {
+        this.update({notice: 'conflict'}); return;
       }
       if (this.state.records === null) {this.update({notice: 'journal_unavailable'}); return;}
       if (this.state.records.some(item => item.stage === 'prepared' || item.stage === 'uncertain')) {this.update({notice: 'previous_request_unresolved'}); return;}

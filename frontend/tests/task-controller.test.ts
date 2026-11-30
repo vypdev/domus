@@ -72,6 +72,21 @@ test('C07 an after-read conflict obtains current facts without implicit replay',
   await f.controller.updateTemplate(f.command);
   expect(f.controller.view.template?.title).toBe('Competing'); expect(f.server.send).toHaveBeenCalledOnce();
 });
+test.each([{title: 'Restored title'}, {description: 'Restored instructions'}, {priority: 'low' as const}])(
+  'C09 preflight rejects same-revision restored content before allocating an original %j', async patch => {
+    const f = await templateFixture(); f.server.template.mockReturnValue(read({...f.template, ...patch}));
+    await f.controller.updateTemplate(f.command);
+    expect(f.controller.view.notice).toBe('conflict'); expect(f.server.send).not.toHaveBeenCalled();
+    expect(f.entropy.requestKey).not.toHaveBeenCalled(); expect(f.controller.view.records).toEqual([]);
+  });
+test('C09 an unavailable prior template cannot authorize an old submitted intent after its read recovers', async () => {
+  const f = await templateFixture();
+  f.server.template.mockImplementationOnce(() => ({result: Promise.reject(new EntryReadError('unavailable')), cancel: vi.fn()}));
+  await f.controller.refreshTemplate(); expect(f.controller.view.template).toBeNull();
+  await f.controller.updateTemplate(f.command);
+  expect(f.controller.view.notice).toBe('conflict'); expect(f.server.send).not.toHaveBeenCalled();
+  expect(f.entropy.requestKey).not.toHaveBeenCalled(); expect(f.controller.view.template).toEqual(f.template);
+});
 test.each([{recurring: false}, {canManage: false}, {state: 'archived' as const}, {definitionId: 'other'}, {state: 'active' as const}, {tags: ['Changed']}])(
   'C29 current eligibility/hidden values reject the stale intent %j', async patch => {
     const f = await templateFixture(); f.server.template.mockReturnValue(read({...f.template, ...patch}));

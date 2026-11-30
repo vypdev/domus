@@ -53,6 +53,17 @@ test('C07 a description and priority edit survives review without replacing its 
   model.bind(view(changed)); model.requestReview(); model.bind(view({...changed}));
   expect(model.prepare()?.payload).toMatchObject({title: 'Their title', description: 'Mine', priority: 'low'});
 });
+test.each([{title: 'Restored title'}, {description: 'Restored instructions'}, {priority: 'high' as const},
+  {tags: ['Restored']}, {state: 'active' as const}])('C09 same-revision restored values require deliberate review %j', patch => {
+  const model = fixture(); model.edit('title', 'My retained title');
+  const restored = {...original, ...patch}; model.bind(view(restored));
+  expect(model.conflict).toBe(true); expect(model.prepare()).toBeNull();
+  expect(model.draft?.title).toBe('My retained title');
+  expect(model.requestReview()).toBe(true); model.bind(view({...restored}));
+  expect(model.conflict).toBe(false);
+  expect(model.prepare()?.payload).toMatchObject({expected_revision: restored.revision, title: 'My retained title',
+    description: restored.description, priority: restored.priority, tags: restored.tags, state: restored.state});
+});
 test('C11/C12 late review cannot rebase newer typing, a different selection or an unavailable read', () => {
   const model = fixture(); model.edit('title', 'Mine'); model.requestReview(); model.edit('title', 'Newer');
   const changed = {...original, revision: revisionValue('9007199254740994')};

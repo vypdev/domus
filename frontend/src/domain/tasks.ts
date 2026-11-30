@@ -101,6 +101,10 @@ export interface TaskTemplate {
   readonly tags: readonly string[]; readonly state: TaskDefinitionState;
   readonly recurring: boolean; readonly canManage: boolean;
 }
+export function sameTaskTemplateValues(left: TaskTemplate, right: TaskTemplate): boolean {
+  return JSON.stringify([left.definitionId, left.householdId, left.revision, left.title, left.description, left.priority, left.tags, left.state])
+    === JSON.stringify([right.definitionId, right.householdId, right.revision, right.title, right.description, right.priority, right.tags, right.state]);
+}
 export type TaskDefinitionCommand = Readonly<{action: 'task.definition.update'; definitionId: string;
   payload: Readonly<{expected_revision: Revision; title: string; description: string; priority: TaskPriority;
     tags: readonly string[]; state: TaskDefinitionState}>}>;

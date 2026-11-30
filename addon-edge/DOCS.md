@@ -3,6 +3,16 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
+Edge.107 lets task managers edit a recurring task's current title, instructions
+and priority from **Tasks / Tareas**. Changes apply to work generated later;
+every existing task keeps its saved content, including future tasks. A competing
+change or restored content requires explicit review, even when its revision number
+is unchanged. Your entered fields stay available. Check an unconfirmed original
+save before another write; read recovery never repeats it automatically.
+This candidate retains schema 39 and existing task, material and Points history.
+Rolling application code back does not undo committed template edits or work
+already generated. Keep the prior compatible application and its cold data copy.
+
 Edge.105 retains schema 39 and optional **Product details / Detalles del producto**.
 Inventory managers can edit Brand (160 Unicode codepoints on one line) and
 Description (1,000 codepoints with line breaks and tabs), or clear either field.
