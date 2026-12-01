@@ -328,9 +328,10 @@ jobs:
       DOMUS_IMAGE_PREFIX: domus-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
       # Platform manifests from the immutable Core 2026.10.4 index.
       DOMUS_HA_CORE_IMAGE: ghcr.io/home-assistant/home-assistant@${{ matrix.core_digest }}
-    # The emulated amd64 campaign reached its last of 130 browser cases at 45m.
-    # Keep every test deadline and zero retries; budget the complete image job.
-    timeout-minutes: 55
+    # Emulated amd64 needs ~33m for image builds and 80 container checks, then
+    # the complete 138-journey browser inventory, its host lock and cleanup.
+    # Keep every per-test deadline and zero retries unchanged.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7.0.1
         with:
