@@ -72,8 +72,18 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
         await activate(save);expect((await response).status()).toBe(status);
         expect((await fresh).status()).toBe(200);await expect(refresh).toBeEnabled();
       };
-      const open=async(name:string)=>activate(stock.getByRole('article',{name,exact:true})
-        .getByRole('button',{name:text('Product details','Detalles del producto'),exact:true}));
+      const open=async(name:string)=>{
+        const product=products.find(item=>item.name===name)!;
+        const read=page.waitForResponse(item=>item.url()===base+'api/v1/inventory/products/'
+          +product.product_id+'/metadata'&&item.request().method()==='GET');
+        await activate(stock.getByRole('article',{name,exact:true})
+          .getByRole('button',{name:text('Product details','Detalles del producto'),exact:true}));
+        expect((await read).status()).toBe(200);
+        // A retained draft is visible before its fresh read finishes. Finish that
+        // read before the second writer advances the revision tested below.
+        await expect(editor.locator('section')).toHaveAttribute('aria-busy','false');
+        await expect(editor.getByRole('heading',{name,exact:true})).toBeVisible();
+      };
       await open('QA metadata soap');await expect(brand).toHaveValue('');await expect(description).toHaveValue('');
       await expect(save).toBeDisabled();expect(reads).toEqual([details]);
       // Correctable supplementary values exceed the product limit without DOM clipping.

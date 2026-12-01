@@ -208,7 +208,7 @@ function purchase(value: unknown): Purchase {
   check(stockUnits(purchased) === stockUnits(received) + stockUnits(remaining) + stockUnits(cancelled));
   check(cancelled === '0' || remaining === '0');
   check(stockUnits(pendingStock) <= stockUnits(received));
-  check(productId !== null || (unit === 'piece' && pendingStock === '0'));
+  check(productId !== null || pendingStock === '0');
   check(unit !== 'piece' || [purchased, received, remaining, pendingStock, cancelled].every(amount => !amount.includes('.')));
   return {id:identifier(row.purchase_id), productId, name:text(row.name, 160), unit, purchased, received, remaining,
     pendingStock, cancelled, revision:revisionValue(row.revision), ...attribution(row)};
@@ -310,7 +310,7 @@ function shoppingItem(value: unknown): ShoppingItem {
   const manual = shoppingAmount(row.manual, unit), total = shoppingAmount(row.total, unit);
   const author = extraAttribution(row.attribution);
   check(stockUnits(total) === stockUnits(pantry) + stockUnits(tasks) + stockUnits(manual));
-  check(productId === null ? extraId !== null && author !== null && unit === 'piece'
+  check(productId === null ? extraId !== null && author !== null
     && pantry === '0' && tasks === '0' && manual !== '0' : extraId === null && author === null);
   return {productId, extraId, name:text(row.name, 160), unit, pantry, tasks, manual, total, attribution:author};
 }
@@ -341,7 +341,7 @@ function shoppingAttention(value: unknown): ShoppingAttention {
     const row = fields(value, ['product_id', 'extra_id', 'name', 'base_unit', 'total'], []);
     const productId = nullableId(row.product_id), extraId = nullableId(row.extra_id);
     const unit = choice(row.base_unit, BASE_UNITS), total = shoppingAmount(row.total, unit);
-    check(total !== '0' && (productId === null ? extraId !== null && unit === 'piece' : extraId === null));
+    check(total !== '0' && (productId === null ? extraId !== null : extraId === null));
     return {productId, extraId, unit, total, name:text(row.name, 160)};
   });
   check(new Set(items.map(shoppingItemKey)).size === items.length);

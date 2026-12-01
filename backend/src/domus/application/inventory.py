@@ -225,15 +225,32 @@ def _shopping_quantity(quantity: MaterialQuantity, unit: BaseUnit) -> int:
     return stock_units(quantity)
 
 
+def _shopping_unit(supplied: BaseUnit | None, *, stored: BaseUnit | None = None) -> BaseUnit:
+    if supplied is not None and (
+        not isinstance(supplied, BaseUnit) or (stored is not None and supplied is not stored)
+    ):
+        raise InvalidInput("invalid_inventory_unit")
+    return stored if stored is not None else supplied if supplied is not None else BaseUnit.PIECE
+
+
 def _shopping_item(
-    product_id: str | None, name: str | None, quantity: MaterialQuantity
+    product_id: str | None,
+    name: str | None,
+    quantity: MaterialQuantity,
+    base_unit: BaseUnit | None = None,
 ) -> JsonDocument:
     if (product_id is None) == (name is None):
         raise InvalidInput("invalid_shopping_item")
     if name is not None:
         validate_task_text(name, 160, required=True)
+    _shopping_unit(base_unit)
     return JsonDocument.from_value(
-        {"product_id": product_id, "name": name, "quantity": quantity.value}
+        {
+            "product_id": product_id,
+            "name": name,
+            "quantity": quantity.value,
+            **({} if base_unit is None else {"base_unit": base_unit.value}),
+        }
     )
 
 
@@ -746,17 +763,22 @@ class InventoryCommands:
         product_id: str | None,
         name: str | None,
         quantity: MaterialQuantity,
+        *,
+        base_unit: BaseUnit | None = None,
     ) -> str:
         home = self.household_id
         if product_id is not None:
             product = self._product(unit.inventory, product_id)
-            label, base_unit = product.name, product.base_unit
+            label, effective_unit = (
+                product.name,
+                _shopping_unit(base_unit, stored=product.base_unit),
+            )
             if unit.shopping.outstanding(home, product_id):
                 raise Conflict("shopping_purchase_open")
         else:
             assert name is not None
-            label, base_unit = name, BaseUnit.PIECE
-        purchased = _shopping_quantity(quantity, base_unit)
+            label, effective_unit = name, _shopping_unit(base_unit)
+        purchased = _shopping_quantity(quantity, effective_unit)
         purchase_id = self.identifiers.new()
         unit.shopping.add_purchase(
             home,
@@ -764,7 +786,7 @@ class InventoryCommands:
                 purchase_id,
                 product_id,
                 label,
-                base_unit,
+                effective_unit,
                 purchased,
                 0,
                 0,
@@ -776,13 +798,19 @@ class InventoryCommands:
         return purchase_id
 
     def purchase(
-        self, key: str, product_id: str | None, name: str | None, quantity: MaterialQuantity
+        self,
+        key: str,
+        product_id: str | None,
+        name: str | None,
+        quantity: MaterialQuantity,
+        *,
+        base_unit: BaseUnit | None = None,
     ) -> Receipt:
-        payload = _shopping_item(product_id, name, quantity)
+        payload = _shopping_item(product_id, name, quantity, base_unit)
 
         def apply(unit: UnitOfWork, member: str, _command: CommandKey) -> JsonDocument:
             purchase_id = self._record_purchase(
-                unit, member, self.clock.now(), product_id, name, quantity
+                unit, member, self.clock.now(), product_id, name, quantity, base_unit=base_unit
             )
             return JsonDocument.from_value({"purchase_id": purchase_id})
 
@@ -796,6 +824,8 @@ class InventoryCommands:
             raise InvalidInput("invalid_shopping_session")
         if any((product is None) == (extra is None) for product, extra in selected):
             raise InvalidInput("invalid_shopping_item")
+        for item in items:
+            _shopping_unit(item.base_unit)
         payload = JsonDocument.from_value(
             {
                 "items": [
@@ -803,6 +833,7 @@ class InventoryCommands:
                         "product_id": item.product_id,
                         "extra_id": item.extra_id,
                         "quantity": item.quantity.value,
+                        **({} if item.base_unit is None else {"base_unit": item.base_unit.value}),
                     }
                     for item in items
                 ],
@@ -816,6 +847,7 @@ class InventoryCommands:
             purchase_ids = []
             for item in items:
                 name = None
+                base_unit = item.base_unit
                 if item.extra_id is not None:
                     extra = unit.shopping.extra(home, item.extra_id)
                     if extra is None or extra.product_id is not None:
@@ -823,9 +855,16 @@ class InventoryCommands:
                     if extra.cleared_at is not None:
                         raise Conflict("shopping_extra_cleared")
                     name = extra.name
+                    base_unit = _shopping_unit(item.base_unit, stored=extra.base_unit)
                 purchase_ids.append(
                     self._record_purchase(
-                        unit, member, session.created_at, item.product_id, name, item.quantity
+                        unit,
+                        member,
+                        session.created_at,
+                        item.product_id,
+                        name,
+                        item.quantity,
+                        base_unit=base_unit,
                     )
                 )
             unit.shopping.add_session(home, session, tuple(purchase_ids))
@@ -847,8 +886,9 @@ class InventoryCommands:
         quantity: MaterialQuantity,
         *,
         annotation: ShoppingAnnotation | None = None,
+        base_unit: BaseUnit | None = None,
     ) -> Receipt:
-        payload = _shopping_item(product_id, name, quantity)
+        payload = _shopping_item(product_id, name, quantity, base_unit)
         if annotation is not None:
             if not isinstance(annotation, ShoppingAnnotation):
                 raise InvalidInput("invalid_shopping_annotation")
@@ -860,16 +900,19 @@ class InventoryCommands:
         def apply(unit: UnitOfWork, member: str, _command: CommandKey) -> JsonDocument:
             if product_id is None:
                 assert name is not None
-                label, base_unit = name, BaseUnit.PIECE
+                label, effective_unit = name, _shopping_unit(base_unit)
             else:
                 product = self._product(unit.inventory, product_id)
-                label, base_unit = product.name, product.base_unit
+                label, effective_unit = (
+                    product.name,
+                    _shopping_unit(base_unit, stored=product.base_unit),
+                )
             extra = ShoppingExtra(
                 self.identifiers.new(),
                 product_id,
                 label,
-                base_unit,
-                _shopping_quantity(quantity, base_unit),
+                effective_unit,
+                _shopping_quantity(quantity, effective_unit),
                 member,
                 self.clock.now(),
                 annotation=effective_annotation,

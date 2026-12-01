@@ -124,7 +124,7 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
     const free=shared.getByRole('listitem').filter({has:page.getByText('QA maximum note',{exact:true})});
     await expect(free.locator('.manual-note')).toHaveText('😀'.repeat(1000));
     expect(posts).toHaveLength(3);
-    expect(posts[2]).toEqual({action:'shopping.add-extra',product_id:null,name:'QA maximum note',quantity:'1',note:'😀'.repeat(1000),priority:'normal'});
+    expect(posts[2]).toEqual({action:'shopping.add-extra',product_id:null,name:'QA maximum note',quantity:'1',base_unit:'piece',note:'😀'.repeat(1000),priority:'normal'});
     expect(external).toEqual([]);expect(errors).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({path:info.outputPath('shopping-annotations-'+locale+'.png'),fullPage:true});
@@ -231,7 +231,7 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       await untracked.pressSequentially(full+'X');const buy=shopping.getByRole('button',{name:text('Record purchase','Registrar compra'),exact:true});
       await activate(buy);await expect(untracked).toHaveAttribute('aria-invalid','true');await expect(untracked).toHaveValue(full+'X');expect(posts).toHaveLength(4);
       await untracked.fill('');await untracked.pressSequentially(full);await activate(buy);await expect(untracked).toHaveValue('');
-      expect(posts[4]).toEqual({action:'shopping.purchase',product_id:null,name:full,quantity:'2'});
+      expect(posts[4]).toEqual({action:'shopping.purchase',product_id:null,name:full,quantity:'2',base_unit:'piece'});
       await checkLayout();
       await activate(tabs.getByRole('link',{name:text('Family','Familia'),exact:true}));
       const rewards=page.locator('domus-rewards');

@@ -58,6 +58,11 @@ def previous_image(request):
             "2263646e179b493c7792b0e1e6378c9be3d7dfec",
             "0.0.0-edge.98",
         ),
+        "schema39": (
+            "DOMUS_SCHEMA39_IMAGE",
+            "3c872e3b41dcfe1523d4845d38afa136b8cb2c51",
+            "0.0.0-edge.110",
+        ),
         "schema36": (
             "DOMUS_SCHEMA36_IMAGE",
             "31553dda1f3782b916c16b13818154cdc66ec520",
@@ -183,7 +188,7 @@ def protected_compatible_pair(previous_image, volume, schema, *, capture):
 @pytest.mark.parametrize("restore_runtime", ["native", "standalone"], indirect=True)
 @pytest.mark.parametrize(
     "previous_image",
-    ["edge2", "edge3", "edge5", "schema8", "schema36", "schema37", "schema38"],
+    ["edge2", "edge3", "edge5", "schema8", "schema36", "schema37", "schema38", "schema39"],
     indirect=True,
 )
 def test_actual_older_image_refuses_selected_generation_without_changing_any_file(
@@ -222,11 +227,12 @@ def test_actual_older_image_refuses_selected_generation_without_changing_any_fil
         ("schema36", 36),
         ("schema37", 37),
         ("schema38", 38),
+        ("schema39", 39),
     ],
     indirect=["previous_image"],
 )
 def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot(
-    image, previous_image, data_volume, old_schema, expected_schema=39
+    image, previous_image, data_volume, old_schema, expected_schema=40
 ):
     old = "domus-upgrade-old-" + uuid.uuid4().hex
     new = "domus-upgrade-new-" + uuid.uuid4().hex
@@ -280,7 +286,7 @@ def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot
         assert checkpoint["snapshot"]["schema_version"] == old_schema
         instance_id = checkpoint["snapshot"]["instance_id"]
         stopped(old)
-        if old_schema in (35, 36, 37):
+        if old_schema in (35, 36, 37, 38, 39):
             protected_compatible_pair(previous_image, data_volume, old_schema, capture=True)
         result = docker(
             "run",
@@ -337,7 +343,7 @@ def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot
         stopped(new)
         # Even without generation selection, the older image must refuse the future schema.
         refuse_old_image(image, previous_image, data_volume)
-        if old_schema in (35, 36, 37):
+        if old_schema in (35, 36, 37, 38, 39):
             protected_compatible_pair(previous_image, data_volume, old_schema, capture=False)
         successful(
             console(

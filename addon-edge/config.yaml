@@ -1,5 +1,5 @@
 name: Domus Edge
-version: "0.0.0-edge.110"
+version: "0.0.0-edge.112"
 slug: domus_edge
 description: Development preview of the local Domus household application
 url: https://github.com/vypdev/domus
@@ -24,6 +24,7 @@ breaking_versions:
   - "0.0.0-edge.73"
   - "0.0.0-edge.96"
   - "0.0.0-edge.99"
+  - "0.0.0-edge.111"
 init: true
 timeout: 30
 backup: cold

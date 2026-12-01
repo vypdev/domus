@@ -147,6 +147,45 @@ SHOPPING_RECEIPT_RETURN_STATEMENTS = (
 )
 
 
+# Keep the historical declarations above intact for old-schema inspection.
+# Rebuild exactly these two tables; column order, defaults, references and indexes
+# are shared with their historical declarations, including cancellation/notes.
+_PURCHASE_COLUMNS = (
+    "position,household_id,purchase_id,product_id,name,base_unit,purchased,received,"
+    "settled,revision,member_id,created_at,cancelled"
+)
+_EXTRA_COLUMNS = (
+    "position,household_id,extra_id,product_id,name,base_unit,quantity,member_id,"
+    "created_at,cleared_by,cleared_at,note,priority"
+)
+SHOPPING_UNIT_STATEMENTS = (
+    SHOPPING_STATEMENTS[0]
+    .replace("CREATE TABLE shopping_purchases(", "CREATE TABLE shopping_purchases_units(")
+    .replace("(base_unit='piece' AND settled=received)", "settled=received"),
+    SHOPPING_CANCELLATION_STATEMENTS[0].replace(
+        "ALTER TABLE shopping_purchases ", "ALTER TABLE shopping_purchases_units "
+    ),
+    f"INSERT INTO shopping_purchases_units({_PURCHASE_COLUMNS}) "
+    f"SELECT {_PURCHASE_COLUMNS} FROM shopping_purchases",
+    "DROP TABLE shopping_purchases",
+    "ALTER TABLE shopping_purchases_units RENAME TO shopping_purchases",
+    SHOPPING_CANCELLATION_STATEMENTS[2],
+    SHOPPING_STATEMENTS[2],
+    SHOPPING_EXTRA_STATEMENTS[0]
+    .replace("CREATE TABLE shopping_extras(", "CREATE TABLE shopping_extras_units(")
+    .replace("CHECK(product_id IS NOT NULL OR base_unit='piece'), ", ""),
+    *(
+        statement.replace("ALTER TABLE shopping_extras ", "ALTER TABLE shopping_extras_units ")
+        for statement in SHOPPING_ANNOTATION_STATEMENTS
+    ),
+    f"INSERT INTO shopping_extras_units({_EXTRA_COLUMNS}) "
+    f"SELECT {_EXTRA_COLUMNS} FROM shopping_extras",
+    "DROP TABLE shopping_extras",
+    "ALTER TABLE shopping_extras_units RENAME TO shopping_extras",
+    SHOPPING_EXTRA_STATEMENTS[1],
+)
+
+
 def _session(row: sqlite3.Row, *, has_store: bool = True) -> PurchaseSession:
     return PurchaseSession(
         row["session_id"],
@@ -471,6 +510,12 @@ def verify_shopping_sessions(connection: sqlite3.Connection, *, has_store: bool 
             for item in items
         ):
             raise StorageFailure("invalid_shopping_records")
+
+
+def verify_legacy_shopping_units(connection: sqlite3.Connection) -> None:
+    """Validate whole pieces after integrity checked the intact old SQL constraints."""
+    verify_shopping_records(connection, version=39)
+    verify_shopping_extras(connection)
 
 
 def verify_shopping_extras(connection: sqlite3.Connection, *, has_annotations: bool = True) -> None:

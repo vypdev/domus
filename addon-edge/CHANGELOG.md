@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.0-edge.112
+
+- Show the original name and piece amount when recovering an older free-text Shopping request.
+- Preserve the exact saved request and recover its original result without another write.
+- Retain schema 40 and all Shopping, stock, task and original-operation history.
+
+## 0.0.0-edge.111
+
+- Record exact free-text Shopping amounts in pieces, grams or millilitres, with exact kg/litre input scales.
+- Preserve unit, note, priority and entered drafts through validation and original-request recovery.
+- Keep session units immutable and partial untracked receipts separate from Inventory stock.
+- Migrate genuine previous/schema20 data atomically to schema40; retain the prior application with its compatible cold data for rollback.
+
 ## 0.0.0-edge.110
 
 - Retire an uncertain template-save message when lost management access removes its protected recovery request.

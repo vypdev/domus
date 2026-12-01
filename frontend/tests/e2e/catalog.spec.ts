@@ -163,10 +163,12 @@ for (const example of ['default','reader','read-only','uncertain','rejected','lo
       else if(example==='uncertain'){await expect(priority).toBeDisabled();await expect(note).toBeDisabled();}
       else{await expect(priority).toBeEnabled();await expect(note).toBeEnabled();}
       if(!['reader','read-only'].includes(example)){
-        const labelFont=await shared.locator('vyp-ha-select [part="label"]').evaluate(element=>getComputedStyle(element).fontFamily);
         const noteFont=await note.evaluate(element=>getComputedStyle(element).fontFamily);
-        expect(labelFont).toMatch(/system-ui|sans-serif/u);
-        expect(labelFont).toBe(noteFont);
+        for(const selector of ['#shopping-extra-priority','#shopping-extra-unit']) {
+          const labelFont=await shared.locator(selector+' [part="label"]').evaluate(element=>getComputedStyle(element).fontFamily);
+          expect(labelFont).toMatch(/system-ui|sans-serif/u);
+          expect(labelFont).toBe(noteFont);
+        }
       }
       if(example==='empty')await expect(shared.locator('.manual-annotation')).toHaveCount(0);
       else{
@@ -208,7 +210,7 @@ test('shopping catalog keyboard selection submits the exact priority and entered
   const save=shared.getByRole('button',{name:'Add manual extra',exact:true});
   await save.focus();await page.keyboard.press('Enter');
   await expect.poll(()=>page.evaluate(()=>(window as unknown as {shoppingIntents:unknown[]}).shoppingIntents)).toEqual([
-    {type:'submit',command:{action:'shopping.add-extra',product_id:null,name:'Fictional keyboard tea',quantity:'2',note:'First\nSecond\t😀',priority:'urgent'}},
+    {type:'submit',command:{action:'shopping.add-extra',product_id:null,name:'Fictional keyboard tea',quantity:'2',base_unit:'piece',note:'First\nSecond\t😀',priority:'urgent'}},
   ]);
 });
 
@@ -247,7 +249,7 @@ test.describe('shopping mobile catalog',()=>{
       await note.fill('Touch\n\t😀');await note.press('Enter');await expect(error).toHaveCount(0);
       await save.tap();
       await expect.poll(()=>page.evaluate(()=>(window as unknown as {shoppingIntents:unknown[]}).shoppingIntents)).toEqual([
-        {type:'submit',command:{action:'shopping.add-extra',product_id:null,name:'Fictional touch tea',quantity:'1',note:'Touch\n\t😀\n',priority:'high'}},
+        {type:'submit',command:{action:'shopping.add-extra',product_id:null,name:'Fictional touch tea',quantity:'1',base_unit:'piece',note:'Touch\n\t😀\n',priority:'high'}},
       ]);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await page.screenshot({path:`test-results/shopping-${locale}-390-${colorScheme}.png`,fullPage:true});

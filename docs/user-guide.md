@@ -350,8 +350,12 @@ Tasks and manual extras. Choose **Show shopping sources** to see the Task
 material plans, matched reservations, available stock and incoming purchases
 that affect the total. Task information appears for members who can read Tasks.
 
-With shopping request access, add a Pantry product in its base unit or enter a
-name and a whole number of pieces. Free-text requests stay separate even when
+With shopping request access, add a Pantry product in its saved base unit or enter a
+free-text name, amount and **Unit for this amount**. Choose pieces, grams, kilograms,
+millilitres or litres. Pieces must be whole. Grams and millilitres allow six decimal
+places; kilograms and litres allow nine and convert exactly to grams or millilitres.
+Use a decimal point or comma, without grouping separators. An amount that is too
+small or too precise is rejected; nothing is rounded. Free-text requests stay separate even when
 their names match a Pantry product. A shopping manager can clear an untracked
 extra from the list or a tracked extra from its source details. Changes to
 stock, reservations and purchases recalculate automatic needs. Extras stay on
@@ -371,13 +375,20 @@ before making another one. Checking an earlier result does not clear an
 unrelated draft. In Spanish the fields are **Nota (opcional)** and **Prioridad**,
 with Baja, Normal, Alta and Urgente as the choices.
 
+In Spanish, choose **Unidad de esta cantidad**: unidades, gramos, kilogramos,
+mililitros or litros. Lists, purchases and receipts show the saved canonical unit
+(unidades, gramos or mililitros). After an uncertain response, **Original request**
+or **Solicitud original** identifies the original name and canonical amount to check.
+
 ### Purchase sessions
 
 In the shared shopping list, a shopping manager can choose **Add to purchase
 session** on two to sixteen different items. Review the quantities you actually
 bought, enter a name in **Store (optional)** if known, and choose
 **Record purchase session**. Tracked quantities use each
-product's base unit. Untracked extras use whole pieces. If any selected
+product's base unit. Untracked extras keep the unit of their original request;
+enter session amounts in the unit shown beside each item. Buying does not clear or
+partially rewrite the manual request. If any selected
 tracked product already has an open purchase, review that purchase and adjust
 the selection before saving the session again.
 
@@ -396,8 +407,8 @@ If the session response is lost, choose **Check original operation** and then
 
 In **Shopping**, choose **Show purchases**. With shopping
 management access, select a Pantry product or enter an untracked item and record
-the quantity bought. Tracked purchases use the product's base unit. Untracked
-items use whole pieces. A product can have one open purchase while some units
+the quantity bought. Tracked purchases keep the product's saved base unit. Untracked
+items have the same unit choices and precision rules as free-text requests. A product can have one open purchase while some units
 are still due or awaiting Pantry posting. The amount still to buy for Pantry
 accounts for those incoming units.
 

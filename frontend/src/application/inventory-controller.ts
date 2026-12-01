@@ -97,6 +97,8 @@ export interface InventoryState {
   readonly shoppingSources?: ShoppingSources | null;
   readonly shoppingFocus?: {readonly key: string; readonly found: boolean};
   readonly pending: boolean;
+  /** Current-authority display only; never a replacement for the stored original. */
+  readonly pendingShoppingOriginal?: Readonly<{name: string; quantity: string; unit: BaseUnit}>;
   readonly busy: boolean;
   readonly result: InventoryResult | null;
   /** Generic in-memory wording only; denial still retires every private result field. */
@@ -437,7 +439,15 @@ export class InventoryController {
   }
 
   private set(patch: Partial<InventoryState>): void {
-    this.view = {...this.view!, ...patch};
+    const {pendingShoppingOriginal: _retired, ...state} = {...this.view!, ...patch};
+    const command = this.request?.command;
+    // A denied, retained-only or readonly view cannot expose this private proof.
+    this.view = state.pending && !state.scope.readOnly && !state.accessDenied && command !== undefined
+      && (command.action === 'shopping.purchase' || command.action === 'shopping.add-extra')
+      && command.product_id === null
+      && mayWrite(state.report, command.action, state.retainedReport != null)
+      ? {...state, pendingShoppingOriginal:{name:command.name!,quantity:command.quantity,unit:command.base_unit ?? 'piece'}}
+      : state;
     this.publish(this.view);
   }
 

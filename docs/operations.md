@@ -207,6 +207,29 @@ current history before recording a new trip.
 
 ## Shopping purchases and receipts
 
+Schema 40 widens only the Shopping unit constraints for untracked purchases and
+manual extras. Canonical units are `piece`, `gram` and `millilitre`. Existing piece
+records, all original columns, ordering, notes, priorities, receipt payloads and
+Inventory effects retain their values. Genuine schema-39 and schema-20 inputs
+exercise migration. Historical SQL and record integrity are checked before widening;
+both table rebuilds, indexes and the version change commit atomically. A forged
+current version on historical SQL is rejected before adopting it.
+
+`shopping.purchase`, `shopping.add-extra` and individual `shopping.record-session`
+selections accept an optional non-null `base_unit`. Omission retains the legacy
+fingerprint and derives the authoritative saved product/extra unit, or pieces for
+a new free-text item. Explicit presence is part of the command identity, even for
+`piece`. Reuse the exact original payload and key after an uncertain result. An
+explicit unit cannot override the saved product or selected-extra unit. Kilograms
+and litres are exact UI input scales, never accepted API base units.
+
+An old client retains an unsupported unit-bearing pending packet and blocks new
+writes; re-upgrade and check the original with current permissions. Schema-39
+applications refuse schema 40. For rollback, restore the protected cold pre-upgrade
+data together with its compatible application; never relabel or downgrade current
+data. See [the unit qualification](evidence/shopping-free-text-units-qualification.md)
+for source, image, installed Edge and rollback results as they become available.
+
 Schema 23 adds household-scoped purchase and physical receipt tables to schema
 22. Migration preserves Pantry stock, replenishment policies, reservations and
 previous operation receipts. Snapshot verification reconciles purchase totals

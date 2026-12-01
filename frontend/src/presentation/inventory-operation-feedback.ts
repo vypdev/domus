@@ -30,10 +30,14 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
   const {result, notice} = view;
   const saved = result !== null && result.kind !== 'rejected' ? result : null;
   const movement = saved?.movement;
+  const original = view.accessDenied || view.report === null || view.scope.readOnly ? undefined : view.pendingShoppingOriginal;
   const message = notice === 'unavailable' && view.report === null
     ? view.accessDenied ? 'inventoryAccessDenied' : 'unavailable'
     : result?.kind === 'rejected'
-    ? result.reason === 'permission_denied' && result.command.action === 'shopping.add-extra'
+    ? result.command.action.startsWith('shopping.') && result.reason === 'invalid_inventory_unit'
+      ? 'shoppingUnitMismatch' : result.command.action.startsWith('shopping.')
+          && (result.reason === 'invalid_material_quantity' || result.reason === 'invalid_material_precision')
+        ? 'shoppingQuantityRejected' : result.reason === 'permission_denied' && result.command.action === 'shopping.add-extra'
       ? 'shoppingRequestDenied' : result.reason === 'permission_denied'
           && (result.command.action === 'shopping.correct-posted-receipt' || result.command.action === 'shopping.return-receipt')
         ? 'shoppingAndStockDenied' : result.reason === 'permission_denied'
@@ -43,6 +47,10 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
     : view.accessDenied ? 'inventoryAccessDenied' : notice;
   return html`${message === null ? nothing : html`<vyp-ha-feedback
       .state=${feedbackState({kind:'notice', tone:'warning', message:text(message === 'unavailable' ? unavailable : message)})}></vyp-ha-feedback>`}
+    ${original === undefined ? nothing : html`<p role="status" style="overflow-wrap:anywhere">
+      ${text('pendingShoppingOriginal')}: ${original.name} ·
+      ${language === 'es' ? original.quantity.replace('.', ',') : original.quantity}
+      ${text(inventoryUnitMessage(original.unit, original.quantity))}</p>`}
     ${view.accessDenied && view.completedMetadataSave ? html`<p role="status">${text('metadataSaveCompletedBeforeAccessLoss')}</p>` : nothing}
     ${view.accessDenied && view.pending ? html`<p role="status">${text('uncertain')}</p>` : nothing}
     ${saved === null ? nothing : html`<p role="status">${text(saved.kind === 'historical'

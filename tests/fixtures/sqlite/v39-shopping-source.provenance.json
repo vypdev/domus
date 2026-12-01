@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 39,
+  "acceptedProducerBase": "cd5f5cf6a26eafbef6bccce72ebe67735464afa9",
+  "runtimeSource": "4986c6b4155bbc280e68e15e38c87e29a09d32ec",
+  "runtimeVersion": "0.0.0-edge.105",
+  "wheelSHA256": "4e0d2eba897a7508360017ac5d4b67bce91a344c2793c303e5ebbc9786fe5412",
+  "all252PythonAnd4UIVerifiedBeforeImport": true,
+  "inputFixture": "tests/fixtures/sqlite/v38-storage-location-source.sql",
+  "inputFixtureSHA256": "ce2c3670f68d503fcec7ad439aca7e77fb01b30d58a502e80c3ba0148d1e9458",
+  "inputProducerSource": "2263646e179b493c7792b0e1e6378c9be3d7dfec",
+  "inputProducerVersion": "0.0.0-edge.98",
+  "fixtureSHA256": "027046335312edab90e143cd29d5468f19c5bd667955131fb536c248e32fe6cf",
+  "oldRowsPreserved": true,
+  "wholeSQLRoundtripExact": true,
+  "integrity": "ok",
+  "foreignKeyViolations": 0,
+  "rows": {
+    "audit": 52,
+    "automation_daily_schedules": 0,
+    "automation_draft_revisions": 0,
+    "automation_rule_controls": 0,
+    "automation_scheduled_runs": 0,
+    "calendar_preferences": 3,
+    "household_policy": 1,
+    "households": 1,
+    "installation": 1,
+    "inventory_barcodes": 0,
+    "inventory_effects": 1,
+    "inventory_locations": 3,
+    "inventory_materials": 7,
+    "inventory_movements": 16,
+    "inventory_product_metadata": 1,
+    "inventory_products": 5,
+    "inventory_replenishment": 1,
+    "inventory_transfers": 4,
+    "member_preferences": 3,
+    "member_presentations": 3,
+    "members": 3,
+    "outbox": 52,
+    "point_allocation_settings": 0,
+    "point_completion_allocations": 1,
+    "points_task_receipts": 0,
+    "receipts": 52,
+    "recovery_requests": 0,
+    "recurrence_frontiers": 0,
+    "recurrence_progress": 0,
+    "recurrence_progress_evidence": 0,
+    "recurrence_relative_closures": 0,
+    "recurrence_relative_inbox": 0,
+    "recurrence_relative_slots": 0,
+    "recurrence_rules": 0,
+    "recurrence_slots": 0,
+    "retained_operations": 0,
+    "reward_funding_changes": 0,
+    "reward_offers": 0,
+    "reward_redemptions": 0,
+    "reward_settings": 0,
+    "reward_spends": 0,
+    "shopping_cancellations": 1,
+    "shopping_extras": 6,
+    "shopping_purchases": 6,
+    "shopping_receipt_corrections": 0,
+    "shopping_receipt_returns": 0,
+    "shopping_receipt_voids": 0,
+    "shopping_receipts": 7,
+    "shopping_session_items": 2,
+    "shopping_sessions": 1,
+    "sqlite_sequence": 2,
+    "task_categories": 0,
+    "task_cycles": 1,
+    "task_definitions": 1,
+    "task_material_intents": 1,
+    "task_missed_occurrence_settings": 0,
+    "task_occurrences": 1,
+    "task_policy": 1
+  },
+  "newOriginals": {
+    "metadata": {
+      "operation": "schema39-shopping-seed-1",
+      "result": {
+        "brand": "QA39 Brand 🧼",
+        "description": "First\r\nSecond\t🧼 <b>literal</b>",
+        "product_id": "schema37-location-capture-1",
+        "revision": "1"
+      }
+    },
+    "clear": {
+      "operation": "schema39-shopping-seed-2",
+      "result": {
+        "brand": "",
+        "description": "First\r\nSecond\t🧼 <b>literal</b>",
+        "product_id": "schema37-location-capture-1",
+        "revision": "2"
+      }
+    },
+    "gramProduct": {
+      "operation": "schema39-shopping-seed-5",
+      "result": {
+        "base_unit": "gram",
+        "name": "QA39 tracked grams",
+        "product_id": "schema39-shopping-seed-3"
+      }
+    },
+    "volumeProduct": {
+      "operation": "schema39-shopping-seed-8",
+      "result": {
+        "base_unit": "millilitre",
+        "name": "QA39 tracked millilitres",
+        "product_id": "schema39-shopping-seed-6"
+      }
+    },
+    "freeExtra": {
+      "operation": "schema39-shopping-seed-10",
+      "result": {
+        "extra_id": "schema39-shopping-seed-9"
+      }
+    },
+    "legacyExtra": {
+      "operation": "schema39-shopping-seed-12",
+      "result": {
+        "extra_id": "schema39-shopping-seed-11"
+      }
+    },
+    "trackedExtra": {
+      "operation": "schema39-shopping-seed-14",
+      "result": {
+        "extra_id": "schema39-shopping-seed-13"
+      }
+    },
+    "freePurchase": {
+      "operation": "schema39-shopping-seed-16",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-15"
+      }
+    },
+    "freeArrival": {
+      "operation": "schema39-shopping-seed-18",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-15",
+        "receipt_id": "schema39-shopping-seed-17"
+      }
+    },
+    "freeCancellation": {
+      "operation": "schema39-shopping-seed-19",
+      "result": {
+        "cancelled": "3",
+        "purchase_id": "schema39-shopping-seed-15",
+        "revision": "3"
+      }
+    },
+    "gramPurchase": {
+      "operation": "schema39-shopping-seed-21",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-20"
+      }
+    },
+    "gramArrival": {
+      "operation": "schema39-shopping-seed-23",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-20",
+        "receipt_id": "schema39-shopping-seed-22"
+      }
+    },
+    "gramPosting": {
+      "operation": "schema39-shopping-seed-25",
+      "result": {
+        "movement_id": "schema39-shopping-seed-24",
+        "purchase_id": "schema39-shopping-seed-20",
+        "receipt_id": "schema39-shopping-seed-22"
+      }
+    },
+    "gramPending": {
+      "operation": "schema39-shopping-seed-27",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-20",
+        "receipt_id": "schema39-shopping-seed-26"
+      }
+    },
+    "volumePurchase": {
+      "operation": "schema39-shopping-seed-29",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-28"
+      }
+    },
+    "volumePending": {
+      "operation": "schema39-shopping-seed-31",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-28",
+        "receipt_id": "schema39-shopping-seed-30"
+      }
+    },
+    "session": {
+      "operation": "schema39-shopping-seed-35",
+      "result": {
+        "purchase_ids": [
+          "schema39-shopping-seed-33",
+          "schema39-shopping-seed-34"
+        ],
+        "session_id": "schema39-shopping-seed-32",
+        "store_name": "QA39 store 🧼"
+      }
+    },
+    "sessionArrival": {
+      "operation": "schema39-shopping-seed-37",
+      "result": {
+        "purchase_id": "schema39-shopping-seed-33",
+        "receipt_id": "schema39-shopping-seed-36"
+      }
+    }
+  },
+  "scope": "Public synthetic schema39 input captured by unchanged accepted105. No real HA/user data, future migration, branch/admission or feature168 acceptance claim."
+}

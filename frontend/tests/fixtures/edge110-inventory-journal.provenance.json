@@ -1,0 +1,553 @@
+{
+  "repository": "vypdev/domus",
+  "sourceCommit": "3c872e3b41dcfe1523d4845d38afa136b8cb2c51",
+  "acceptedMerge": "ccab85a1eb666b8910510a4992249796098d2725",
+  "acceptedSourceArchiveSHA256": "12e9c00b812e566f630c176fb81fe43468367a88637a5c2e5c0f3b0f295120f0",
+  "acceptedWheelSHA256": "c3ac3f73b221792a1d2d27731a56cf9a9d0ea3f9f7bc993db968809aa03b29bf",
+  "sourceFiles": [
+    {
+      "path": "frontend/package.json",
+      "sha256": "1b29964aae248d053cf615bb04cbebebc854acda5172b81e5f008ec50442c0cb"
+    },
+    {
+      "path": "frontend/src/adapters/administration-http.ts",
+      "sha256": "76f47c54e6fc84ca451705fde6c875b1f81d189d6e225225f769c178b1675665"
+    },
+    {
+      "path": "frontend/src/adapters/administration-journal.ts",
+      "sha256": "cc21e12d9753fcadf8e986f92d5fe0b2868d4cd543a481a26b9dd21e50185752"
+    },
+    {
+      "path": "frontend/src/adapters/administration-json.ts",
+      "sha256": "a181fe55fe77279fa3825649ba6c6740ca63ecf1be4946e3c1f74f41db37a0c4"
+    },
+    {
+      "path": "frontend/src/adapters/administration-values.ts",
+      "sha256": "ccbf2457a9867722fa229aea7b472d15538948455d7f9d39d16f62b0134a47cf"
+    },
+    {
+      "path": "frontend/src/adapters/allocation-http.ts",
+      "sha256": "7f6aa338bcff4157672ab49b7bb6a5e51ea121a4f5f4f3b18ecc12d5bf1b6b8c"
+    },
+    {
+      "path": "frontend/src/adapters/allocation-journal.ts",
+      "sha256": "05bfd8a6754f57394e5222b2079e3ec53f01979d5d52eb6144f170897d7e75c6"
+    },
+    {
+      "path": "frontend/src/adapters/allocation-values.ts",
+      "sha256": "e6421511b4268c87f57eb9131590fb558c47723ee3cfc2ca02eb11cdd5be44e5"
+    },
+    {
+      "path": "frontend/src/adapters/automation-condition-values.ts",
+      "sha256": "c3da2adce8cdd3a699632ecfc13ff687e60fa30085669f4c362d5e9a9e0f35c5"
+    },
+    {
+      "path": "frontend/src/adapters/automation-daily-history-http.ts",
+      "sha256": "76da9cf9d5ba93cce0799516e50cbff44adcbcd3607b17456d17b879993c2fcc"
+    },
+    {
+      "path": "frontend/src/adapters/automation-daily-http.ts",
+      "sha256": "b64c5222cb1a739f27d29a53a170d4f96de0479de3d9092956e4711ee221dd81"
+    },
+    {
+      "path": "frontend/src/adapters/automation-daily-journal.ts",
+      "sha256": "5965d673636a68e9a4cea4c868d3632061478e65d20229c90e699d9a90542452"
+    },
+    {
+      "path": "frontend/src/adapters/automation-daily-values.ts",
+      "sha256": "5e4129303551123cb6e99afb90b836baa47faf611536487275d549368a20e638"
+    },
+    {
+      "path": "frontend/src/adapters/automation-draft-http.ts",
+      "sha256": "475215c9178963bb084044c9ee09dd1141f48acbc3add77676be088a00d4833a"
+    },
+    {
+      "path": "frontend/src/adapters/automation-draft-journal.ts",
+      "sha256": "31283636df3786b97c091be67d18e347485a0df09aafb3dec08edcbd3ce38449"
+    },
+    {
+      "path": "frontend/src/adapters/automation-execution-http.ts",
+      "sha256": "720fe7a5e30f6920d5211deb66884b908208e8d297bb3c86f5ab44808f7075c2"
+    },
+    {
+      "path": "frontend/src/adapters/automation-execution-journal.ts",
+      "sha256": "3d6a113ea1003b724b98829d5492ccadef3f403220953c2f756d830cf6381f15"
+    },
+    {
+      "path": "frontend/src/adapters/automation-preview-http.ts",
+      "sha256": "b6f885f10bfdc9946bd6394dceeeb79779a3037aea47fc09a9c79f3e30cb0864"
+    },
+    {
+      "path": "frontend/src/adapters/automation-run-history-http.ts",
+      "sha256": "7d1a14fddbcbe8ffa8b7f720a50ec11288f2d5e0ad983405695c1ab9b2315bbc"
+    },
+    {
+      "path": "frontend/src/adapters/automation-schedule-preview-http.ts",
+      "sha256": "6ab075ba43ee90999b51b10a26d5cdbf5ed605c81d06fbffe5c06f887c369712"
+    },
+    {
+      "path": "frontend/src/adapters/bootstrap.ts",
+      "sha256": "21d929dd9b20a23a0b236cd30cc400b9ba1ae241ab2c50e297a21ff6c5be029a"
+    },
+    {
+      "path": "frontend/src/adapters/browser-capabilities.ts",
+      "sha256": "afeeab1f86293581f79eeb55ca76aa59f959653c83ea3ee352d02b73c048e38b"
+    },
+    {
+      "path": "frontend/src/adapters/calendar-http.ts",
+      "sha256": "233c0e36fb7ba4657397249d7639881fd157e5fdfea6423c3c646b692c7f2d9e"
+    },
+    {
+      "path": "frontend/src/adapters/calendar-journal.ts",
+      "sha256": "1cb1a905d2f50531a2593cbd5cfea1b6b0990685412426e18fc29b439a77ba72"
+    },
+    {
+      "path": "frontend/src/adapters/calendar-preference-http.ts",
+      "sha256": "ec26ac2339f7057bf3c696fe7998599a4a35fe21268d7d790cc0638655dc934d"
+    },
+    {
+      "path": "frontend/src/adapters/family-http.ts",
+      "sha256": "e0af4e2a72839ba3bee01ab8ab0f6bf2058463c2c21d1879787edcfc6f9fbca6"
+    },
+    {
+      "path": "frontend/src/adapters/http-transport.ts",
+      "sha256": "8d1ec9f4a739c2e90c13cf3e4a03a90a1d45c0344dd8813ba27efad669c1a813"
+    },
+    {
+      "path": "frontend/src/adapters/http-values.ts",
+      "sha256": "9942b51041ec964b9330e28b22e16eeca45eee773a80ec99bb01e35ab981d1d3"
+    },
+    {
+      "path": "frontend/src/adapters/http.ts",
+      "sha256": "a2eadd19e34a112559d9cfa38dba7098cdba82b37c81f934c1ed33df8233043f"
+    },
+    {
+      "path": "frontend/src/adapters/inventory-http.ts",
+      "sha256": "d31698cc074740f197123f5c0de8250df653505b8e824e3960f76886e46fac2e"
+    },
+    {
+      "path": "frontend/src/adapters/inventory-journal.ts",
+      "sha256": "f2ee962fb0290d70d3f1a6b80e7ceab9d1445dad81021f0be820f4b045cbaf17"
+    },
+    {
+      "path": "frontend/src/adapters/json-values.ts",
+      "sha256": "5e20de853a6d6c728f8dfef9f78f1ce0834511dc7c2e6a01e2b0872af4727e13"
+    },
+    {
+      "path": "frontend/src/adapters/recurrence-http.ts",
+      "sha256": "b902a5e3c3ba9eb0f0a087a8cc904a05cbb8c2d8515570d6e2853371b4ae1515"
+    },
+    {
+      "path": "frontend/src/adapters/recurrence-journal.ts",
+      "sha256": "7d0b11f9203ded161d20521c31b60c3f32ffb8db253e4da8f509f51b0750ae80"
+    },
+    {
+      "path": "frontend/src/adapters/reward-http.ts",
+      "sha256": "30aa24d84e587e78e5cf694f0f42ca2d317ef1d8780e452d4a2f25ae23d95aff"
+    },
+    {
+      "path": "frontend/src/adapters/reward-journal.ts",
+      "sha256": "1797614f86ced6ccee5f811ef40c729b9e89c10a5ea21c544de33b73522c1fbd"
+    },
+    {
+      "path": "frontend/src/adapters/scoped-command-journal.ts",
+      "sha256": "6404bde0142e046b1827357aae7b0257ddc4bf477450cc8c15b7f40aa52db508"
+    },
+    {
+      "path": "frontend/src/adapters/session-journal.ts",
+      "sha256": "e323fb4cee70481b015ce4c0c6fa94c3c909eb03af6a1837254a9196aed0fdc3"
+    },
+    {
+      "path": "frontend/src/adapters/task-http.ts",
+      "sha256": "f1587ecc5302753b9d2b4ab2d90c884bc4edbde113ff35a090361b77910cba09"
+    },
+    {
+      "path": "frontend/src/adapters/task-journal.ts",
+      "sha256": "0c67121699f5b7c03864173fbaeeb3839c267d8a8b9cc1c2dd7c8cb6b6f7c838"
+    },
+    {
+      "path": "frontend/src/adapters/task-template-values.ts",
+      "sha256": "af7f1ebc1276c4be9df505bf473086004da61bf5521ec0bbe33e3b57c0ac5e0f"
+    },
+    {
+      "path": "frontend/src/adapters/task-values.ts",
+      "sha256": "782e806d286a21001302b85f48d8aabdb6225ee69f71afd161afd3635340d8d6"
+    },
+    {
+      "path": "frontend/src/application/administration-controller.ts",
+      "sha256": "f3302cdeee1b042df708c49110c7b245c2480515e5003df02eb655395b189453"
+    },
+    {
+      "path": "frontend/src/application/administration-ports.ts",
+      "sha256": "c1b58b057788d924aa988c28a2c9d7470252ada21ff5e8b96e846e0469774cea"
+    },
+    {
+      "path": "frontend/src/application/allocation-controller.ts",
+      "sha256": "30f0159ee057122e91227f55ada3c2bd3b681c5773e9e206a110797d4d2949eb"
+    },
+    {
+      "path": "frontend/src/application/automation-daily-history.ts",
+      "sha256": "828786cc0d35ff808dd543e436f89fe78721b3155f0cf0ad9d5c1819cc4bfb69"
+    },
+    {
+      "path": "frontend/src/application/automation-daily.ts",
+      "sha256": "971bb64b8cd0448a84354d909e1f5db155f70bb131d1c64d931537be3a7808e6"
+    },
+    {
+      "path": "frontend/src/application/automation-drafts.ts",
+      "sha256": "60e3f9bc25893ec21eef84e748ac5a5540a7a6c092a79354762096e762bd8860"
+    },
+    {
+      "path": "frontend/src/application/automation-execution.ts",
+      "sha256": "3377bc9c69d9549347e14751463d023e13fe6125f7d2c454cb47ad24971dd4d2"
+    },
+    {
+      "path": "frontend/src/application/automation-preview.ts",
+      "sha256": "50e29f820f553c3cb39a859829837fbffe68f6252817dd4df49cd2d4e2860730"
+    },
+    {
+      "path": "frontend/src/application/automation-run-history.ts",
+      "sha256": "daccf16448fd94fca799109461c7b2180fbca0a993fba7443d1b2113ca09eadd"
+    },
+    {
+      "path": "frontend/src/application/automation-schedule-preview.ts",
+      "sha256": "27eb48b58ca50ce8ff6eb9650b597ab34bfcfa288ec32336836a8efd2c3f8a39"
+    },
+    {
+      "path": "frontend/src/application/calendar-controller.ts",
+      "sha256": "f4f817c1dee23b4b0bd32628bb12851c27ea73ac214a0f68fecb7b2e0e3b1eb6"
+    },
+    {
+      "path": "frontend/src/application/calendar-preferences.ts",
+      "sha256": "8d74c704c4200c118729fd92f5e1b7a8463ac9d9ffb306c1f2877c813eeffad4"
+    },
+    {
+      "path": "frontend/src/application/entry-controller.ts",
+      "sha256": "770d3cb22b8bf6fad0c34fead0658b2d54fcf99685400bf318f878e5e74df8f7"
+    },
+    {
+      "path": "frontend/src/application/family-controller.ts",
+      "sha256": "6ed9c325e718acfa4d13c04fda24de2d2ab380bba25cb1a9f3a0e6f609573d11"
+    },
+    {
+      "path": "frontend/src/application/household-controller.ts",
+      "sha256": "80fb28d008b3183e85e9564e6d1fce233b804388abb02ea6e25c658c113c1f2c"
+    },
+    {
+      "path": "frontend/src/application/inventory-controller.ts",
+      "sha256": "c71836d981dd7d6d5e8449fe811b552540a3a6282c86db4968a874a1af633fd4"
+    },
+    {
+      "path": "frontend/src/application/overview-read.ts",
+      "sha256": "3e02b3b196b7b6cf9d471688c4f31839bed0b3df9f4f2e90e9e874a7f4bb2078"
+    },
+    {
+      "path": "frontend/src/application/ports.ts",
+      "sha256": "0ceac47de2fe6f0d886704051803325ba9b0a221409d05f818c9c04ee1828d6e"
+    },
+    {
+      "path": "frontend/src/application/product-metadata-controller.ts",
+      "sha256": "4edc03158943d03f733943bd625607649282a357ece694ac4c26a7b6b92805a0"
+    },
+    {
+      "path": "frontend/src/application/recurrence-review-controller.ts",
+      "sha256": "f8433bd4e9345965ebefe81b056cdbcee8db15fc4e3662f13c4dd37d8af43dbf"
+    },
+    {
+      "path": "frontend/src/application/rewards-controller.ts",
+      "sha256": "d1d7a518a00ec7be17cdabd712a2e189241b94cfcf546f96bc3b3fe1329ff5f5"
+    },
+    {
+      "path": "frontend/src/application/shopping-attention.ts",
+      "sha256": "936603ee13f45464eb8bad23e5098ef799929b9eb9ef80c6f5837ae435c24173"
+    },
+    {
+      "path": "frontend/src/application/stock-attention.ts",
+      "sha256": "4172e007e4237c22bce4eb6bdbee5fc9f5e594e76c5cd612a0a920cfc9054f36"
+    },
+    {
+      "path": "frontend/src/application/task-controller.ts",
+      "sha256": "d244ae782d87e7fe55a3185e692a943884fb2b7ca6a47ba9c17f06247d8e204f"
+    },
+    {
+      "path": "frontend/src/application/task-material-planning.ts",
+      "sha256": "0d6297574ffd5e4b3ff212d27f72a1b1622a21f61f5b35d87588b45f55c32d3a"
+    },
+    {
+      "path": "frontend/src/application/task-overview.ts",
+      "sha256": "5596962f8ba7df12c4a70ef1499dc5b521bad3ec274785fd0330b498fac3e568"
+    },
+    {
+      "path": "frontend/src/application/task-ports.ts",
+      "sha256": "5aed6f56a52403aaa489050094a0396aae148aabf40a6be725bfa9efdb951da7"
+    },
+    {
+      "path": "frontend/src/application/task-template-drafts.ts",
+      "sha256": "a3e6681a8e54338483f1f448bb7d7edf197bc1a0d42aa335e8dfeba697582397"
+    },
+    {
+      "path": "frontend/src/composition/entry-page.ts",
+      "sha256": "5eb05c4c129a0dfd62869e949c4daac173ec204a8a3e881bd4638ed5e4f67768"
+    },
+    {
+      "path": "frontend/src/composition/entry-runtime.ts",
+      "sha256": "2aba19a92ec6dc73cf1c454b5c3dc513a33aead8e6bd1ffd66911cfd57e8ef6b"
+    },
+    {
+      "path": "frontend/src/composition/main.ts",
+      "sha256": "f92ce862e1acefb95896217588a0dea0f48625fed1f16c285dadbd9c015ae086"
+    },
+    {
+      "path": "frontend/src/domain/administration-authorization.ts",
+      "sha256": "74da54d07a05f401fe37635c66578e3d43e7c48d56797d050b40d76c0313a7b6"
+    },
+    {
+      "path": "frontend/src/domain/administration-commands.ts",
+      "sha256": "91156336f720b19d6f0b28e204112511edd1f6e19782c7861680b906324a362f"
+    },
+    {
+      "path": "frontend/src/domain/administration-journal.ts",
+      "sha256": "66e6cb92b45cf08b399f5939c12d086af490c177b836f3a153fa811230c04df5"
+    },
+    {
+      "path": "frontend/src/domain/administration-views.ts",
+      "sha256": "ab80a52202c6ff527a8500d4937111048dfb4f83dc3fcc7f3762b92f784c3a1d"
+    },
+    {
+      "path": "frontend/src/domain/administration.ts",
+      "sha256": "913ebcffc8bb97ea3f70913d2abd0eebb608bee6db12ec314345a2adf2fa21d4"
+    },
+    {
+      "path": "frontend/src/domain/calendar.ts",
+      "sha256": "59d325560e750aa4e5e8ddacd11b52443fe5b32dbc313c5f65ec02a4d1277a33"
+    },
+    {
+      "path": "frontend/src/domain/civil-date.ts",
+      "sha256": "5f1d08a171a715f791e333d68df4db191d1d26872f1b75644d052f017cf3e4f7"
+    },
+    {
+      "path": "frontend/src/domain/entry.ts",
+      "sha256": "2745f7908238c9ff63582f419c069e933a83bf0d33db12ab851a12915b7ef71e"
+    },
+    {
+      "path": "frontend/src/domain/inventory.ts",
+      "sha256": "098f5b40ae57a3862212969ace81ade7887ca9def63ecc03fc7b0bd07e2c7b50"
+    },
+    {
+      "path": "frontend/src/domain/journal.ts",
+      "sha256": "bc3472ef8c8ac424bf318939d135b420c731614b21fe50617241643a5fce3354"
+    },
+    {
+      "path": "frontend/src/domain/point-allocation.ts",
+      "sha256": "86f3e7347cfe91c9e3b2fe8552358ff23e97819cce3ec5d13f6fb6384ff66411"
+    },
+    {
+      "path": "frontend/src/domain/product-metadata.ts",
+      "sha256": "169f2c4cf364e6b8220db5dc6077eb78206adebd6ff64839a2be8e075856f416"
+    },
+    {
+      "path": "frontend/src/domain/recurrence-review.ts",
+      "sha256": "0c395a69b7585e5a094edd9332c13b8506ade964d0ffabe4b1aec638e14cd55c"
+    },
+    {
+      "path": "frontend/src/domain/rewards.ts",
+      "sha256": "90aee878b9e37a74e41071ef4f8c363bd4cd067db3e7ddcc27b536abadec094f"
+    },
+    {
+      "path": "frontend/src/domain/tasks.ts",
+      "sha256": "4143b07fe2bf5c6fc05bf4ed7e1e12f4a78f2595c040b0932f52337ad61291d8"
+    },
+    {
+      "path": "frontend/src/presentation/administration-messages.ts",
+      "sha256": "220b49fd0b3a29ced715e54a78930946f5ca260ccbc6d26534f17c812713772b"
+    },
+    {
+      "path": "frontend/src/presentation/allocation-details.ts",
+      "sha256": "6a67a7c0d5700d8d60b04213c53f11928e687dc658f5150557f8fee7bde22dca"
+    },
+    {
+      "path": "frontend/src/presentation/calendar-messages.ts",
+      "sha256": "94e96e231f50525ebe45dd147ce5ee90056b0813bea9f1242028cd30220a8e19"
+    },
+    {
+      "path": "frontend/src/presentation/domus-administration.ts",
+      "sha256": "3e5a8ea2e63dd2a3905da3cbb71af9f66859a2e16badf5117a2df247907d4256"
+    },
+    {
+      "path": "frontend/src/presentation/domus-allocation-preview.ts",
+      "sha256": "36173303c0ae433f41390aaab860e0389ead38ddd43be436e2247ebb3bbd2865"
+    },
+    {
+      "path": "frontend/src/presentation/domus-allocation-settings.ts",
+      "sha256": "f9ea008043a3ed9774add81a87039fe57dde73edaade0a8816cf192d28008ef5"
+    },
+    {
+      "path": "frontend/src/presentation/domus-app.ts",
+      "sha256": "f86017216a933ba4e87d3e0eee4f7811edda80f391ed2927d18228a349295178"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-daily-history.ts",
+      "sha256": "6a70a44b97c9b516ef1f9dfa1d988969a84522f85ed2f400c1d14e1eb3953ec0"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-daily.ts",
+      "sha256": "a4cdbbc7f0cc8640c06aeb8798f438d5624a4863167dbf53a0e333fae09fcb89"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-drafts.ts",
+      "sha256": "51a013b8dc20954dd1f33ab3a2a0189ca2a3189a95534e9b6e7bbe792d0884db"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-execution.ts",
+      "sha256": "cfc1d61b5c25777f1351e7b7d26ab55907eec5e3c9d99583f5796c866070190d"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-preview.ts",
+      "sha256": "3567c9595452e8a4800fcf34ed1ce310b65aa89a0f90b750c326d836fe885cd3"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-run-history.ts",
+      "sha256": "6ad551941c17bbfd0a0cfa46597bb3bbb9ae116424b25c0268c209505afcacd0"
+    },
+    {
+      "path": "frontend/src/presentation/domus-automation-schedule-preview.ts",
+      "sha256": "f3d6793cc2fcf89708209f2da2656fa57ef1878b1492c5b6c2232c104bddc531"
+    },
+    {
+      "path": "frontend/src/presentation/domus-calendar.ts",
+      "sha256": "ff33bcf3bab8bbc900d446584a5b5d21c6052f6f3bfc27be684335d3c31ab2ab"
+    },
+    {
+      "path": "frontend/src/presentation/domus-family-overview.ts",
+      "sha256": "a7b19684753639d344c2e5ffa1128d4b6cdf9fc8d4bd7f01ffac04f5fb85cd2c"
+    },
+    {
+      "path": "frontend/src/presentation/domus-family.ts",
+      "sha256": "27ca6f63166b79338e5fc1dbeb7abc0f17254249c7b383086dc4dde7776d284c"
+    },
+    {
+      "path": "frontend/src/presentation/domus-inventory.ts",
+      "sha256": "9f779bb076a0ef9f25456437a457f44e101f157a696325a8e085bf362abcd931"
+    },
+    {
+      "path": "frontend/src/presentation/domus-product-metadata.ts",
+      "sha256": "770671d93f16967e51a22669ec9d09766a83b709bb072b5056250ee8633b2828"
+    },
+    {
+      "path": "frontend/src/presentation/domus-recurrence-review.ts",
+      "sha256": "d73c3ac9b7e97b6fcb3ef3b1890432e2d653b9b294f7c1ebd55eaeeafa31ffee"
+    },
+    {
+      "path": "frontend/src/presentation/domus-rewards.ts",
+      "sha256": "1e16a098353629e8844bc48f5166bb81aad910b76a97d426d883ae42d5e3fd9d"
+    },
+    {
+      "path": "frontend/src/presentation/domus-shopping-attention.ts",
+      "sha256": "b3b4aceb5da6fb291613e52481c7943da6b2df1b579761087eccb59b2101941c"
+    },
+    {
+      "path": "frontend/src/presentation/domus-shopping-list.ts",
+      "sha256": "d648f037edb9c06247a70725a09c69377678c651d541f5e73093acc164746fd4"
+    },
+    {
+      "path": "frontend/src/presentation/domus-shopping-workspace.ts",
+      "sha256": "fb3739e797ea5129bba49b963fc61c16d30dc34a6d0603643b367fce28ee7fd7"
+    },
+    {
+      "path": "frontend/src/presentation/domus-shopping.ts",
+      "sha256": "e8f68727870f76fd0d41e74b14330d1526606eede6d713c0cbee79ff464ceb59"
+    },
+    {
+      "path": "frontend/src/presentation/domus-stock-attention.ts",
+      "sha256": "29907f421fe5b57ba99399c49c84909ccbfcc079981f29d20055f645f98f9de6"
+    },
+    {
+      "path": "frontend/src/presentation/domus-storage-locations.ts",
+      "sha256": "c13cc5003bbae37e1d4118b6490f453edd3e69ea7891d8dfe97557e0f2e3f88a"
+    },
+    {
+      "path": "frontend/src/presentation/domus-task-material-outcomes.ts",
+      "sha256": "bf38786b2d344f74635a232edea1bb5e423e927af75cca5689a1347d346b72ac"
+    },
+    {
+      "path": "frontend/src/presentation/domus-task-material-plan.ts",
+      "sha256": "fb0bda724c15f97e3da3cf78f114e8a4e3514fc36cb9f289465dc92063479e3d"
+    },
+    {
+      "path": "frontend/src/presentation/domus-task-overview.ts",
+      "sha256": "40ddc025f2c67b96855c017f08254a9508a0cda1dffbb3d921e4687b3b1aca4b"
+    },
+    {
+      "path": "frontend/src/presentation/domus-task-template.ts",
+      "sha256": "9053cf9683d125b4228eff69ab884d48338ee4cbff4855df935e722db97dbfcf"
+    },
+    {
+      "path": "frontend/src/presentation/domus-tasks.ts",
+      "sha256": "e7d0d5dfe3bc637b824a50246c1ee69eec8f633478ecc1a0d50e7460eeb075d7"
+    },
+    {
+      "path": "frontend/src/presentation/family-messages.ts",
+      "sha256": "0c478f42fc0e15ad5c3423c6be7fb2aa6498432b6d5854531f31911c2f048e09"
+    },
+    {
+      "path": "frontend/src/presentation/global.css",
+      "sha256": "3cde546e42eeb8f386985b39cf7f9b5cadd7695899051e9d59db40032c85b031"
+    },
+    {
+      "path": "frontend/src/presentation/inventory-messages.ts",
+      "sha256": "39a541e2b60425cce3a4e628c8225f9b9bd421aff69107336b552bc1a1c7a4ca"
+    },
+    {
+      "path": "frontend/src/presentation/inventory-operation-feedback.ts",
+      "sha256": "51c7afc3f450b626fe15dfbad837875f57fa1d2417fb06a1fc121b8f7b127874"
+    },
+    {
+      "path": "frontend/src/presentation/messages.ts",
+      "sha256": "aebc13ad6b4b42a7f3348761b04d028953e28b392a7087c8a18ca2d8331dfaeb"
+    },
+    {
+      "path": "frontend/src/presentation/recurrence-messages.ts",
+      "sha256": "43c2bfb487a6d125844f1eb8756883851397464abd970a43530fd237267066c6"
+    },
+    {
+      "path": "frontend/src/presentation/reward-messages.ts",
+      "sha256": "3eb9a0e36539240ac8f6f05149d410586b55e13f3b4ea2a64713df5818c2d859"
+    },
+    {
+      "path": "frontend/src/presentation/styles.ts",
+      "sha256": "552ce5db1bf91e863082414264c9aa12f362ec15ff69486ecc7ba70bb0f44691"
+    },
+    {
+      "path": "frontend/src/presentation/task-material-messages.ts",
+      "sha256": "e1cf4282bfb116790a94823567b3156fffeab9bf70609fc9985f05ac5cc765cb"
+    },
+    {
+      "path": "frontend/src/presentation/task-messages.ts",
+      "sha256": "2163f66089630a4cf28ac7c6a7cdc817c8c7565846046c43239c64feb51ca338"
+    },
+    {
+      "path": "frontend/tsconfig.json",
+      "sha256": "4461feb9e2170d22c3bb02cd4f0e1073b8b1aa4d54af97987836db1a35b201b7"
+    },
+    {
+      "path": "package.json",
+      "sha256": "49fa7ee92846ea9f3d6159ef503f445dd85642c36e8f7c7ce4e1998879d9e208"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "db33b07a9a2b6877c773aa30be0c6f53d5737f0800b189777245a117844f2be5"
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "196d8607cdfe9d3ed08522505263b712c9881c73cb8dcb91e8a6ab0c4f443a9b"
+    }
+  ],
+  "generatedEntry": "export {InventorySessionJournal,INVENTORY_JOURNAL_KEY} from \"./src/adapters/inventory-journal.ts\";\nexport {InventoryController} from \"./src/application/inventory-controller.ts\";\n",
+  "purpose": "Actual accepted Edge110 Inventory journal/controller slice for exact legacy pending replay, fail-closed unit-bearing pending rollback and re-upgrade. Not whole-application browser rollback.",
+  "generator": "Vite8.3.5 library build; configFile:false; target:es2023; ES module; no minification; git archive of the exact accepted source.",
+  "normalization": "Only diagnostic source-path comments: work/154/next168-frozen110-source/frontend/ -> edge110/frontend/",
+  "normalizedDiagnosticComments": 7,
+  "bundleSHA256": "0f2a09c7cd795ed140ead2cbcb22dcc1a59e60f75ec3a8916b58bf486ec21a37",
+  "node": "24.20.0",
+  "vite": "8.3.5"
+}
