@@ -3,6 +3,12 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
+Edge.112 also displays the original name and piece amount when an older client
+left a free-text Shopping request unresolved. **Check original operation / Consultar
+operación original** checks that exact saved request without rewriting it or
+sending another command. Schema 40 and the existing compatible cold backup
+requirement are unchanged.
+
 Edge.111 adds **Unit for this amount / Unidad de esta cantidad** to free-text
 Shopping requests and purchases: pieces, grams, kilograms, millilitres or litres.
 Grams/millilitres allow six decimal places and kg/litres nine; conversion is exact

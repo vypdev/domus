@@ -15,7 +15,7 @@ def test_repository_and_edge_manifest_offer_native_ha_entry_without_user_credent
     manifest = yaml.safe_load((ROOT / "addon-edge/config.yaml").read_text())
     assert repository["url"] == "https://github.com/vypdev/domus"
     assert manifest["slug"] == "domus_edge" and manifest["stage"] == "experimental"
-    assert manifest["boot"] == "manual" and manifest["version"] == "0.0.0-edge.111"
+    assert manifest["boot"] == "manual" and manifest["version"] == "0.0.0-edge.112"
     assert manifest["ingress"] is True and manifest["ingress_port"] == 8099
     assert manifest["panel_admin"] is False and manifest["homeassistant_api"] is True
     assert manifest["options"] == {"public_origins": []}
@@ -70,15 +70,15 @@ def test_build_pins_source_checksum_bases_lock_and_nonroot_native_entrypoint() -
     commits = re.findall(r"^ARG DOMUS_SOURCE_COMMIT=(\w+)$", source, re.MULTILINE)
     assert len(commits) == 2 and len(set(commits)) == 1
     assert re.fullmatch(r"[a-f0-9]{40}", commits[0])
-    assert commits[0] == "16e38b1c626201c5494ed271b609b430b89e0cd7"
+    assert commits[0] == "b9f1a40379091393929ef80eaba28bb62188b4c4"
     assert (
-        "DOMUS_SOURCE_SHA256=a6fc93be7caa4cd9393146bc9baf928315aea331c8f5834d4cd392a391be5dad"
+        "DOMUS_SOURCE_SHA256=5d17265530437b03aca25d92d0ad6eb0e1ddddd77e0eff594c3bc3207f93dee3"
         in source
     )
-    assert "ARG BUILD_VERSION=0.0.0-edge.111" in source
+    assert "ARG BUILD_VERSION=0.0.0-edge.112" in source
     candidate = json.loads((ROOT / "addon-edge/artifact.json").read_text())
     assert candidate["sourceCommit"] == commits[0]
-    assert candidate["version"] == "0.0.0-edge.111"
+    assert candidate["version"] == "0.0.0-edge.112"
     assert "DOMUS_SOURCE_SHA256=" + candidate["sourceArchiveSHA256"] in source
     assert re.search(r"^ARG DOMUS_SOURCE_SHA256=[a-f0-9]{64}$", source, re.MULTILINE)
     assert "sha256sum --check" in source
@@ -155,8 +155,8 @@ def test_edge_artifact_declares_exact_reviewed_runtime_without_rebinding_histori
         "pythonFiles",
         "uiFiles",
     }
-    assert artifact["schemaVersion"] == 1 and artifact["version"] == "0.0.0-edge.111"
-    assert artifact["sourceCommit"] == "16e38b1c626201c5494ed271b609b430b89e0cd7"
+    assert artifact["schemaVersion"] == 1 and artifact["version"] == "0.0.0-edge.112"
+    assert artifact["sourceCommit"] == "b9f1a40379091393929ef80eaba28bb62188b4c4"
     assert artifact["storageSchema"] == 40
     for field in ["sourceArchiveSHA256", "wheelSHA256"]:
         assert re.fullmatch("[a-f0-9]{64}", artifact[field])

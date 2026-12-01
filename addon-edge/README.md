@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.112 shows the original name and piece amount for an interrupted free-text
+Shopping request saved by an older client. Check its original operation without
+changing the saved request or sending another write. Schema 40 is retained.
+
 Edge.111 adds exact units to free-text Shopping requests and purchases. Choose
 pieces, grams, kilograms, millilitres or litres; metric scales convert exactly
 to the saved grams/millilitres without rounding. Requests retain their note and

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.112
+
+- Show the original name and piece amount when recovering an older free-text Shopping request.
+- Preserve the exact saved request and recover its original result without another write.
+- Retain schema 40 and all Shopping, stock, task and original-operation history.
+
 ## 0.0.0-edge.111
 
 - Record exact free-text Shopping amounts in pieces, grams or millilitres, with exact kg/litre input scales.

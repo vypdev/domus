@@ -55,11 +55,13 @@ installed-wheel migration, restart, original recovery and activated restoration
 pass for genuine schemas 20 and 39. This isolates an installed wheel with synthetic
 transports; it does not establish Docker-image or real Home Assistant acceptance.
 
-A separate native QA application is stopped on the genuine previous Edge.110
-before upgrading. Its schema-39 baseline contains a zero-stock gram product with
+The separate native QA application began on the genuine previous Edge.110.
+Its schema-39 baseline contains a zero-stock gram product with
 saved multiline metadata, a three-piece manual request with a note, and a
 four-piece untracked purchase with one physical piece received and three due.
-The owned cold pre-update backup and post-upgrade values still require verification.
+The update enabled the owned cold backup option; the preserved values and actual
+restart are recorded below. The backup identifier has not been independently
+verified, and no whole-application rollback is inferred.
 
 All IDs below have prefix `shopping-free-text-units-`; earlier owner cases and
 their historical evidence retain their original identities and outcomes.
@@ -166,3 +168,22 @@ byte-exactly from that renderer; other capability metadata and generated blocks
 remain unchanged. Its global renderer still differs from preexisting repository
 guidance about absent script aliases and companion plural grammar. No global
 `main()` validation or absent alias execution is claimed for that SDK snapshot.
+
+## Corrected immutable Edge.112 checkpoint
+
+The successor pins runtime `b9f1a40379091393929ef80eaba28bb62188b4c4`, archive SHA256
+`5d17265530437b03aca25d92d0ad6eb0e1ddddd77e0eff594c3bc3207f93dee3` and wheel SHA256
+`8991e2dfcc47ba2b9a8f26583f76d7958378e78c9fc35b8a6415981ce02017ac`. All 252 installed Python modules
+and four UI files match before product import; both actual composed OpenAPI
+documents and installed-wheel migration, restart, original recovery and activated
+restoration pass for genuine schemas 20 and 39. The current compiled UI hashes
+refer to this corrected artifact; the original Edge.111 snapshot is retained
+separately. The schema remains 40, so the existing Edge.111 breaking boundary
+is retained. Actual Edge.112 CPU images, installed native/standalone acceptance,
+substantive exact-head review and destination verification remain pending.
+
+The intermediate `aa212f5` AMD64 job passed all 80 container cases, then the
+browser runner rejected an occupied fixture port before executing a journey.
+The concurrent local 34-case source campaign used that host port without the
+CI host lock. Future local campaigns must acquire the same lock; the final
+exact-head CI must run normally with server reuse disabled.
