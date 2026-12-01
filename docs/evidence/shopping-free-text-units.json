@@ -88,8 +88,23 @@
     "affectedGeneratedBlocks": "exact renderer bytes",
     "globalRendererMain": "not claimed; preexisting guidance/grammar drift outside Shopping retained"
   },
-  "installedCandidate": "pending Edge111; isolated QA110 installed to seed real previous-schema upgrade; user demo105 protected",
+  "installedCandidate": "Edge111 prepared; separate native943df9bb stopped on110 with verified genuine39synthetic data before upgrade. Required cold updatebackup pending.",
   "finalCI": null,
   "review": null,
-  "merge": null
+  "merge": null,
+  "immutableCandidate": {
+    "version": "0.0.0-edge.111",
+    "sourceCommit": "16e38b1c626201c5494ed271b609b430b89e0cd7",
+    "sourceArchiveSHA256": "a6fc93be7caa4cd9393146bc9baf928315aea331c8f5834d4cd392a391be5dad",
+    "wheelSHA256": "b1a916d82b17fa8dc0f1edc31a3ee623d3c602bf3f392518cd0b3f28ae4b2c15",
+    "storageSchema": 40,
+    "qualifiedInstalledFiles": {
+      "python": 252,
+      "ui": 4,
+      "allMatchBeforeProductImport": true,
+      "bothActualOpenAPICompositions": "PASS",
+      "genuine20And39InstalledRuntimeRestartRestoreOriginals": "PASS",
+      "scope": "Isolated installed wheel and synthetic transports; actual images/HAacceptance still pending"
+    }
+  }
 }

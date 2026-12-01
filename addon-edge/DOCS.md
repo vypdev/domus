@@ -3,6 +3,22 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
+Edge.111 adds **Unit for this amount / Unidad de esta cantidad** to free-text
+Shopping requests and purchases: pieces, grams, kilograms, millilitres or litres.
+Grams/millilitres allow six decimal places and kg/litres nine; conversion is exact
+and excessive precision rejects without rounding. Lists, sessions and physical
+receipts display canonical pieces/grams/millilitres. Product and selected-request
+units cannot be overridden. Buying does not clear an independent manual request.
+An untracked receipt creates no Inventory stock or pending Pantry posting.
+
+Schema 40 preserves old rows, notes, metadata and original requests. Before updating,
+stop the app and retain its compatible cold backup. An older app refuses schema 40;
+rolling back requires the prior app paired with its prior data. A prior browser
+retains a new unit-bearing pending request and blocks another write. Re-upgrade
+and use **Check original operation / Consultar operación original** before sending
+anything new. See [the unit qualification](../docs/evidence/shopping-free-text-units-qualification.md)
+for the distinct source, installed wheel, CPU image and Home Assistant gates.
+
 Edge.110 lets task managers edit a recurring task's current title, instructions
 and priority from **Tasks / Tareas**. Changes apply to work generated later;
 every existing task keeps its saved content, including future tasks. A competing
@@ -16,7 +32,7 @@ if the read remains unavailable, unless you have interacted elsewhere.
 If template management access is removed, its protected recovery request and
 matching uncertain-save guidance retire together. Independently permitted task
 reads and unrelated saved requests remain available.
-This candidate retains schema 39 and existing task, material and Points history.
+That candidate retained schema 39 and existing task, material and Points history.
 Rolling application code back does not undo committed template edits or work
 already generated. Keep the prior compatible application and its cold data copy.
 

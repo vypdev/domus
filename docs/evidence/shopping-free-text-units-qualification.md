@@ -44,6 +44,23 @@ qualifies the actual older client slice, not whole-application rollback.
 
 ## Case mapping
 
+The immutable Edge.111 candidate pins source
+`16e38b1c626201c5494ed271b609b430b89e0cd7`, archive SHA256
+`a6fc93be7caa4cd9393146bc9baf928315aea331c8f5834d4cd392a391be5dad`
+and wheel SHA256
+`b1a916d82b17fa8dc0f1edc31a3ee623d3c602bf3f392518cd0b3f28ae4b2c15`.
+All 252 installed Python modules and four UI files match the qualified workspace
+before product import. Both actual composed OpenAPI documents match the snapshots;
+installed-wheel migration, restart, original recovery and activated restoration
+pass for genuine schemas 20 and 39. This isolates an installed wheel with synthetic
+transports; it does not establish Docker-image or real Home Assistant acceptance.
+
+A separate native QA application is stopped on the genuine previous Edge.110
+before upgrading. Its schema-39 baseline contains a zero-stock gram product with
+saved multiline metadata, a three-piece manual request with a note, and a
+four-piece untracked purchase with one physical piece received and three due.
+The owned cold pre-update backup and post-upgrade values still require verification.
+
 All IDs below have prefix `shopping-free-text-units-`; earlier owner cases and
 their historical evidence retain their original identities and outcomes.
 

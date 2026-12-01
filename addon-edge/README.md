@@ -3,6 +3,14 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.111 adds exact units to free-text Shopping requests and purchases. Choose
+pieces, grams, kilograms, millilitres or litres; metric scales convert exactly
+to the saved grams/millilitres without rounding. Requests retain their note and
+priority, sessions keep each item's unit and untracked receipts never create
+Inventory stock. Recover the displayed original before another uncertain write.
+Schema 40 preserves prior Shopping and metadata history. Keep the prior app
+with its compatible cold data copy; older applications cannot open schema 40.
+
 Edge.110 lets task managers edit a recurring task's current title, instructions
 and priority from **Tasks**. Later generated work uses the revised template;
 every task already created keeps its saved content. Review competing or restored
@@ -178,7 +186,7 @@ After verifying access, recover an interrupted request explicitly; reopening the
 interface never repeats it automatically. Granular permission denials still offer
 the corresponding workspace's current recovery action.
 
-This candidate uses SQLite schema 39. Keep a
+This candidate uses SQLite schema 40. Keep a
 compatible image and cold data backup before upgrading a previous preview.
 See [installation and operation](https://github.com/vypdev/domus/blob/develop/addon-edge/DOCS.md) for the source pin and rollback
 instructions.
