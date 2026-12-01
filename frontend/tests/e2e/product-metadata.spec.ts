@@ -6,7 +6,7 @@ const ingress='/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 for(const mode of ['native','standalone'] as const)for(const locale of ['en','es'] as const){
   test.describe(`Product metadata ${mode}/${locale}`,()=>{
     test.use({hasTouch:locale==='es',viewport:{width:locale==='es'?390:1120,height:844}});
-    test('literal fields, deliberate conflict review and original recovery preserve independent drafts',async({page,context,request},info)=>{
+    test('literal fields, deliberate conflict review and original recovery preserve independent drafts',async({page,context,request,playwright},info)=>{
       test.setTimeout(120_000);page.setDefaultTimeout(15_000);
       const port=Number(process.env.DOMUS_METADATA_FIXTURE_PORT_BASE??56174)+(mode==='native'?0:1);
       const origin=`http://127.0.0.1:${port}`;
@@ -190,7 +190,13 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
       expect(posts[11]).toEqual(command('9',{brand:''}));
       // Refresh, restart and re-open never manufacture a no-op save or stock movement.
       await activate(refresh);await expect(save).toBeDisabled();expect(posts).toHaveLength(12);
-      expect((await request.post(origin+'/__fixture__/operator',{data:{action:'restart'}})).ok()).toBe(true);
+      // The setup client can be idle at the fixture server's keep-alive boundary.
+      // Isolate this one control mutation; never retry an uncertain restart.
+      const restartControl=await playwright.request.newContext();
+      try{
+        expect((await restartControl.post(origin+'/__fixture__/operator',
+          {data:{action:'restart'},maxRetries:0})).ok()).toBe(true);
+      }finally{await restartControl.dispose();}
       await page.reload();
       if(mode==='standalone'){
         await page.getByRole('button',{name:/^(Sign in with Home Assistant|Iniciar sesión con Home Assistant)$/u,exact:true}).press('Enter');
