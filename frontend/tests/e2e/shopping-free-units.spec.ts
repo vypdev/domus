@@ -1,5 +1,7 @@
 import {expect, test} from '@playwright/test';
 import type {Locator} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+import {InventorySessionJournal as PreviousJournal, INVENTORY_JOURNAL_KEY} from '../fixtures/edge110-inventory-journal.mjs';
 
 const ingress = '/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 const scenarios = ['receipt', 'precision', 'original', 'session'] as const;
@@ -135,10 +137,12 @@ for (const mode of ['native', 'standalone'] as const) for (const scenario of sce
         await expect(shared.getByRole('combobox', {name: 'Unidad de esta cantidad', exact: true})).toContainText('unidades');
       } else if (scenario === 'original') {
         let key = '', operation = '';
+        let protectedHeaders: Record<string, string> = {};
         await page.route(commands, async route => {
           expect(route.request().postDataJSON()).toEqual({action: 'shopping.add-extra', product_id: null,
             name: 'QA original milk', quantity: '1250', base_unit: 'millilitre', note: '', priority: 'normal'});
-          key = (await route.request().allHeaders())['idempotency-key'];
+          protectedHeaders = await route.request().allHeaders();
+          key = protectedHeaders['idempotency-key'];
           const upstream = await route.fetch({maxRetries: 0, maxRedirects: 0}); expect(upstream.status()).toBe(200);
           operation = (await upstream.json()).operation_id; await route.abort('connectionclosed');
         });
@@ -163,6 +167,42 @@ for (const mode of ['native', 'standalone'] as const) for (const scenario of sce
         expect(await page.evaluate(() => sessionStorage.getItem('domus.inventory.v1'))).toBeNull();
         await expect(workspace.getByRole('status').filter({hasText: 'Original request:'})).toHaveCount(0);
         await expect(shared.getByRole('listitem').filter({has: page.getByText('QA original milk', {exact: true})}).locator('dd').first()).toHaveText('1250 millilitres');
+
+        // Reopen a genuine older-client packet after its original server commit.
+        // Unlike current forms, the old producer omits base_unit entirely.
+        const legacyAction = mode === 'native' ? 'shopping.add-extra' : 'shopping.purchase';
+        const legacy = {key: randomUUID(), scope: (JSON.parse(packet!) as {scope: string}).scope,
+          command: {action: legacyAction, product_id: null, name: 'QA legacy original', quantity: '2'}} as const;
+        const storage = new Map<string, string>();
+        new PreviousJournal({getItem: key => storage.get(key) ?? null,
+          setItem: (key, value) => {storage.set(key, value);}, removeItem: key => {storage.delete(key);}}).save(legacy);
+        const legacyBytes = storage.get(INVENTORY_JOURNAL_KEY)!;
+        expect(JSON.parse(legacyBytes).command).toEqual(legacy.command);
+        expect(JSON.parse(legacyBytes).command).not.toHaveProperty('base_unit');
+        const committed = await page.request.post(commands, {headers: {origin,
+          'x-domus-context': protectedHeaders['x-domus-context'], 'x-csrf-token': protectedHeaders['x-csrf-token'],
+          'idempotency-key': legacy.key}, data: legacy.command});
+        expect(committed.status()).toBe(200);
+        const legacyOperation = (await committed.json()).operation_id;
+        await page.evaluate(value => sessionStorage.setItem('domus.inventory.v1', value), legacyBytes);
+        await page.reload(); await expect(recover).toBeEnabled();
+        await expect(workspace.getByRole('status').filter({hasText: 'Original request:'}))
+          .toContainText('QA legacy original · 2 pieces');
+        expect(await page.evaluate(() => sessionStorage.getItem('domus.inventory.v1'))).toBe(legacyBytes);
+        await page.screenshot({path: info.outputPath('legacy-original-summary.png'), fullPage: true});
+        const legacyReceipts: unknown[] = [];
+        await page.route(base + 'api/v1/inventory/requests/' + legacyAction + '/' + legacy.key, async route => {
+          const upstream = await route.fetch({maxRetries: 0, maxRedirects: 0}); expect(upstream.status()).toBe(200);
+          const body = await upstream.body(); legacyReceipts.push(JSON.parse(body.toString()));
+          await info.attach('legacy-original-receipt', {body, contentType: 'application/json'});
+          await route.fulfill({response: upstream, body});
+        });
+        await activate(recover);
+        await expect(workspace.getByText(mode === 'native' ? 'Manual extra added.' : 'Purchase recorded.', {exact: true})).toBeVisible();
+        expect(legacyReceipts).toEqual([expect.objectContaining({operation_id: legacyOperation})]);
+        expect(posts).toHaveLength(1); // The only browser POST was the earlier explicit-unit request.
+        expect(await page.evaluate(() => sessionStorage.getItem('domus.inventory.v1'))).toBeNull();
+        await expect(workspace.getByRole('status').filter({hasText: 'Original request:'})).toHaveCount(0);
       } else {
         await addExtra('QA unit rice', '0,75', 'kilogram');
         await addExtra('QA unit milk', '1,25', 'litre');

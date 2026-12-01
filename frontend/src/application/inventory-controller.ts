@@ -444,9 +444,9 @@ export class InventoryController {
     // A denied, retained-only or readonly view cannot expose this private proof.
     this.view = state.pending && !state.scope.readOnly && !state.accessDenied && command !== undefined
       && (command.action === 'shopping.purchase' || command.action === 'shopping.add-extra')
-      && command.product_id === null && command.base_unit !== undefined
+      && command.product_id === null
       && mayWrite(state.report, command.action, state.retainedReport != null)
-      ? {...state, pendingShoppingOriginal:{name:command.name!,quantity:command.quantity,unit:command.base_unit}}
+      ? {...state, pendingShoppingOriginal:{name:command.name!,quantity:command.quantity,unit:command.base_unit ?? 'piece'}}
       : state;
     this.publish(this.view);
   }

@@ -88,6 +88,29 @@ function recoveryServer():InventoryServer {
     send:vi.fn(()=>({result:Promise.resolve(saved),cancel:vi.fn()})),original:vi.fn(()=>({result:Promise.resolve(saved),cancel:vi.fn()}))};
 }
 
+test.each(['shopping.purchase','shopping.add-extra'] as const)('a genuine110 pending %s displays its original pieces without rewriting or resending',async action=>{
+  const values=new Map<string,string>();
+  const storage={getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value),
+    removeItem:(key:string)=>values.delete(key)};
+  const request:InventoryRequest={key:'legacy-piece-original',scope:scope.key,
+    command:{action,product_id:null,name:'Legacy original',quantity:'2'}};
+  new PreviousJournal(storage).save(request);
+  const originalBytes=values.get(INVENTORY_JOURNAL_KEY),server=recoveryServer(),publish=vi.fn<(state:InventoryState|null)=>void>();
+  server.original=vi.fn(()=>({result:Promise.resolve({...saved,shoppingAction:action}),cancel:vi.fn()}));
+  const newKey=vi.fn(()=> 'must-not-replace');
+  const app=new InventoryController(server,new InventorySessionJournal(storage),{requestKey:newKey},publish);
+  app.bind(scope);
+  await vi.waitFor(()=>expect(publish.mock.lastCall?.[0]).toMatchObject({pending:true,busy:false,
+    pendingShoppingOriginal:{name:'Legacy original',quantity:'2',unit:'piece'}}));
+  expect(values.get(INVENTORY_JOURNAL_KEY)).toBe(originalBytes);
+  expect(server.send).not.toHaveBeenCalled();expect(newKey).not.toHaveBeenCalled();
+  await app.recover();
+  expect(server.original).toHaveBeenCalledExactlyOnceWith(scope,request);
+  expect(server.send).not.toHaveBeenCalled();expect(newKey).not.toHaveBeenCalled();
+  expect(values.size).toBe(0);expect(publish.mock.lastCall?.[0]?.pendingShoppingOriginal).toBeUndefined();
+  app.bind(null);
+});
+
 test.each(['piece','gram','millilitre'] as const)('the genuine110 client preserves unsupported %s originals and cannot start another write',async base_unit=>{
   const values=new Map<string,string>();
   const local={getItem:(key:string)=>values.get(key)??null,setItem:vi.fn((key:string,value:string)=>values.set(key,value)),

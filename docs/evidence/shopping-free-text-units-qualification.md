@@ -100,13 +100,53 @@ All 80 pass outside the sandbox, together with the 23 inspected migration/source
 cases. Runtime source hashes are unchanged; the combined 100% report passes the
 independent complete-source audit. Original failure reports are retained. This
 is not claimed as a single successful full run; final CI remains required.
-The final local frontend campaign passes 2,602 cases with 100% across 10,647
+The initial qualified frontend campaign passes 2,602 cases with 100% across 10,647
 statements, 9,937 branches, 2,239 functions and 7,721 lines, globally and per file.
 All eight new compiled journeys pass without retries within the complete
 193-case source entry inventory. All 85 fictional catalog journeys pass, including
 both selectors' typography and existing note contrast checks. Neither inventory
 has skipped, flaky or unexpected cases. The CPU images and installed acceptance
 have separate gates.
+
+## Review correction and Edge.111 observations
+
+Complete review of packaging head `aa212f5` found one valid compatibility issue:
+an unresolved free-text request from an older client omitted `base_unit`, so its
+original name and amount were absent from the recovery summary. Two regressions
+using the genuine Edge.110 journal fail before the correction. The current
+controller now displays the historical default of pieces without changing the
+stored packet, key or payload, and still requires current authority. Both variants
+recover exactly one original and send no new command.
+
+The corrected frontend passes all 2,604 cases with 100% across 10,647 statements,
+9,938 branches, 2,239 functions and 7,721 lines, globally and per file; its independent
+audit passes. All 34 affected Shopping/navigation/annotation/restart/restore journeys
+pass. The eight unit journeys also pass with an additional genuine old-journal
+reopen: a legacy extra in Ingress and a legacy purchase in standalone. Their original
+server commits are seeded separately through the protected fixture API. The actual
+compiled UI displays the original two pieces before checking, preserves the exact
+old packet and recovers the original operation without a second browser POST.
+
+Real Home Assistant Edge.111 upgrades the isolated schema-39 baseline with its cold
+backup option enabled. The old three-piece request/note, four-piece purchase with
+one received/three due, gram product with zero stock and multiline metadata remain
+exact. English keyboard correction rejects excess precision, retains the complete
+draft and focused amount, then records 2 kg as 2,000 grams with its urgent priority
+and note. Spanish 390 px browser touch records 1.5 litres as 1,500 millilitres,
+receives 500.125 and cancels exactly 999.875 with zero pending posting. An independent
+mixed session retains one piece and 500.25 grams while the original requests remain
+three pieces and 2,000 grams. Product units are fixed; stock remains zero. Light/dark
+screenshots are readable with no horizontal overflow. Actual browser touch events
+were dispatched; this is not physical-device acceptance.
+
+A real app restart and fresh reopen preserve those old and new quantities, notes
+and priorities. Edge.111 is stopped and all temporary viewport/touch/media overrides
+are reset. Its standalone instance was never authenticated: the owned login tab was
+closed without requesting human credentials, the process was stopped gracefully and
+its four cold data files were sealed byte-exactly for the successor. The live Edge.105
+demo was untouched. Edge.111 observations retain their original source/artifact
+identity above; corrected Edge.112, exact-head review, both CPU images, standalone
+acceptance and destination verification remain required.
 
 ## Native workflow recovery
 

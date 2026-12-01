@@ -106,5 +106,55 @@
       "genuine20And39InstalledRuntimeRestartRestoreOriginals": "PASS",
       "scope": "Isolated installed wheel and synthetic transports; actual images/HAacceptance still pending"
     }
+  },
+  "reviewCorrection": {
+    "analyzedHead": "aa212f5d8dab7ab19bbd571918624d50b9ec2575",
+    "finding": "https://github.com/vypdev/domus/pull/188#discussion_r4747487366",
+    "classification": "valid: legacy missing unit still means pieces for free-text pending originals",
+    "regressionsBefore": {
+      "failed": 2,
+      "passed": 30,
+      "producer": "actual accepted Edge110 journal"
+    },
+    "after": {
+      "fullFrontendCases": 2604,
+      "statements": 10647,
+      "branches": 9938,
+      "functions": 2239,
+      "lines": 7721,
+      "globalAndPerFileCoverage": 100,
+      "independentAudit": "PASS",
+      "affectedCompiledJourneys": 34,
+      "extendedUnitJourneys": 8,
+      "legacyUI": "Actual compiled Ingress extra + standalone purchase display2pieces; exact old packet unchanged, originalreceipt recovered, no second browserPOST; originalcommits separately seededviafixtureAPI"
+    },
+    "correctedCompiledUI": {
+      "index.html": "9a29896f86307cb261f235534acd62d46377f08f7b486e5d199e0c774f209629",
+      "assets/index-DcutZqcF.js": "7694d98f72e040686fa67bd3a92cae547feb279c8382d429e5f9080e2e5de7f2",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      ".vite/manifest.json": "e6d610e497cf65e1473914b79edc32c581b1e04e2199b56ff3c83a0bd2576895"
+    },
+    "nextCandidate": "Edge112 still requires immutable pin/installed/CI/review qualification"
+  },
+  "native111Observations": {
+    "version": "0.0.0-edge.111",
+    "sourceCommit": "16e38b1c626201c5494ed271b609b430b89e0cd7",
+    "previousSchema39Preserved": true,
+    "ENKeyboardPrecisionFocusRetention": "PASS,2kg->2000g",
+    "ES390BrowserTouchBothThemes": "PASS, actualbrowser touch events, notphysicaldevice",
+    "milk": {
+      "purchased": "1500",
+      "received": "500.125",
+      "cancelled": "999.875",
+      "remaining": "0",
+      "pendingStock": "0",
+      "unit": "millilitre"
+    },
+    "mixedSession": "1piece+500.25grams; manualextrasindependent",
+    "zeroStockAndFixedProductUnit": true,
+    "realRestartAndFreshRead": "PASS",
+    "state": "stopped, temporaryoverridesreset",
+    "standalone111": "Neverauthenticated, agent-startedcredentialformclosedwithoutaskinguser; processstoppedand4coldfilessealedfor112",
+    "liveDemo105": "Untouched"
   }
 }
