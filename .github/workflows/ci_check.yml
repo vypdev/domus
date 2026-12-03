@@ -167,9 +167,10 @@ jobs:
     runs-on:
       group: vypdev
       labels: [self-hosted, codex, Linux]
-    # Allow both 10m host-lock waits, 20m entry/3m catalog browser budgets,
-    # and setup/evidence work without truncating the complete inventories.
-    timeout-minutes: 45
+    # Cover both 10m host-lock waits and 20m entry/3m catalog browser limits.
+    # Reserve another 12m for setup, checks, builds, packaging, evidence and
+    # cleanup without truncating the complete inventories.
+    timeout-minutes: 55
     env:
       CI: "1"
     steps:
