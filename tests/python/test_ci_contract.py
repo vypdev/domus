@@ -386,6 +386,9 @@ def test_new_runtime_sources_require_an_explicit_coverage_scope() -> None:
 def test_product_frontend_has_its_own_required_chromium_coverage_gate() -> None:
     jobs = workflow()["jobs"]
     job = jobs["frontend"]
+    # Both locks and browser limits consume 43m; leave 12m for setup, checks,
+    # builds, packaging, evidence and cleanup after those permitted waits.
+    assert int(job["timeout-minutes"]) >= 55
     assert "continue-on-error" not in job
     assert all("continue-on-error" not in step for step in job["steps"])
     commands = [step["run"] for step in job["steps"] if "run" in step]

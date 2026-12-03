@@ -26,6 +26,7 @@ from domus.application.task_commands import TaskCommands
 from domus.composition import automation, ingress, server
 from domus.domain.automation import AutomationDraft, AutomationRule, DailyTrigger
 from domus.domain.automation_scheduling import ScheduledOutcome
+from domus.domain.errors import StorageBusy
 from domus.domain.identity import HumanIdentity
 from domus.domain.task_values import TaskContent
 from domus.infrastructure.application_runtime import SecureIdentifiers, TimeZoneCatalog
@@ -54,9 +55,22 @@ class Actor:
         raise AssertionError("No external directory access is part of this fixture")
 
 
-async def wait_for(predicate):
-    deadline = time.monotonic() + 18
-    while not predicate():
+async def storage_result(action, deadline):
+    # A worker may hold SQLite beyond its unchanged 250 ms busy budget. Only
+    # retry the explicit no-effect busy result, within this phase's deadline.
+    while True:
+        try:
+            return action()
+        except StorageBusy:
+            assert time.monotonic() < deadline, (
+                "SQLite contention exceeded the image phase deadline"
+            )
+            await asyncio.sleep(0.05)
+
+
+async def wait_for(predicate, *, deadline=None):
+    deadline = time.monotonic() + 18 if deadline is None else deadline
+    while not await storage_result(predicate, deadline):
         assert time.monotonic() < deadline, "Owned daily worker did not reach the expected state"
         await asyncio.sleep(0.05)
 
@@ -151,28 +165,45 @@ def exercise(mode, restart_admitted):
                 worker = runtime.automation_worker
                 assert worker is not None and not worker.is_running
                 async with runtime.app.router.lifespan_context(runtime.app):
-                    await wait_for(lambda: len(tasks(runtime)) == 1)
+                    deadline = time.monotonic() + 18
+                    await wait_for(
+                        lambda: worker.last_run is not None and len(tasks(runtime)) == 1,
+                        deadline=deadline,
+                    )
                     assert worker.is_running and worker.last_failure is None
-                    with runtime.storage.database.read() as unit:
-                        runs = unit.scheduled_automations.history("home", "daily", limit=10)
-                        assert len(runs) == 1 and runs[0].outcome is ScheduledOutcome.CREATED
-                        assert runs[0].grant == approved.grant
-                        assert runs[0].planned == approved.next_time
-                        assert unit.tasks.occurrence("home", runs[0].task_occurrence_id) is not None
-                        assert not unit.scheduled_automations.pending("home")
-                        assert unit.automation_controls.get("home", "manual").enabled
+
+                    def created():
+                        with runtime.storage.database.read() as unit:
+                            runs = unit.scheduled_automations.history("home", "daily", limit=10)
+                            assert len(runs) == 1 and runs[0].outcome is ScheduledOutcome.CREATED
+                            assert runs[0].grant == approved.grant
+                            assert runs[0].planned == approved.next_time
+                            assert (
+                                unit.tasks.occurrence("home", runs[0].task_occurrence_id)
+                                is not None
+                            )
+                            assert not unit.scheduled_automations.pending("home")
+                            assert unit.automation_controls.get("home", "manual").enabled
+
+                    await storage_result(created, deadline)
                     actor.available = True
-                    current = service(runtime).review("daily", 1)
-                    service(runtime).disable(
-                        "disable",
-                        DailyControlRequest(
-                            "daily", 1, current.control.control_revision, current.schedule.revision
-                        ),
+                    current = await storage_result(
+                        lambda: service(runtime).review("daily", 1), deadline
+                    )
+                    request = DailyControlRequest(
+                        "daily", 1, current.control.control_revision, current.schedule.revision
+                    )
+                    # Keep the original key, payload and revisions on known no-effect busy;
+                    # a conflict or any other failure must still fail this image case.
+                    await storage_result(
+                        lambda: service(runtime).disable("disable", request), deadline
                     )
                     previous = worker.last_run
                     clock.value += 2 * 86_400_000
-                    await wait_for(lambda: worker.last_run is not previous)
-                    assert len(tasks(runtime)) == 1 and worker.last_failure is None
+                    deadline = time.monotonic() + 18
+                    await wait_for(lambda: worker.last_run is not previous, deadline=deadline)
+                    assert len(await storage_result(lambda: tasks(runtime), deadline)) == 1
+                    assert worker.last_failure is None
                 assert not worker.is_running
                 assert not runtime.recurrence.is_running and not runtime.points_worker.is_running
 
@@ -261,15 +292,23 @@ def exercise(mode, restart_admitted):
 
                 async def restored_lifetime():
                     async with runtime.app.router.lifespan_context(runtime.app):
-                        await wait_for(reconciled)
+                        deadline = time.monotonic() + 18
+                        await wait_for(
+                            lambda: runtime.automation_worker.last_run is not None and reconciled(),
+                            deadline=deadline,
+                        )
                         assert runtime.automation_worker.is_running
                         assert runtime.automation_worker.last_failure is None
-                        with runtime.storage.database.read() as unit:
-                            assert (
-                                unit.scheduled_automations.run("home", admitted.trigger_key)
-                                == cancelled
-                            )
-                            assert len(unit.tasks.definitions("home")) == 2
+
+                        def restored():
+                            with runtime.storage.database.read() as unit:
+                                assert (
+                                    unit.scheduled_automations.run("home", admitted.trigger_key)
+                                    == cancelled
+                                )
+                                assert len(unit.tasks.definitions("home")) == 2
+
+                        await storage_result(restored, deadline)
                     assert not runtime.automation_worker.is_running
 
                 asyncio.run(restored_lifetime())
