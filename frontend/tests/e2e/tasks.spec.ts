@@ -1459,10 +1459,16 @@ for (const mode of ['native', 'standalone'] as const) {
       await expect(draft).toHaveValue(draftText);
       await info.attach('settled-skip-menu',{body:await page.screenshot(),contentType:'image/png'});
       await activate(review.getByText(t('Saved schedule requests','Solicitudes de programación guardadas'),{exact:true}));
-      await activate(review.getByRole('button',{name:t('Check original schedule request','Consultar solicitud de programación original'),exact:true}).last());
-      await expect(saved).toBeFocused();expect(applies).toBe(1);expect(await read()).toEqual(after);
       expect(applyKey).toBeTruthy();expect(applyContext).toBeTruthy();
       const originalPath=base(mode)+'/api/v1/tasks/recurrence/reviews/requests/recurrence.review.apply/'+applyKey;
+      const [originalReply]=await Promise.all([
+        page.waitForResponse(response=>response.request().method()==='GET'&&response.url()===originalPath,{timeout:15_000}),
+        activate(review.getByRole('button',{name:t('Check original schedule request','Consultar solicitud de programación original'),exact:true}).last()),
+      ]);
+      expect(originalReply.ok()).toBe(true);
+      // The exact receipt arrives before the application rechecks access and restores focus.
+      await expect(saved).toBeFocused({timeout:15_000});
+      expect(applies).toBe(1);expect(await read()).toEqual(after);
       const headers={'X-Domus-Context':applyContext};
       const original=await page.request.get(originalPath,{headers});expect(original.ok()).toBe(true);
       const receipt=await original.json();expect(receipt.state).toBe('committed');
