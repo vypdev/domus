@@ -139,6 +139,33 @@ for (const mode of ['native','standalone'] as const) {
         await activate(button('Rename list','Renombrar lista'));
         await expect(listName).toHaveValue('Camping');
         await expect(saveList).toBeDisabled();
+        await listName.fill('General');
+        let renameKey = '';
+        await page.route(commands, async route => {
+          renameKey = (await route.request().allHeaders())['idempotency-key'];
+          await route.abort('connectionclosed');
+        }, {times:1});
+        await activate(saveList);
+        const cancel = button('Cancel','Cancelar');
+        await expect(recover).toBeEnabled();
+        await expect(cancel).toBeDisabled();
+        await expect(listName).toHaveValue('General');
+        await activate(recover);
+        const retry = button('Retry original operation','Reintentar la operación original');
+        await expect(retry).toBeEnabled();
+        await expect(cancel).toBeDisabled();
+        expect(writes).toBe(2);
+        const rejected = page.waitForResponse(response => response.url() === commands && response.request().method() === 'POST');
+        await activate(retry);
+        const rejection = await rejected;
+        expect(rejection.status()).toBe(409);
+        expect(await rejection.json()).toMatchObject({code:'shopping_list_duplicate'});
+        expect(renameKey).toBeTruthy();
+        expect((await rejection.request().allHeaders())['idempotency-key']).toBe(renameKey);
+        await expect(listName).toBeEnabled();
+        await expect(listName).toHaveValue('General');
+        await expect(cancel).toBeEnabled();
+
         const long = '  ' + '⛺'.repeat(158);
         await listName.fill(long);
         const catalogPath = new URL(base + 'api/v1/inventory').pathname;
@@ -154,7 +181,7 @@ for (const mode of ['native','standalone'] as const) {
         await expect(listName).toBeDisabled();
         await expect(saveList).toBeDisabled();
         await expect(browse.getByRole('combobox')).toBeDisabled();
-        expect(writes).toBe(1);
+        expect(writes).toBe(3);
         await activate(refresh);
         await expect(stale).toHaveCount(0);
         await expect(listName).toHaveValue(long);

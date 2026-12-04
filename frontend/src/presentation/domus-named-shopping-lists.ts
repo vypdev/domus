@@ -132,7 +132,9 @@ export class DomusNamedShoppingLists extends LitElement {
         }) : nothing}
         ${baseline !== null && !relevant ? this.action('shoppingRenameList', blocked,
           () => this.intent({type:'select-shopping-view', listId:baseline.id})) : nothing}
-        ${this.action('shoppingCancelList', this.view.busy, () => {this.editor = null; this.error = null;})}
+        ${this.action('shoppingCancelList', this.view.busy || this.view.pending, () => {
+          this.editor = null; this.error = null;
+        })}
       </div>
     </form>`;
   }

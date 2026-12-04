@@ -378,6 +378,30 @@ test('create preserves a duplicate draft, focuses correction and exposes the app
   expect(button('Open new list')).toBeUndefined();
 });
 
+test('a pending rename keeps its draft until the original operation is resolved', async () => {
+  const selected = {...state,selectedList:camping,selectedListId:camping.id};
+  const {events,button,click,field,edit,submit,show} = await listEditor(selected);
+  const draft = '  🧼 Another name  ';
+  await click('Rename list');
+  await edit(draft);
+  submit();
+  const command = events.mock.lastCall?.[0].detail.command;
+  expect(command).toEqual({...rename,label:draft});
+
+  await show({...selected,pending:true,notice:'uncertain'});
+  await click('Cancel');
+  expect(field()?.value).toBe(draft);
+  expect(button('Cancel')!.disabled).toBe(true);
+
+  await show({...selected,result:{kind:'rejected',reason:'shopping_list_duplicate',command}});
+  expect(field().value).toBe(draft);
+  expect(field().state.error).toContain('equivalent');
+  expect(button('Cancel')!.disabled).toBe(false);
+  await click('Cancel');
+  expect(field()).toBeNull();
+  expect(events).toHaveBeenCalledTimes(1);
+});
+
 test.each([null, report])('the Shopping workspace retains the list-name draft while reads are stale (%s)', async staleReport => {
   const workspace = document.createElement('domus-shopping-workspace');
   workspace.view = state; document.body.append(workspace);
