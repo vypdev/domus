@@ -3,7 +3,7 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
-Edge.113 adds named shared shopping lists. Use **Shopping view** to browse the
+Edge.114 includes named shared shopping lists. Use **Shopping view** to browse the
 aggregate or a list and **Add a request to** to choose where an extra belongs.
 Each draft keeps its request destination. General starts as the default list
 and contains the existing manual requests and automatic needs after the

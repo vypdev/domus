@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.114
+
+- Clear the exact submitted Shopping form when its save completes, including when a
+  confirmation arrives before the rendered controls reflect the draft. Preserve
+  another destination's draft. Storage remains at schema 41.
+
 ## 0.0.0-edge.113
 
 - Create and rename named shared shopping lists and browse each list independently.

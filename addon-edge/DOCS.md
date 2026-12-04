@@ -3,12 +3,13 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
-Edge.113 adds **Shopping view / Vista de compras** and **Add a request to /
+Edge.114 includes **Shopping view / Vista de compras** and **Add a request to /
 Añadir una solicitud a**. Choose a view to browse existing needs and a
 destination to enter an extra. Drafts follow their own destination. Household
 Shopping managers can create or rename a list. A renamed default keeps its
 role and existing requests. Check an unresolved original operation before
-deliberately retrying it.
+deliberately retrying it. A completed save clears its submitted request form
+while preserving any later draft for a different list.
 
 Schema 41 assigns historical manual requests to General, the household
 default. Existing item identifiers, notes, priorities, stock, purchase and

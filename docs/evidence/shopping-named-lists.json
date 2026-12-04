@@ -2,34 +2,34 @@
   "issue": 167,
   "pullRequest": 193,
   "immutableCandidate": {
-    "version": "0.0.0-edge.113",
-    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
-    "sourceArchiveSHA256": "8d6eb3d1340154f5b541e96dede5bc5729421696549258a29acbad7e7eca7020",
-    "wheelSHA256": "ab82774bcd17f4bb48c05b538e1823f6e62ae06bf9fcbcf0feeedf9896014c83",
+    "version": "0.0.0-edge.114",
+    "sourceCommit": "3f41dffdea83dbe4ebc86cfc261e871e62d980ee",
+    "sourceArchiveSHA256": "deedb6bd19c62a0fbc4ffe046480c88e18c7683796f031c035ad63d225a2bca9",
+    "wheelSHA256": "6f77498f17afe9e6eb2a8314e0fec8e22f7d5fff08a038035ebd3e20fd2f8ff1",
     "storageSchema": 41
   },
   "currentSource": {
     "compiledUI": {
-      ".vite/manifest.json": "70ab33d782d1bf9dab3927bbd713ceab138950e0c9584fce08890481fa1a6dc2",
-      "assets/index-BHEBai1-.js": "5966669907231c9a00d2a40a08d470e0b8069a249cb388c66677c4d94dfe6270",
+      ".vite/manifest.json": "1811db315296bacf998dd30c8f6c3965564889d7a5b342880aa9bf285be0bc62",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "index.html": "846d3e03f59e9f9a0072dd01d6de8b745dde1d0c724bf2ec9dc4548cb7abdfdb"
+      "assets/index-CrP3-dBq.js": "88dafe41e3b8cdac8ffa8bd5e571b434b1b26a7f54c8e89234d2581651f5035f",
+      "index.html": "7752a7340a2a5921c59a299c252cc0fca8692adb70cd7357e31c44e8995fb0d5"
     },
     "sourceBrowserJourneys": 32,
-    "frontendTests": 2624
+    "frontendTests": 2625
   },
   "sourceQualification": {
-    "version": "0.0.0-edge.113",
-    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
-    "sourceArchiveSHA256": "8d6eb3d1340154f5b541e96dede5bc5729421696549258a29acbad7e7eca7020",
-    "archivedGitFilesMatched": 1121,
+    "version": "0.0.0-edge.114",
+    "sourceCommit": "3f41dffdea83dbe4ebc86cfc261e871e62d980ee",
+    "sourceArchiveSHA256": "deedb6bd19c62a0fbc4ffe046480c88e18c7683796f031c035ad63d225a2bca9",
+    "archivedGitFilesMatched": 1122,
     "allArchiveFilesMatchGitObjects": true,
     "scope": "Downloaded immutable source only."
   },
   "installedWheelQualification": {
-    "version": "0.0.0-edge.113",
-    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
-    "wheelSHA256": "ab82774bcd17f4bb48c05b538e1823f6e62ae06bf9fcbcf0feeedf9896014c83",
+    "version": "0.0.0-edge.114",
+    "sourceCommit": "3f41dffdea83dbe4ebc86cfc261e871e62d980ee",
+    "wheelSHA256": "6f77498f17afe9e6eb2a8314e0fec8e22f7d5fff08a038035ebd3e20fd2f8ff1",
     "installed254PythonAnd4UIFilesMatchBeforeProductImport": true,
     "exactInstalledInventoriesMatch": true,
     "allPythonBytesEqualToQualifiedWorkspace": true,
@@ -77,5 +77,14 @@
   "externalQualification": {
     "pullRequest": "https://github.com/vypdev/domus/pull/193",
     "scope": "Exact-head CPU image CI, review, installed Edge and destination qualification are tracked on the PR."
+  },
+  "previousCandidate": {
+    "version": "0.0.0-edge.113",
+    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
+    "storageSchema": 41,
+    "installedInHomeAssistant": false,
+    "frontendTestsPassed": 2622,
+    "frontendTestsFailed": 2,
+    "reason": "A fast confirmed save could leave its already submitted text controls visible."
   }
 }
