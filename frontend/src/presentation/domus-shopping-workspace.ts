@@ -48,7 +48,7 @@ export class DomusShoppingWorkspace extends LitElement {
       <div class="actions">
         ${this.button('refresh', 'refreshShopping')}
         ${view.pending ? this.button('recover', 'recoverShopping') : nothing}
-        ${view.pending && view.originalMissing && view.report && !view.scope.readOnly
+        ${view.pending && view.originalMissing && view.report && view.retainedReport == null && !view.scope.readOnly
           ? this.button('retry-original', 'shoppingRetryOriginal') : nothing}
       </div>
       ${view.busy && view.report === null ? html`<p role="status">${this.text('shoppingLoading')}</p>` : nothing}

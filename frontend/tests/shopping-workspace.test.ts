@@ -87,11 +87,14 @@ test('a denied read hides retained household facts and keeps an unresolved opera
   expect(node.shadowRoot!.querySelectorAll('vyp-ha-button')).toHaveLength(2);
 });
 
-test('a read-only Shopping session can check an original operation but cannot resend it', async () => {
+test.each([
+  {state:'read-only', view:{...initial,scope:{...initial.scope,readOnly:true}}},
+  {state:'stale', view:{...initial,retainedReport:initial.report,notice:'unavailable' as const}},
+])('a $state Shopping session can check an original operation but cannot resend it', async ({view}) => {
   const node = await mount();
   const events = vi.fn();
   node.addEventListener('domus-inventory-intent', events);
-  node.view = {...initial, scope:{...initial.scope,readOnly:true}, pending:true, originalMissing:true};
+  node.view = {...view, pending:true, originalMissing:true};
   await node.updateComplete;
   const buttons = [...node.shadowRoot!.querySelectorAll('vyp-ha-button')];
   expect(buttons.some(button => button.state.label === 'Retry original operation')).toBe(false);
@@ -101,6 +104,16 @@ test('a read-only Shopping session can check an original operation but cannot re
   recover.shadowRoot!.querySelector('button')!.click();
   expect(events).toHaveBeenCalledTimes(1);
   expect(events.mock.lastCall?.[0].detail).toEqual({type:'recover'});
+
+  node.view = {...initial, pending:true, originalMissing:true};
+  await node.updateComplete;
+  const retry = [...node.shadowRoot!.querySelectorAll('vyp-ha-button')]
+    .find(button => button.state.label === 'Retry original operation')!;
+  await retry.updateComplete;
+  expect(events).toHaveBeenCalledTimes(1);
+  expect(retry.disabled).toBe(false);
+  retry.shadowRoot!.querySelector('button')!.click();
+  expect(events.mock.lastCall?.[0].detail).toEqual({type:'retry-original'});
 });
 
 test('stale Shopping sources are disabled until the current catalog is available', async () => {
