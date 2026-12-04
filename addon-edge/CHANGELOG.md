@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.113
+
+- Create and rename named shared shopping lists and browse each list independently.
+- Keep each manual request, draft and original operation with its selected list.
+- Keep purchases, Pantry stock, Overview and Home Assistant on the household ledger.
+- Upgrade to schema 41 and assign existing manual requests to the default list. Keep the prior app and its compatible cold data together for rollback.
+
 ## 0.0.0-edge.112
 
 - Show the original name and piece amount when recovering an older free-text Shopping request.

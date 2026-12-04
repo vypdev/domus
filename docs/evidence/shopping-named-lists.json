@@ -1,0 +1,81 @@
+{
+  "issue": 167,
+  "pullRequest": 193,
+  "immutableCandidate": {
+    "version": "0.0.0-edge.113",
+    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
+    "sourceArchiveSHA256": "8d6eb3d1340154f5b541e96dede5bc5729421696549258a29acbad7e7eca7020",
+    "wheelSHA256": "ab82774bcd17f4bb48c05b538e1823f6e62ae06bf9fcbcf0feeedf9896014c83",
+    "storageSchema": 41
+  },
+  "currentSource": {
+    "compiledUI": {
+      ".vite/manifest.json": "70ab33d782d1bf9dab3927bbd713ceab138950e0c9584fce08890481fa1a6dc2",
+      "assets/index-BHEBai1-.js": "5966669907231c9a00d2a40a08d470e0b8069a249cb388c66677c4d94dfe6270",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "index.html": "846d3e03f59e9f9a0072dd01d6de8b745dde1d0c724bf2ec9dc4548cb7abdfdb"
+    },
+    "sourceBrowserJourneys": 32,
+    "frontendTests": 2624
+  },
+  "sourceQualification": {
+    "version": "0.0.0-edge.113",
+    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
+    "sourceArchiveSHA256": "8d6eb3d1340154f5b541e96dede5bc5729421696549258a29acbad7e7eca7020",
+    "archivedGitFilesMatched": 1121,
+    "allArchiveFilesMatchGitObjects": true,
+    "scope": "Downloaded immutable source only."
+  },
+  "installedWheelQualification": {
+    "version": "0.0.0-edge.113",
+    "sourceCommit": "0658686abf7eff0200d9aa0e66948121a96cedbc",
+    "wheelSHA256": "ab82774bcd17f4bb48c05b538e1823f6e62ae06bf9fcbcf0feeedf9896014c83",
+    "installed254PythonAnd4UIFilesMatchBeforeProductImport": true,
+    "exactInstalledInventoriesMatch": true,
+    "allPythonBytesEqualToQualifiedWorkspace": true,
+    "uiByteEqualToQualifiedWorkspace": true,
+    "actualComposedSchemas": [
+      {
+        "mode": "native",
+        "installedActualComposedPathsAndSchemasMatchPublishedContract": true
+      },
+      {
+        "mode": "standalone",
+        "installedActualComposedPathsAndSchemasMatchPublishedContract": true
+      }
+    ],
+    "scope": "Installed wheel with synthetic fixture transports only; no real HA, Docker image or installed browser acceptance."
+  },
+  "priorSchemaWheelTests": [
+    {
+      "inputSchema": 20,
+      "outputSchema": 41,
+      "oldReceipts": 7,
+      "oldExtras": 0,
+      "aggregateAndExactOwnership": true
+    },
+    {
+      "inputSchema": 40,
+      "outputSchema": 41,
+      "oldReceipts": 65,
+      "oldExtras": 10,
+      "aggregateAndExactOwnership": true
+    }
+  ],
+  "predecessorColdPair": {
+    "predecessor": "0.0.0-edge.112",
+    "predecessorWheelSHA256": "8991e2dfcc47ba2b9a8f26583f76d7958378e78c9fc35b8a6415981ce02017ac",
+    "fixtureSHA256": "c5f5c91df97bbacc4dc29d8f1cc5e0143a64ce2e2802c577a3724333e6d4641d",
+    "previousSchema": 40,
+    "currentSchema": 41,
+    "sameAggregateItemsAndUIDs": 8,
+    "oldRuntimeRefusedUpgradedBytes": "unsupported_schema",
+    "upgradedBytesPreserved": true,
+    "coldPredecessorPairReopened": true,
+    "synthetic": true
+  },
+  "externalQualification": {
+    "pullRequest": "https://github.com/vypdev/domus/pull/193",
+    "scope": "Exact-head CPU image CI, review, installed Edge and destination qualification are tracked on the PR."
+  }
+}

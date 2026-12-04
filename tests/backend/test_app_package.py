@@ -15,7 +15,7 @@ def test_repository_and_edge_manifest_offer_native_ha_entry_without_user_credent
     manifest = yaml.safe_load((ROOT / "addon-edge/config.yaml").read_text())
     assert repository["url"] == "https://github.com/vypdev/domus"
     assert manifest["slug"] == "domus_edge" and manifest["stage"] == "experimental"
-    assert manifest["boot"] == "manual" and manifest["version"] == "0.0.0-edge.112"
+    assert manifest["boot"] == "manual" and manifest["version"] == "0.0.0-edge.113"
     assert manifest["ingress"] is True and manifest["ingress_port"] == 8099
     assert manifest["panel_admin"] is False and manifest["homeassistant_api"] is True
     assert manifest["options"] == {"public_origins": []}
@@ -43,6 +43,7 @@ def test_repository_and_edge_manifest_offer_native_ha_entry_without_user_credent
         "0.0.0-edge.96",
         "0.0.0-edge.99",
         "0.0.0-edge.111",
+        "0.0.0-edge.113",
     ]
     assert set(manifest["arch"]) == {"amd64", "aarch64"}
 
@@ -70,15 +71,15 @@ def test_build_pins_source_checksum_bases_lock_and_nonroot_native_entrypoint() -
     commits = re.findall(r"^ARG DOMUS_SOURCE_COMMIT=(\w+)$", source, re.MULTILINE)
     assert len(commits) == 2 and len(set(commits)) == 1
     assert re.fullmatch(r"[a-f0-9]{40}", commits[0])
-    assert commits[0] == "b9f1a40379091393929ef80eaba28bb62188b4c4"
+    assert commits[0] == "0658686abf7eff0200d9aa0e66948121a96cedbc"
     assert (
-        "DOMUS_SOURCE_SHA256=5d17265530437b03aca25d92d0ad6eb0e1ddddd77e0eff594c3bc3207f93dee3"
+        "DOMUS_SOURCE_SHA256=8d6eb3d1340154f5b541e96dede5bc5729421696549258a29acbad7e7eca7020"
         in source
     )
-    assert "ARG BUILD_VERSION=0.0.0-edge.112" in source
+    assert "ARG BUILD_VERSION=0.0.0-edge.113" in source
     candidate = json.loads((ROOT / "addon-edge/artifact.json").read_text())
     assert candidate["sourceCommit"] == commits[0]
-    assert candidate["version"] == "0.0.0-edge.112"
+    assert candidate["version"] == "0.0.0-edge.113"
     assert "DOMUS_SOURCE_SHA256=" + candidate["sourceArchiveSHA256"] in source
     assert re.search(r"^ARG DOMUS_SOURCE_SHA256=[a-f0-9]{64}$", source, re.MULTILINE)
     assert "sha256sum --check" in source
@@ -155,13 +156,13 @@ def test_edge_artifact_declares_exact_reviewed_runtime_without_rebinding_histori
         "pythonFiles",
         "uiFiles",
     }
-    assert artifact["schemaVersion"] == 1 and artifact["version"] == "0.0.0-edge.112"
-    assert artifact["sourceCommit"] == "b9f1a40379091393929ef80eaba28bb62188b4c4"
-    assert artifact["storageSchema"] == 40
+    assert artifact["schemaVersion"] == 1 and artifact["version"] == "0.0.0-edge.113"
+    assert artifact["sourceCommit"] == "0658686abf7eff0200d9aa0e66948121a96cedbc"
+    assert artifact["storageSchema"] == 41
     for field in ["sourceArchiveSHA256", "wheelSHA256"]:
         assert re.fullmatch("[a-f0-9]{64}", artifact[field])
-    assert len(artifact["pythonFiles"]) == 252 and len(artifact["uiFiles"]) == 4
-    current_ui = json.loads((ROOT / "docs/evidence/shopping-free-text-units.json").read_text())[
+    assert len(artifact["pythonFiles"]) == 254 and len(artifact["uiFiles"]) == 4
+    current_ui = json.loads((ROOT / "docs/evidence/shopping-named-lists.json").read_text())[
         "currentSource"
     ]["compiledUI"]
     assert current_ui == artifact["uiFiles"]

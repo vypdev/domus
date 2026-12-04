@@ -30,6 +30,20 @@ All eight aggregate items, identifiers and quantities matched between schemas
 and left its bytes unchanged. The compatible cold copy reopened in Edge.112
 with the same aggregate.
 
+## Edge.113 candidate
+
+The [artifact manifest](../../addon-edge/artifact.json) pins runtime
+`0658686abf7eff0200d9aa0e66948121a96cedbc` and storage schema 41. The
+[machine-readable qualification](shopping-named-lists.json) records the source
+archive, wheel and compiled UI hashes. The installed wheel matched all 254
+Python files and four UI files before product import, both actual OpenAPI
+compositions, and the schema-20 and schema-40 application exercises.
+
+The compiled source passed 32 Shopping journeys at English desktop and Spanish
+390px sizes across both compositions and all 2,624 tests with complete authored
+frontend coverage. Exact CPU image and installed Home Assistant observations are
+recorded on [PR #193](https://github.com/vypdev/domus/pull/193) as they complete.
+
 ## Scenario evidence
 
 | Cases | Executable evidence |
