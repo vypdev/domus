@@ -30,10 +30,10 @@ All eight aggregate items, identifiers and quantities matched between schemas
 and left its bytes unchanged. The compatible cold copy reopened in Edge.112
 with the same aggregate.
 
-## Edge.116 candidate
+## Edge.117 candidate
 
 The [artifact manifest](../../addon-edge/artifact.json) pins runtime
-`c6564f6d89165ba68c111a023805b2064988e79a` and storage schema 41. The
+`7257205488e907cad0dafc7974f46eb8bd979758` and storage schema 41. The
 [machine-readable qualification](shopping-named-lists.json) records the source
 archive, wheel and compiled UI hashes. The installed wheel matched all 254
 Python files and four UI files before product import, both actual OpenAPI
@@ -42,9 +42,9 @@ installed console activated a synthetic checkpoint and its generated cold
 source checkpoint in sequence. Both operations preserved exact receipt
 recovery and the authoritative list state.
 
-The compiled source passed 32 Shopping journeys, including all four named-list
+The installed wheel passed 32 Shopping journeys, including all four named-list
 journeys with English desktop keyboard and Spanish 390px touch across both
-compositions. All 2,630 unit tests passed with complete authored frontend
+compositions. All 2,632 unit tests passed with complete authored frontend
 coverage. Exact CPU image and installed Home Assistant observations are
 recorded on [PR #193](https://github.com/vypdev/domus/pull/193) as they complete.
 
@@ -62,6 +62,11 @@ Shopping displays its last loaded information. The draft stays visible while
 list actions are disabled. After a successful refresh, the same draft is ready
 for review and save. An access denial retires the editor.
 
+Edge.117 keeps the editor open while its original write is unresolved. After an
+explicit retry receives a duplicate-name rejection, the original label is still
+available to correct or discard. A stale view can check an original operation.
+Retry requires a successful refresh and current write authority.
+
 ## Scenario evidence
 
 | Cases | Executable evidence |
@@ -70,7 +75,7 @@ for review and save. An access denial retires the editor.
 | C06–C09 | Concurrent writes, late-effect rollback, current permissions, no foreign-label disclosure and missing-list recovery in the backend list tests. |
 | C10–C15 | Exact legacy and explicit request intents, current list and source paging, Unicode notes, independent clears and verified list lookup in the backend and browser-client tests. |
 | C16–C19 | Aggregate totals, HA UIDs, outstanding purchases, stock posting, cancellation and scoped source isolation in the backend list tests. |
-| C20–C22 | Per-target drafts and original-only recovery in the client tests, including packets from the frozen predecessor and unchanged bytes on a client that cannot decode them. |
+| C20–C22 | Per-target drafts and original-only recovery in the client tests, including packets from the frozen predecessor, unchanged bytes on a client that cannot decode them, and a retained label after an uncertain rename returns a rejection on explicit retry. |
 | C23–C25 | [Genuine 40 and 20 migrations, previous data and transactional failures](../../tests/backend/test_shopping_unit_migration.py). |
 | C26 | Restart, snapshot activation, original replay and rolled-away ownership in the backend list tests. |
 | C27 | Actual [standalone schema](../contracts/household-api.openapi.json) and [Ingress schema](../contracts/native-household-api.openapi.json) checked in both API compositions. |

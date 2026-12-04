@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.117
+
+- Keep the entered list name while its original write is unresolved. After a
+  rejection, the same draft is available to correct or discard.
+- Keep original-operation lookup available during stale reads. Offer an
+  explicit retry once Shopping has current data and write access.
+
 ## 0.0.0-edge.116
 
 - Keep an open Shopping list-name draft when a refresh fails. Hold list changes
