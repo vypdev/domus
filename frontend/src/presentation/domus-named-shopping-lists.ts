@@ -16,7 +16,7 @@ import type {InventoryIntent} from './domus-inventory';
 import {inventoryMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
 import type {Language} from './messages';
-import {shoppingListOptions} from './shopping-list-options';
+import {shoppingListOptions, shoppingSelectorDisabled} from './shopping-list-options';
 
 const ALL_LISTS = '@all';
 type ListCommand = Extract<InventoryCommand, {action:'shopping.create-list' | 'shopping.rename-list'}>;
@@ -152,7 +152,7 @@ export class DomusNamedShoppingLists extends LitElement {
     const saved = result?.kind === 'committed' && result.shoppingAction === 'shopping.create-list' ? result.listSaved : undefined;
     const value = selectedListId == null ? ALL_LISTS : selectedList?.id ?? null;
     return html`
-      <vyp-ha-select id="shopping-view" .value=${value} ?disabled=${stale} aria-busy=${busy}
+      <vyp-ha-select id="shopping-view" .value=${value} ?disabled=${shoppingSelectorDisabled(busy, stale)} aria-busy=${busy}
         .state=${selectState({label:this.text('shoppingView'), options, clearable:false,
           placeholder:this.text('shoppingChooseList')})}
         @ha-select-request=${(event: SelectValueEvent) => {

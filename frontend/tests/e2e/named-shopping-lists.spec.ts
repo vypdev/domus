@@ -212,7 +212,25 @@ for (const mode of ['native','standalone'] as const) {
         await activate(button('Record purchase','Registrar compra'));
         await expect(workspace.getByText(text('Purchase recorded.','Compra registrada.'),{exact:true})).toBeVisible();
         await expect(product).toBeVisible();
+        const writesBeforeClear = writes;
+        await page.route(commands, async route => {
+          const clear = route.request().postDataJSON();
+          expect(clear.action).toBe('shopping.clear-extra');
+          expect(Object.keys(clear).sort()).toEqual(['action','extra_id']);
+          const response = await route.fetch({maxRetries:0,maxRedirects:0});
+          expect(response.status()).toBe(200);
+          await route.abort('connectionclosed');
+        }, {times:1});
         await activate(sources.getByRole('button',{name:text('Clear manual extra','Retirar extra manual'),exact:true}));
+        await expect(recover).toBeEnabled();
+        const originalList = workspace.locator('.original-list');
+        await expect(originalList).toContainText(long.trim());
+        await select(browse,text('All lists','Todas las listas'));
+        await expect(originalList).toContainText(long.trim());
+        await activate(recover);
+        await expect(originalList).toHaveCount(0);
+        expect(writes).toBe(writesBeforeClear + 1);
+        await select(browse,text('Shared list','Lista compartida') + ' · ' + long.trimStart());
         await expect(product).toHaveCount(0);
         await expect(shared.getByText('QA tent pegs',{exact:true})).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

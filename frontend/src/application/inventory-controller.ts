@@ -38,7 +38,12 @@ export interface InventoryScope {
   readonly shoppingTarget?: string | null;
   readonly authorityKey?: string;
 }
-export interface InventoryRequest {readonly key: string; readonly scope: string; readonly command: InventoryCommand;}
+export interface InventoryRequest {
+  readonly key: string;
+  readonly scope: string;
+  readonly command: InventoryCommand;
+  readonly clearListId?: string;
+}
 export type InventoryResult = Readonly<{
   kind: 'committed' | 'historical'; operationId: string; productId: string | null;
   replenishmentSaved?: true;
@@ -458,8 +463,8 @@ export class InventoryController {
       this.set({listCatalog:null, earlierListPage:false, requestList:null});
     }
     if (loaded && this.view?.scope === state.scope) {
-      const {pendingListId, listCatalog, requestList, selectedList} = this.view;
-      const visible = [listCatalog!.defaultList, ...listCatalog!.lists, requestList, selectedList];
+      const {pendingListId, pendingNamedList, listCatalog, requestList, selectedList} = this.view;
+      const visible = [listCatalog!.defaultList, ...listCatalog!.lists, requestList, selectedList, pendingNamedList];
       if (pendingListId !== undefined && !visible.some(list => list?.id === pendingListId))
         await this.readListSelection(state.scope, pendingListId, 'pendingNamedList');
     }
@@ -505,11 +510,14 @@ export class InventoryController {
           && state.listCatalog?.mayManage !== true) return;
       if (command.action === 'shopping.add-extra' && command.list_id !== undefined
           && state.requestList?.id !== command.list_id) return;
-      request = {key: this.entropy.requestKey(), scope: state.scope.key, command};
+      const clearList = command.action === 'shopping.clear-extra' ? state.selectedList : null;
+      request = {key: this.entropy.requestKey(), scope: state.scope.key, command,
+        ...(clearList ? {clearListId:clearList.id} : {})};
       this.journal.save(request);
     } catch {this.set({notice: 'unavailable'}); return;}
     this.request = request;
     this.set({pending: true, notice: null, result: null, originalMissing:false,
+      pendingNamedList:request.clearListId === undefined ? null : state.selectedList,
       ...(state.completedMetadataSave ? {completedMetadataSave:undefined} : {})});
     await this.send(state.scope, request);
   }
@@ -544,6 +552,7 @@ export class InventoryController {
   private set(patch: Partial<InventoryState>): void {
     const {pendingShoppingOriginal: _retired, pendingListId: _retiredList, ...state} = {...this.view!, ...patch};
     const command = this.request?.command;
+    const listId = this.request?.clearListId ?? (command && 'list_id' in command ? command.list_id : undefined);
     // A denied, retained-only or readonly view cannot expose this private proof.
     this.view = state.pending && !state.scope.readOnly && !state.accessDenied && command !== undefined
       && (command.action === 'shopping.purchase' || command.action === 'shopping.add-extra')
@@ -551,9 +560,9 @@ export class InventoryController {
       && mayWrite(state.report, command.action, state.retainedReport != null)
       ? {...state, pendingShoppingOriginal:{name:command.name!,quantity:command.quantity,unit:command.base_unit ?? 'piece'}}
       : state;
-    if (state.pending && !state.scope.readOnly && !state.accessDenied && command && 'list_id' in command
-        && command.list_id !== undefined && mayWrite(state.report, command.action, state.retainedReport != null))
-      this.view = {...this.view, pendingListId:command.list_id};
+    if (state.pending && !state.scope.readOnly && !state.accessDenied && command && listId !== undefined
+        && mayWrite(state.report, command.action, state.retainedReport != null))
+      this.view = {...this.view, pendingListId:listId};
     this.publish(this.view);
   }
 

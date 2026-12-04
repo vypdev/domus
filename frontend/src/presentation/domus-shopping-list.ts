@@ -21,7 +21,7 @@ import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
 import {instant} from './messages';
 import type {Language} from './messages';
-import {shoppingListOptions} from './shopping-list-options';
+import {shoppingListOptions, shoppingSelectorDisabled} from './shopping-list-options';
 
 export type ShoppingListIntent = {readonly type: 'shopping-list' | 'more-shopping-list' | 'more-shopping-sources'}
   | {readonly type: 'shopping-sources'; readonly productId: string}
@@ -196,7 +196,7 @@ export class DomusShoppingList extends LitElement {
     const {listCatalog, requestList, busy} = this.view;
     if (!listCatalog) return nothing;
     return html`<vyp-ha-select id="shopping-request-list" .value=${requestList?.id ?? null}
-      ?disabled=${blocked} aria-busy=${busy}
+      ?disabled=${shoppingSelectorDisabled(busy, blocked)} aria-busy=${busy}
       .state=${selectState({label:this.text('shoppingRequestList'), clearable:false,
         placeholder:this.text('shoppingChooseList'), options:shoppingListOptions(listCatalog, requestList, this.language)})}
       @ha-select-request=${(event: SelectValueEvent) => {

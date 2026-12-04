@@ -198,6 +198,39 @@ test('an original outside the catalog rechecks its identity and authorization wi
   expect(f.server.send).not.toHaveBeenCalled();
 });
 
+test('an uncertain clear keeps its original named list through navigation and journal recovery', async () => {
+  const f = controller();
+  f.app.bind(scope);
+  await vi.waitFor(() => expect(f.current()?.busy).toBe(false));
+  await f.app.openShoppingDestination(null);
+  await f.app.selectShoppingView(party.id);
+  const clear = {action:'shopping.clear-extra',extra_id:'party-request'} as const;
+  await f.app.submit(clear);
+  const original = {key:'original-key',scope:scope.key,command:clear,clearListId:party.id};
+  expect(f.journal.open(scope.key)).toEqual(original);
+  expect(() => slot().journal.save({...original,command:named})).toThrow();
+  expect(() => slot().journal.save({...original,clearListId:'invalid list'})).toThrow();
+  expect(f.current()).toMatchObject({pending:true,pendingListId:party.id,pendingNamedList:party});
+  await f.app.selectShoppingView(camping.id);
+  expect(f.current()).toMatchObject({selectedList:camping,pendingListId:party.id,pendingNamedList:party});
+
+  const bytes = f.values.get(INVENTORY_JOURNAL_KEY);
+  expect(() => new PreviousJournal(f.storage).open(scope.key)).toThrow();
+  expect(f.values.get(INVENTORY_JOURNAL_KEY)).toBe(bytes);
+  f.app.bind(null); f.app.bind(scope);
+  await vi.waitFor(() => expect(f.current()?.busy).toBe(false));
+  await f.app.openShoppingDestination(null);
+  expect(f.current()).toMatchObject({pending:true,pendingListId:party.id,pendingNamedList:party});
+  f.server.original.mockReturnValueOnce(read({kind:'committed',operationId:'cleared',productId:null,
+    movement:null,shoppingAction:'shopping.clear-extra'}));
+  await f.app.recover();
+  expect(f.server.original).toHaveBeenLastCalledWith(scope,original);
+  expect(f.server.send).toHaveBeenCalledTimes(1);
+  expect(f.journal.open(scope.key)).toBeNull();
+  expect(f.current()?.pendingListId).toBeUndefined();
+  expect(f.current()?.pendingNamedList).toBeNull();
+});
+
 test('an admitted list read cannot publish catalog facts or item cursors after rebinding', async () => {
   const f = controller();
   f.app.bind(scope);
@@ -402,6 +435,43 @@ test('a pending rename keeps its draft until the original operation is resolved'
   expect(events).toHaveBeenCalledTimes(1);
 });
 
+test('a busy list selector restores its focus only when the reader still owns it', async () => {
+  const {node,show} = await listEditor();
+  const select = node.shadowRoot!.querySelector('vyp-ha-select')!;
+  await select.updateComplete;
+  const frames: FrameRequestCallback[] = [];
+  const animation = vi.spyOn(window,'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+  const windowFocus = vi.spyOn(document,'hasFocus').mockReturnValue(true);
+  const busy = async () => show({...state,busy:true});
+  const ready = async () => show({...state});
+  const frame = () => frames.shift()!(0);
+  try {
+    select.focus();
+    expect(node.shadowRoot!.activeElement).toBe(select);
+    await busy(); await ready(); await busy();
+    expect(select.disabled).toBe(true);
+    frame();
+    await ready(); await ready();
+    frame(); frame();
+    expect(node.shadowRoot!.activeElement).toBe(select);
+
+    await busy(); await ready();
+    const later = document.createElement('button');
+    document.body.append(later); later.focus();
+    frame();
+    expect(document.activeElement).toBe(later);
+
+    select.focus();
+    await busy(); await ready();
+    windowFocus.mockReturnValueOnce(false);
+    frame();
+    expect(node.shadowRoot!.activeElement).toBeNull();
+  } finally {
+    animation.mockRestore();
+    windowFocus.mockRestore();
+  }
+});
+
 test.each([null, report])('the Shopping workspace retains the list-name draft while reads are stale (%s)', async staleReport => {
   const workspace = document.createElement('domus-shopping-workspace');
   workspace.view = state; document.body.append(workspace);
@@ -475,6 +545,7 @@ test('retained rename drafts need their own list, and chooser pages keep current
   events.mockClear();
   choose(true); expect(events).not.toHaveBeenCalled();
   await show({...selected,busy:true,selectedList:null});
+  expect(node.shadowRoot!.querySelector('vyp-ha-select')!.disabled).toBe(true);
   choose(camping.id); expect(events).not.toHaveBeenCalled();
   await show({...state,listCatalog:null});
   expect(node.shadowRoot!.textContent).toContain('Lists are unavailable');
@@ -582,6 +653,7 @@ test('request target controls fail closed during an unavailable lookup and guard
   events.mockClear();
   choose(true);
   await assign({...state,busy:true,requestList:null,selectedListId:camping.id,selectedList:null});
+  expect(node.shadowRoot!.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#shopping-request-list')!.disabled).toBe(true);
   choose(party.id); expect(events).not.toHaveBeenCalled();
   expect(node.shadowRoot!.textContent).not.toContain('This list is unavailable');
   await assign({...state,requestList:null,selectedListId:camping.id,selectedList:null});
