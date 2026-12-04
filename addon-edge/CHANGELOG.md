@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.0-edge.115
+
+- Recover the original Shopping receipt after switching request destinations and
+  returning to the submitted form. Preserve later drafts and reset the original
+  draft after a confirmed save.
+- Allow authorized original-operation reads during a read-only Shopping session.
+  Resending a named request requires write access and an explicit action.
+
 ## 0.0.0-edge.114
 
 - Clear the exact submitted Shopping form when its save completes, including when a
