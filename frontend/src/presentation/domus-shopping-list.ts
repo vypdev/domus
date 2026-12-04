@@ -127,6 +127,8 @@ export class DomusShoppingList extends LitElement {
           && (currentTarget !== submitted.target || (form === submitted.form
             && this.extraText(form, submitted.draft).name === submitted.draft.name
             && this.extraText(form, submitted.draft).quantity === submitted.draft.quantity))) {
+        // The controls may contain submitted values before Lit has rendered the draft.
+        if (form === submitted.form) form.reset();
         const remaining = new Map(this.extraDrafts);
         remaining.delete(submitted.target);
         this.extraDrafts = remaining;

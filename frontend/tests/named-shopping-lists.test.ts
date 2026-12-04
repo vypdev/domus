@@ -449,7 +449,7 @@ test('a remote validation error retains the draft and keeps focus in a later con
   expect(field().state.error).toBe('');
 });
 
-test('request drafts preserve their actual target and a later draft survives a historical receipt', async () => {
+test.each(['committed','historical'] as const)('request drafts stay with their targets after a %s receipt', async kind => {
   const node = document.createElement('domus-shopping-list');
   node.language = 'en'; node.view = {...state,requestList:camping,selectedList:party,selectedListId:party.id};
   document.body.append(node); await node.updateComplete;
@@ -469,10 +469,16 @@ test('request drafts preserve their actual target and a later draft survives a h
   expect(name().value).toBe('Camping draft'); expect(quantity().value).toBe('2');
   node.shadowRoot!.querySelector('#shopping-extra-form')!.dispatchEvent(new SubmitEvent('submit',{cancelable:true}));
   expect(events.mock.lastCall?.[0].detail.command).toMatchObject({list_id:camping.id,name:'Camping draft',quantity:'2'});
-  node.view = {...node.view,requestList:party,result:{kind:'historical',operationId:'past',
-    productId:null,movement:null,shoppingAction:'shopping.add-extra',requestedListId:camping.id}};
+  node.view = {...node.view,requestList:party};
+  await node.updateComplete;
+  node.view = {...node.view,result:{kind,operationId:'past',productId:null,movement:null,
+    shoppingAction:'shopping.add-extra',requestedListId:camping.id}};
   await node.updateComplete;
   expect(name().value).toBe('Party draft'); expect(quantity().value).toBe('3');
+  node.view = {...node.view,requestList:camping};
+  await node.updateComplete;
+  expect(name().value).toBe(kind === 'committed' ? '' : 'Camping draft');
+  expect(quantity().value).toBe(kind === 'committed' ? '' : '2');
 });
 
 test('request target controls fail closed during an unavailable lookup and guard a retained form', async () => {
