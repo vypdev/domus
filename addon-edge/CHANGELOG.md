@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.116
+
+- Keep an open Shopping list-name draft when a refresh fails. Hold list changes
+  until the current information is available and keep keyboard focus during
+  ordinary list navigation.
+
 ## 0.0.0-edge.115
 
 - Recover the original Shopping receipt after switching request destinations and

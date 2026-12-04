@@ -30,18 +30,22 @@ All eight aggregate items, identifiers and quantities matched between schemas
 and left its bytes unchanged. The compatible cold copy reopened in Edge.112
 with the same aggregate.
 
-## Edge.115 candidate
+## Edge.116 candidate
 
 The [artifact manifest](../../addon-edge/artifact.json) pins runtime
-`9ed0e35458eb7e8af20072e632837145af3fe5ee` and storage schema 41. The
+`c6564f6d89165ba68c111a023805b2064988e79a` and storage schema 41. The
 [machine-readable qualification](shopping-named-lists.json) records the source
 archive, wheel and compiled UI hashes. The installed wheel matched all 254
 Python files and four UI files before product import, both actual OpenAPI
-compositions, and the schema-20 and schema-40 application exercises.
+compositions, and the schema-20 and schema-40 application exercises. The
+installed console activated a synthetic checkpoint and its generated cold
+source checkpoint in sequence. Both operations preserved exact receipt
+recovery and the authoritative list state.
 
-The compiled source passed 32 Shopping journeys at English desktop and Spanish
-390px sizes across both compositions and all 2,628 tests with complete authored
-frontend coverage. Exact CPU image and installed Home Assistant observations are
+The compiled source passed 32 Shopping journeys, including all four named-list
+journeys with English desktop keyboard and Spanish 390px touch across both
+compositions. All 2,630 unit tests passed with complete authored frontend
+coverage. Exact CPU image and installed Home Assistant observations are
 recorded on [PR #193](https://github.com/vypdev/domus/pull/193) as they complete.
 
 Edge.113 was superseded before installation after two browser unit cases
@@ -52,6 +56,11 @@ The Edge.114 review recreated a case where switching back to the original
 destination remounted its form before recovery. Edge.115 retires the confirmed
 draft by destination and draft identity, and keeps authorized receipt lookup
 available to read-only sessions.
+
+Edge.116 retains the open create or rename editor for the same household when
+Shopping displays its last loaded information. The draft stays visible while
+list actions are disabled. After a successful refresh, the same draft is ready
+for review and save. An access denial retires the editor.
 
 ## Scenario evidence
 
@@ -65,7 +74,7 @@ available to read-only sessions.
 | C23–C25 | [Genuine 40 and 20 migrations, previous data and transactional failures](../../tests/backend/test_shopping_unit_migration.py). |
 | C26 | Restart, snapshot activation, original replay and rolled-away ownership in the backend list tests. |
 | C27 | Actual [standalone schema](../contracts/household-api.openapi.json) and [Ingress schema](../contracts/native-household-api.openapi.json) checked in both API compositions. |
-| C28–C29 | [Compiled Chromium journeys](../../frontend/tests/e2e/named-shopping-lists.spec.ts) in both compositions with English keyboard and Spanish 390px touch, long names, source details, purchase and clear. The editor tests exercise stale revision review and literal input retention. |
+| C28–C29 | [Compiled Chromium journeys](../../frontend/tests/e2e/named-shopping-lists.spec.ts) in both compositions with English keyboard and Spanish 390px touch, long names, source details, purchase and clear. The editor tests exercise stale revision review and literal input retention after a failed refresh. |
 | C30 | The existing exact `@vypdev/ha-ui@0.1.0-next.5` selector, field and button components. The independent Python and frontend coverage gates measure the complete authored-source inventories. |
 | C31 | [Packaged migrations on both CPUs](../../tests/containers/test_named_shopping_lists_image.py), [the previous image and cold-pair rollback](../../tests/containers/test_app_compatibility.py), and the compiled Chromium journeys from each current image. |
 | C32 | The exact Edge candidate, installed Home Assistant observations and post-merge evidence are recorded on the pull request. |
