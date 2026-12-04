@@ -1,11 +1,13 @@
 /** Bounded same-origin Inventory reads and exact original-command recovery. */
-import {INVENTORY_ERRORS} from '../application/inventory-controller';
+import {deliberateInventoryRecovery, INVENTORY_ERRORS} from '../application/inventory-controller';
 import type {InventoryError, InventoryRequest, InventoryResult, InventoryScope, InventoryServer} from '../application/inventory-controller';
 import type {ShoppingAttention} from '../application/shopping-attention';
 import type {StockAttention} from '../application/stock-attention';
 import {BASE_UNITS, LOCATION_ARCHIVE_BLOCKS, MAX_LOCATION_NAME, MAX_NAMED_LOCATIONS, MAX_SESSION_ITEMS, MIN_SESSION_ITEMS, MOVEMENT_KINDS, SHOPPING_SOURCE_KINDS, STOCK_REASON_LIMIT, canonicalGtin, inventoryCommand, locationName, positiveQuantity, purchaseStoreName, replenishmentRevision, shoppingItemKey, shoppingNote, shoppingPriority, signedQuantity, stockUnits} from '../domain/inventory';
 import type {BarcodeLookup, BaseUnit, InventoryCommand, InventoryReport, LocationStock, MovementHistory, ProductStock, Purchase, PurchaseCancellation, Purchases, PurchaseReceipts, PurchaseSession, PurchaseSessionDetail, PurchaseSessions, Replenishment, ShoppingItem, ShoppingList, ShoppingSource, ShoppingSources, StockMovement, StockTotals, StockTransfer, StorageLocation} from '../domain/inventory';
 import type {JournalContext} from '../domain/journal';
+import {shoppingListLabel} from '../domain/shopping-lists';
+import type {NamedShoppingList, ShoppingListCatalog} from '../domain/shopping-lists';
 import {metadataRevision, productBrand, productDescription} from '../domain/product-metadata';
 import type {ProductMetadata} from '../domain/product-metadata';
 import {revisionValue} from '../domain/administration';
@@ -122,6 +124,23 @@ function stockAttention(value: unknown): StockAttention {
 
 function nullableId(value: unknown): string | null {return value === null ? null : identifier(value);}
 function cursorValue(value: unknown): string | null {return value === null ? null : text(value, 512);}
+
+function namedShoppingList(value: unknown): NamedShoppingList {
+  const row = fields(value, ['list_id','label','revision','created_at','is_default'], []);
+  return {id:identifier(row.list_id), label:shoppingListLabel(row.label), revision:revisionValue(row.revision),
+    createdAt:taskTime(row.created_at), isDefault:boolean(row.is_default)};
+}
+
+function shoppingListCatalog(value: unknown): ShoppingListCatalog {
+  const row = fields(value, ['default','lists','can_manage','next_cursor'], []);
+  const defaultList = namedShoppingList(row.default);
+  check(defaultList.isDefault && Array.isArray(row.lists) && row.lists.length <= 25);
+  const lists = row.lists.map(namedShoppingList);
+  check(new Set(lists.map(list => list.id)).size === lists.length);
+  for (const list of lists.filter(entry => entry.isDefault || entry.id === defaultList.id))
+    check(JSON.stringify(list) === JSON.stringify(defaultList));
+  return {defaultList, lists, mayManage:boolean(row.can_manage), cursor:cursorValue(row.next_cursor)};
+}
 
 function attribution(row: Record<string, unknown>) {
   return {memberId:identifier(row.member_id),
@@ -453,9 +472,20 @@ function receipt(value: unknown, command: InventoryCommand): InventoryResult {
       sessionId:identifier(result.session_id)};
   }
   if (command.action === 'shopping.add-extra' || command.action === 'shopping.clear-extra') {
-    const extra = identifier(fields(row.result, ['extra_id'], []).extra_id);
+    const listId = command.action === 'shopping.add-extra' ? command.list_id : undefined;
+    const result = fields(row.result, listId === undefined ? ['extra_id'] : ['extra_id','list_id'], []);
+    const extra = identifier(result.extra_id);
+    check(result.list_id === listId);
     if (command.action === 'shopping.clear-extra') check(extra === command.extra_id);
-    return {kind, operationId, productId:null, movement:null, shoppingAction:command.action};
+    return {kind, operationId, productId:null, movement:null, shoppingAction:command.action,
+      ...(listId === undefined ? {} : {requestedListId:listId})};
+  }
+  if (command.action === 'shopping.create-list' || command.action === 'shopping.rename-list') {
+    const list = namedShoppingList(row.result);
+    check(list.label === command.label);
+    if (command.action === 'shopping.create-list') check(list.revision === '1' && !list.isDefault);
+    else check(list.id === command.list_id && BigInt(list.revision) === BigInt(command.expected_revision) + 1n);
+    return {kind, operationId, productId:null, movement:null, shoppingAction:command.action, listSaved:list};
   }
   if (command.action === 'inventory.add-location') {
     // Original add-location receipts retain their two-field pre-lifecycle shape.
@@ -504,9 +534,10 @@ function fault(value: unknown): InventoryError {
   return INVENTORY_ERRORS.some(known => known === code) ? code : 'rejected';
 }
 
-function pageQuery(cursor: string | null): string {
+function pageQuery(cursor: string | null, listId: string | null = null): string {
   const query = new URLSearchParams({limit:'25'});
   if (cursor !== null) query.set('cursor', text(cursor, 512));
+  if (listId !== null) query.set('list_id', identifier(listId));
   return '?' + query.toString();
 }
 
@@ -575,15 +606,29 @@ export class HttpInventoryServer implements InventoryServer {
     });
   }
 
-  shoppingList(scope: InventoryScope, cursor: string | null) {
+  shoppingListCatalog(scope: InventoryScope, cursor: string | null) {
+    return this.network.owned(async signal => shoppingListCatalog(
+      await this.network.get(BASE + '/shopping-lists' + pageQuery(cursor), scope.context, signal, 'shopping')));
+  }
+
+  namedShoppingList(scope: InventoryScope, listId: string) {
     return this.network.owned(async signal => {
-      return shoppingList(await this.network.get(BASE + '/shopping-list/annotated' + pageQuery(cursor), scope.context, signal, 'shopping'));
+      const list = namedShoppingList(await this.network.get(BASE + '/shopping-lists/' + identifier(listId),
+        scope.context, signal, 'shopping'));
+      check(list.id === listId);
+      return list;
     });
   }
 
-  shoppingSources(scope: InventoryScope, productId: string, cursor: string | null) {
+  shoppingList(scope: InventoryScope, cursor: string | null, listId: string | null = null) {
     return this.network.owned(async signal => {
-      const route = BASE + '/shopping-list/' + identifier(productId) + '/sources/annotated' + pageQuery(cursor);
+      return shoppingList(await this.network.get(BASE + '/shopping-list/annotated' + pageQuery(cursor, listId), scope.context, signal, 'shopping'));
+    });
+  }
+
+  shoppingSources(scope: InventoryScope, productId: string, cursor: string | null, listId: string | null = null) {
+    return this.network.owned(async signal => {
+      const route = BASE + '/shopping-list/' + identifier(productId) + '/sources/annotated' + pageQuery(cursor, listId);
       return shoppingSources(await this.network.get(route, scope.context, signal, 'shopping'), productId);
     });
   }
@@ -608,7 +653,7 @@ export class HttpInventoryServer implements InventoryServer {
       if (reply.status === 200) return receipt(reply.value, command);
       failure(reply.value);
       if (reply.status === 404 && (reply.value as {code: unknown}).code === 'operation_missing') return null;
-      if (command.action === 'inventory.update-product-metadata' && [401,403].includes(reply.status))
+      if (deliberateInventoryRecovery(command) && [401,403].includes(reply.status))
         throw new EntryReadError(reply.status === 401 ? 'authentication_required' : 'forbidden');
       throw new Error('inventory_unavailable');
     });

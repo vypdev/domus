@@ -16,10 +16,12 @@ from domus.domain.shopping import (
     PurchaseSession,
 )
 from domus.domain.shopping_annotations import ShoppingAnnotation, ShoppingPriority
+from domus.domain.shopping_lists import NamedShoppingList
 from domus.domain.shopping_needs import ShoppingExtra
 from domus.domain.storage import validate_identifier
 from domus.domain.task_values import validate_task_text, validate_task_time
 from domus.infrastructure.sqlite_inventory import SQLiteInventory
+from domus.infrastructure.sqlite_shopping_lists import SQLiteShoppingLists
 
 SHOPPING_TABLES = {"shopping_purchases", "shopping_receipts"}
 SHOPPING_STATEMENTS = (
@@ -67,11 +69,13 @@ SHOPPING_EXTRA_STATEMENTS = (
     "WHERE cleared_at IS NULL",
 )
 
+_NOTE_COLUMN = "note TEXT NOT NULL DEFAULT '' CHECK(typeof(note)='text' AND length(note)<=1000)"
+_PRIORITY_COLUMN = (
+    "priority TEXT NOT NULL DEFAULT 'normal' CHECK(priority IN ('low','normal','high','urgent'))"
+)
 SHOPPING_ANNOTATION_STATEMENTS = (
-    "ALTER TABLE shopping_extras ADD COLUMN note TEXT NOT NULL DEFAULT '' "
-    "CHECK(typeof(note)='text' AND length(note)<=1000)",
-    "ALTER TABLE shopping_extras ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal' "
-    "CHECK(priority IN ('low','normal','high','urgent'))",
+    f"ALTER TABLE shopping_extras ADD COLUMN {_NOTE_COLUMN}",
+    f"ALTER TABLE shopping_extras ADD COLUMN {_PRIORITY_COLUMN}",
 )
 
 
@@ -158,6 +162,9 @@ _EXTRA_COLUMNS = (
     "position,household_id,extra_id,product_id,name,base_unit,quantity,member_id,"
     "created_at,cleared_by,cleared_at,note,priority"
 )
+_UNIT_EXTRA_TABLE = SHOPPING_EXTRA_STATEMENTS[0].replace(
+    "CHECK(product_id IS NOT NULL OR base_unit='piece'), ", ""
+)
 SHOPPING_UNIT_STATEMENTS = (
     SHOPPING_STATEMENTS[0]
     .replace("CREATE TABLE shopping_purchases(", "CREATE TABLE shopping_purchases_units(")
@@ -171,9 +178,9 @@ SHOPPING_UNIT_STATEMENTS = (
     "ALTER TABLE shopping_purchases_units RENAME TO shopping_purchases",
     SHOPPING_CANCELLATION_STATEMENTS[2],
     SHOPPING_STATEMENTS[2],
-    SHOPPING_EXTRA_STATEMENTS[0]
-    .replace("CREATE TABLE shopping_extras(", "CREATE TABLE shopping_extras_units(")
-    .replace("CHECK(product_id IS NOT NULL OR base_unit='piece'), ", ""),
+    _UNIT_EXTRA_TABLE.replace(
+        "CREATE TABLE shopping_extras(", "CREATE TABLE shopping_extras_units("
+    ),
     *(
         statement.replace("ALTER TABLE shopping_extras ", "ALTER TABLE shopping_extras_units ")
         for statement in SHOPPING_ANNOTATION_STATEMENTS
@@ -183,6 +190,29 @@ SHOPPING_UNIT_STATEMENTS = (
     "DROP TABLE shopping_extras",
     "ALTER TABLE shopping_extras_units RENAME TO shopping_extras",
     SHOPPING_EXTRA_STATEMENTS[1],
+)
+SHOPPING_NAMED_EXTRA_STATEMENTS = (
+    _UNIT_EXTRA_TABLE.replace(
+        "CREATE TABLE shopping_extras(", "CREATE TABLE shopping_extras_named("
+    )
+    .replace(
+        "cleared_at INTEGER CHECK(cleared_at>=0), ",
+        f"cleared_at INTEGER CHECK(cleared_at>=0), {_NOTE_COLUMN}, {_PRIORITY_COLUMN}, "
+        "list_id TEXT NOT NULL, ",
+    )
+    .replace(
+        "REFERENCES members(household_id,member_id)) STRICT",
+        "REFERENCES members(household_id,member_id), "
+        "FOREIGN KEY(household_id,list_id) REFERENCES shopping_lists(household_id,list_id)) STRICT",
+    ),
+    f"INSERT INTO shopping_extras_named({_EXTRA_COLUMNS},list_id) "
+    f"SELECT {_EXTRA_COLUMNS},(SELECT list_id FROM shopping_lists "
+    "WHERE household_id=extra.household_id AND is_default=1) FROM shopping_extras AS extra",
+    "DROP TABLE shopping_extras",
+    "ALTER TABLE shopping_extras_named RENAME TO shopping_extras",
+    SHOPPING_EXTRA_STATEMENTS[1],
+    "CREATE INDEX shopping_active_list_extras "
+    "ON shopping_extras(household_id,list_id,product_id,position) WHERE cleared_at IS NULL",
 )
 
 
@@ -443,11 +473,13 @@ class SQLiteShopping:
         ).fetchone()
         return None if row is None else _extra(row)
 
-    def add_extra(self, home: str, extra: ShoppingExtra) -> None:
+    def add_extra(self, home: str, extra: ShoppingExtra, *, list_id: str | None = None) -> None:
+        if list_id is None:
+            list_id = SQLiteShoppingLists(self.connection).default(home).list_id
         self.connection.execute(
             "INSERT INTO shopping_extras(household_id,extra_id,product_id,name,base_unit,quantity,"
-            "member_id,created_at,cleared_by,cleared_at,note,priority) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "member_id,created_at,cleared_by,cleared_at,note,priority,list_id) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 home,
                 extra.extra_id,
@@ -461,6 +493,7 @@ class SQLiteShopping:
                 extra.cleared_at,
                 extra.annotation.note,
                 extra.annotation.priority.value,
+                list_id,
             ),
         )
 
@@ -471,29 +504,46 @@ class SQLiteShopping:
             (member, now, home, extra_id),
         )
 
-    def extras(self, home: str, product_id: str) -> tuple[ShoppingExtra, ...]:
+    def extras(
+        self, home: str, product_id: str, *, list_id: str | None = None
+    ) -> tuple[ShoppingExtra, ...]:
+        scope, arguments = ("", ()) if list_id is None else ("AND list_id=? ", (list_id,))
         return tuple(
             _extra(row)
             for row in self.connection.execute(
                 "SELECT * FROM shopping_extras WHERE household_id=? AND product_id=? "
-                "AND cleared_at IS NULL ORDER BY position",
-                (home, product_id),
+                f"AND cleared_at IS NULL {scope}ORDER BY position",
+                (home, product_id, *arguments),
             )
         )
 
     def list_candidates(
-        self, home: str, after: str, limit: int
+        self, home: str, after: str, limit: int, *, target: NamedShoppingList | None = None
     ) -> tuple[tuple[str, str, bool], ...]:
+        products, extras = "", ""
+        product_arguments: tuple[str, ...] = ()
+        extra_arguments: tuple[str, ...] = ()
+        if target is not None:
+            extras, extra_arguments = " AND list_id=?", (target.list_id,)
+            if not target.is_default:
+                products = (
+                    " AND EXISTS (SELECT 1 FROM shopping_extras AS extra "
+                    "WHERE extra.household_id=product.household_id "
+                    "AND extra.product_id=product.product_id AND extra.list_id=? "
+                    "AND extra.cleared_at IS NULL)"
+                )
+                product_arguments = (target.list_id,)
         return tuple(
             (row["cursor"], row["item_id"], bool(row["tracked"]))
             for row in self.connection.execute(
                 "SELECT * FROM ("
                 "SELECT '0' || printf('%019d', rowid) AS cursor, product_id AS item_id, "
-                "1 AS tracked FROM inventory_products WHERE household_id=? UNION ALL "
+                f"1 AS tracked FROM inventory_products AS product WHERE household_id=?{products} "
+                "UNION ALL "
                 "SELECT '1' || printf('%019d', position), extra_id, 0 FROM shopping_extras "
-                "WHERE household_id=? AND product_id IS NULL AND cleared_at IS NULL"
+                f"WHERE household_id=? AND product_id IS NULL AND cleared_at IS NULL{extras}"
                 ") WHERE cursor>? ORDER BY cursor LIMIT ?",
-                (home, home, after, limit),
+                (home, *product_arguments, home, *extra_arguments, after, limit),
             )
         )
 

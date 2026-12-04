@@ -1,0 +1,53 @@
+{
+  "sourceCommit": "b9f1a40379091393929ef80eaba28bb62188b4c4",
+  "reviewedPin": "b43abdc4fdf6f9d15a1d96efc173b48ec2c6cad3",
+  "version": "0.0.0-edge.112",
+  "acceptedSourceArchiveSHA256": "5d17265530437b03aca25d92d0ad6eb0e1ddddd77e0eff594c3bc3207f93dee3",
+  "acceptedWheelSHA256": "8991e2dfcc47ba2b9a8f26583f76d7958378e78c9fc35b8a6415981ce02017ac",
+  "verifiedArchivedFiles": 132,
+  "bundledProductFiles": [
+    {
+      "path": "frontend/src/adapters/inventory-journal.ts",
+      "sha256": "f2ee962fb0290d70d3f1a6b80e7ceab9d1445dad81021f0be820f4b045cbaf17"
+    },
+    {
+      "path": "frontend/src/adapters/json-values.ts",
+      "sha256": "5e20de853a6d6c728f8dfef9f78f1ce0834511dc7c2e6a01e2b0872af4727e13"
+    },
+    {
+      "path": "frontend/src/adapters/scoped-command-journal.ts",
+      "sha256": "6404bde0142e046b1827357aae7b0257ddc4bf477450cc8c15b7f40aa52db508"
+    },
+    {
+      "path": "frontend/src/application/inventory-controller.ts",
+      "sha256": "0ea07ac9c2169e322027b1fd3cac87e30063ca2d970a74068d8b6b16ceca7d2f"
+    },
+    {
+      "path": "frontend/src/application/ports.ts",
+      "sha256": "0ceac47de2fe6f0d886704051803325ba9b0a221409d05f818c9c04ee1828d6e"
+    },
+    {
+      "path": "frontend/src/domain/administration.ts",
+      "sha256": "913ebcffc8bb97ea3f70913d2abd0eebb608bee6db12ec314345a2adf2fa21d4"
+    },
+    {
+      "path": "frontend/src/domain/inventory.ts",
+      "sha256": "876b5c71f70f7343494e9e832457b796ab294e4534980afde557a88087ce7fc0"
+    },
+    {
+      "path": "frontend/src/domain/product-metadata.ts",
+      "sha256": "169f2c4cf364e6b8220db5dc6077eb78206adebd6ff64839a2be8e075856f416"
+    },
+    {
+      "path": "frontend/src/domain/tasks.ts",
+      "sha256": "4143b07fe2bf5c6fc05bf4ed7e1e12f4a78f2595c040b0932f52337ad61291d8"
+    }
+  ],
+  "lockedDependencyFileSHA256": "db33b07a9a2b6877c773aa30be0c6f53d5737f0800b189777245a117844f2be5",
+  "entry": "export {InventorySessionJournal, INVENTORY_JOURNAL_KEY} from \"./src/adapters/inventory-journal.ts\";\nexport {InventoryController} from \"./src/application/inventory-controller.ts\";\n",
+  "node": "24.20.0",
+  "vite": "8.3.5",
+  "normalizedDiagnosticComments": 7,
+  "bundleSHA256": "ec0760811e36de3eb4d113406e5c024806852e673b1ca707172a97afbb327121",
+  "scope": "Historical compatibility input for #167. Generated from the accepted runtime source. Not an installed UI artifact or a prospective schema/feature acceptance result."
+}

@@ -16,6 +16,7 @@ from domus.application.shopping_annotations import (
 )
 from domus.application.shopping_list import (
     SHOPPING_ATTENTION_LIMIT,
+    NamedShoppingListView,
     ShoppingAttention,
     ShoppingAttentionItem,
     ShoppingListView,
@@ -23,6 +24,7 @@ from domus.application.shopping_list import (
     list_items,
     outstanding_items,
     project,
+    require_named_list,
     task_needs,
 )
 from domus.application.task_ports import TaskCursors
@@ -418,6 +420,14 @@ class _InventoryGrants:
 
 
 @dataclass(frozen=True, slots=True)
+class ShoppingListCatalog:
+    default: NamedShoppingListView
+    lists: tuple[NamedShoppingListView, ...]
+    can_manage: bool
+    next_cursor: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class InventoryQueries:
     store: Transactions
     scope: MaintenanceScope
@@ -453,7 +463,13 @@ class InventoryQueries:
             return BarcodeLookup(canonical, grants.manage, association, product)
 
     def _access(
-        self, unit: UnitOfWork, query: str, limit: int, product_id: str | None
+        self,
+        unit: UnitOfWork,
+        query: str,
+        limit: int,
+        product_id: str | None,
+        *,
+        list_id: str | None = None,
     ) -> tuple[str, _InventoryGrants, JsonDocument]:
         home = self.scope.require(unit).household_id
         member = HouseholdAccess(self.human).require(unit, home, Permission.HOUSEHOLD_READ)
@@ -465,6 +481,7 @@ class InventoryQueries:
             {
                 "query": query,
                 "product": product_id,
+                **({} if list_id is None else {"list": list_id}),
                 "installation": self.scope.installation.instance_id,
                 "channel": self.scope.installation.channel,
                 "household": home,
@@ -714,29 +731,52 @@ class InventoryQueries:
                 _purchase_view(unit, home, purchase), tuple(page), next_cursor, closed
             )
 
-    def shopping_list(self, *, limit: int, cursor: str | None) -> ShoppingListView:
+    def shopping_list_catalog(self, *, limit: int, cursor: str | None) -> ShoppingListCatalog:
         with self.store.read() as unit:
-            return self._shopping_list_page(unit, limit, cursor, "shopping-list-v1")[1]
+            home, grants, binding = self._access(unit, "shopping-list-catalog-v1", limit, None)
+            after = 0 if cursor is None else int(self.cursors.decode(binding, cursor))
+            rows = unit.shopping_lists.page(home, after, limit + 1)
+            next_cursor = (
+                self.cursors.encode(binding, str(rows[limit - 1][0])) if len(rows) > limit else None
+            )
+            return ShoppingListCatalog(
+                NamedShoppingListView.from_record(unit.shopping_lists.default(home)),
+                tuple(NamedShoppingListView.from_record(value) for _, value in rows[:limit]),
+                grants.shop,
+                next_cursor,
+            )
+
+    def named_shopping_list(self, list_id: str) -> NamedShoppingListView:
+        with self.store.read() as unit:
+            home, _, _ = self._access(unit, "shopping-list-identity-v1", 1, None)
+            return NamedShoppingListView.from_record(require_named_list(unit, home, list_id))
+
+    def shopping_list(
+        self, *, limit: int, cursor: str | None, list_id: str | None = None
+    ) -> ShoppingListView:
+        with self.store.read() as unit:
+            return self._shopping_list_page(unit, limit, cursor, "shopping-list-v1", list_id)[1]
 
     def annotated_shopping_list(
-        self, *, limit: int, cursor: str | None
+        self, *, limit: int, cursor: str | None, list_id: str | None = None
     ) -> AnnotatedShoppingListView:
         with self.store.read() as unit:
             home, page = self._shopping_list_page(
-                unit, limit, cursor, "shopping-list-annotations-v1"
+                unit, limit, cursor, "shopping-list-annotations-v1", list_id
             )
             return annotate_list(unit, home, page)
 
     def _shopping_list_page(
-        self, unit: UnitOfWork, limit: int, cursor: str | None, query: str
+        self, unit: UnitOfWork, limit: int, cursor: str | None, query: str, list_id: str | None
     ) -> tuple[str, ShoppingListView]:
-        home, grants, binding = self._access(unit, query, limit, None)
+        home, grants, binding = self._access(unit, query, limit, None, list_id=list_id)
+        target = None if list_id is None else require_named_list(unit, home, list_id)
         after = "" if cursor is None else self.cursors.decode(binding, cursor)
-        rows = unit.shopping.list_candidates(home, after, limit + 1)
+        rows = unit.shopping.list_candidates(home, after, limit + 1, target=target)
         next_cursor = (
             self.cursors.encode(binding, rows[limit - 1][0]) if len(rows) > limit else None
         )
-        items = list_items(unit, home, rows[:limit], include_tasks=grants.tasks)
+        items = list_items(unit, home, rows[:limit], include_tasks=grants.tasks, target=target)
         return home, ShoppingListView(items, next_cursor)
 
     def shopping_attention(self) -> ShoppingAttention:
@@ -756,31 +796,44 @@ class InventoryQueries:
             return ShoppingAttention(total, tuple(items))
 
     def shopping_sources(
-        self, product_id: str, *, limit: int, cursor: str | None
+        self, product_id: str, *, limit: int, cursor: str | None, list_id: str | None = None
     ) -> ShoppingSourcesView:
         with self.store.read() as unit:
             return self._shopping_sources_page(
-                unit, product_id, limit, cursor, "shopping-sources-v1"
+                unit, product_id, limit, cursor, "shopping-sources-v1", list_id
             )[1]
 
     def annotated_shopping_sources(
-        self, product_id: str, *, limit: int, cursor: str | None
+        self, product_id: str, *, limit: int, cursor: str | None, list_id: str | None = None
     ) -> AnnotatedShoppingSourcesView:
         with self.store.read() as unit:
             home, page = self._shopping_sources_page(
-                unit, product_id, limit, cursor, "shopping-source-annotations-v1"
+                unit, product_id, limit, cursor, "shopping-source-annotations-v1", list_id
             )
             return annotate_sources(unit, home, page)
 
     def _shopping_sources_page(
-        self, unit: UnitOfWork, product_id: str, limit: int, cursor: str | None, query: str
+        self,
+        unit: UnitOfWork,
+        product_id: str,
+        limit: int,
+        cursor: str | None,
+        query: str,
+        list_id: str | None,
     ) -> tuple[str, ShoppingSourcesView]:
-        home, grants, binding = self._access(unit, query, limit, product_id)
+        home, grants, binding = self._access(unit, query, limit, product_id, list_id=list_id)
+        target = None if list_id is None else require_named_list(unit, home, list_id)
         product = unit.inventory.product(home, product_id)
         if product is None:
             raise NotFound("inventory_product_missing")
-        task_sources = task_needs(unit, home, (product,)) if grants.tasks else {}
-        projected = project(unit, home, product, tuple(task_sources.get(product.reference_id, ())))
+        task_sources = (
+            task_needs(unit, home, (product,))
+            if grants.tasks and (target is None or target.is_default)
+            else {}
+        )
+        projected = project(
+            unit, home, product, tuple(task_sources.get(product.reference_id, ())), target=target
+        )
         after = "" if cursor is None else self.cursors.decode(binding, cursor)
         sources = sorted(
             (source for source in projected.sources if source.source_id > after),

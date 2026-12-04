@@ -136,6 +136,7 @@ class _NativeBoundary(BoundedHTTP):
                     "/api/v1/inventory/purchases",
                     "/api/v1/inventory/purchase-sessions",
                     "/api/v1/inventory/shopping-list",
+                    "/api/v1/inventory/shopping-lists",
                 )
             )
         ):

@@ -16,6 +16,7 @@ from domus.application.inventory_locations import (
 )
 from domus.application.inventory_ports import InventoryRecords
 from domus.application.ports import Clock, Identifiers, Transactions, UnitOfWork
+from domus.application.shopping_list import NamedShoppingListView, require_named_list
 from domus.application.task_material_ports import InventoryMaterialResult, MaterialPostingRequest
 from domus.domain.errors import Conflict, InvalidInput, NotFound, StorageFailure
 from domus.domain.identity import HumanIdentity, Permission, validate_revision
@@ -51,6 +52,7 @@ from domus.domain.shopping import (
     SessionSelection,
 )
 from domus.domain.shopping_annotations import ShoppingAnnotation
+from domus.domain.shopping_lists import NamedShoppingList, shopping_list_label_key
 from domus.domain.shopping_needs import ShoppingExtra
 from domus.domain.storage import CommandKey, JsonDocument, Receipt, validate_identifier
 from domus.domain.task_material_values import (
@@ -173,6 +175,8 @@ class CatalogAction(StrEnum):
     PURCHASE = "shopping.purchase"
     RECEIVE_PURCHASE = "shopping.receive"
     POST_RECEIPT = "shopping.post-receipt"
+    CREATE_LIST = "shopping.create-list"
+    RENAME_LIST = "shopping.rename-list"
     ADD_EXTRA = "shopping.add-extra"
     CLEAR_EXTRA = "shopping.clear-extra"
     RECORD_SESSION = "shopping.record-session"
@@ -188,6 +192,8 @@ def _permission(action: str) -> Permission:
     if action in (
         CatalogAction.PURCHASE,
         CatalogAction.RECEIVE_PURCHASE,
+        CatalogAction.CREATE_LIST,
+        CatalogAction.RENAME_LIST,
         CatalogAction.CLEAR_EXTRA,
         CatalogAction.RECORD_SESSION,
         CatalogAction.CANCEL_BALANCE,
@@ -878,6 +884,41 @@ class InventoryCommands:
 
         return self._execute(CatalogAction.RECORD_SESSION.value, key, payload, apply)
 
+    def create_shopping_list(self, key: str, label: str) -> Receipt:
+        shopping_list_label_key(label)
+        payload = JsonDocument.from_value({"label": label})
+
+        def apply(unit: UnitOfWork, _member: str, _command: CommandKey) -> JsonDocument:
+            value = NamedShoppingList(self.identifiers.new(), label, 1, self.clock.now())
+            unit.shopping_lists.create(self.household_id, value)
+            return JsonDocument.from_value(asdict(NamedShoppingListView.from_record(value)))
+
+        return self._execute(CatalogAction.CREATE_LIST.value, key, payload, apply)
+
+    def rename_shopping_list(
+        self, key: str, list_id: str, expected_revision: int, expected_label: str, label: str
+    ) -> Receipt:
+        validate_identifier(list_id)
+        validate_revision(expected_revision)
+        shopping_list_label_key(expected_label)
+        shopping_list_label_key(label)
+        payload = JsonDocument.from_value(
+            {
+                "list_id": list_id,
+                "expected_revision": str(expected_revision),
+                "expected_label": expected_label,
+                "label": label,
+            }
+        )
+
+        def apply(unit: UnitOfWork, _member: str, _command: CommandKey) -> JsonDocument:
+            previous = require_named_list(unit, self.household_id, list_id)
+            value = previous.rename(label, expected_revision, expected_label)
+            unit.shopping_lists.rename(self.household_id, previous, value)
+            return JsonDocument.from_value(asdict(NamedShoppingListView.from_record(value)))
+
+        return self._execute(CatalogAction.RENAME_LIST.value, key, payload, apply)
+
     def add_extra(
         self,
         key: str,
@@ -887,6 +928,7 @@ class InventoryCommands:
         *,
         annotation: ShoppingAnnotation | None = None,
         base_unit: BaseUnit | None = None,
+        list_id: str | None = None,
     ) -> Receipt:
         payload = _shopping_item(product_id, name, quantity, base_unit)
         if annotation is not None:
@@ -896,8 +938,15 @@ class InventoryCommands:
                 payload.decode() | {"note": annotation.note, "priority": annotation.priority.value}
             )
         effective_annotation = ShoppingAnnotation() if annotation is None else annotation
+        target_fields: dict[str, str] = {}
+        if list_id is not None:
+            validate_identifier(list_id)
+            target_fields["list_id"] = list_id
+            payload = JsonDocument.from_value(payload.decode() | target_fields)
 
         def apply(unit: UnitOfWork, member: str, _command: CommandKey) -> JsonDocument:
+            if list_id is not None:
+                require_named_list(unit, self.household_id, list_id)
             if product_id is None:
                 assert name is not None
                 label, effective_unit = name, _shopping_unit(base_unit)
@@ -917,8 +966,11 @@ class InventoryCommands:
                 self.clock.now(),
                 annotation=effective_annotation,
             )
-            unit.shopping.add_extra(self.household_id, extra)
-            return JsonDocument.from_value({"extra_id": extra.extra_id})
+            if list_id is None:
+                unit.shopping.add_extra(self.household_id, extra)
+            else:
+                unit.shopping.add_extra(self.household_id, extra, list_id=list_id)
+            return JsonDocument.from_value({"extra_id": extra.extra_id, **target_fields})
 
         return self._execute(CatalogAction.ADD_EXTRA.value, key, payload, apply)
 

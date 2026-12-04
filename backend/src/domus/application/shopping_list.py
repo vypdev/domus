@@ -5,10 +5,34 @@ from dataclasses import dataclass
 
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.ports import Transactions, UnitOfWork
-from domus.domain.errors import IntegrationUnavailable
+from domus.domain.errors import IntegrationUnavailable, NotFound
 from domus.domain.inventory import BaseUnit, CatalogProduct, EffectKind, stock_quantity, stock_units
+from domus.domain.shopping_lists import NamedShoppingList
 from domus.domain.shopping_needs import NeedKind, ShoppingExtra, ShoppingNeed, allocate_needs
-from domus.domain.storage import JsonDocument
+from domus.domain.storage import JsonDocument, validate_identifier
+
+
+@dataclass(frozen=True, slots=True)
+class NamedShoppingListView:
+    list_id: str
+    label: str
+    revision: str
+    created_at: str
+    is_default: bool
+
+    @classmethod
+    def from_record(cls, value: NamedShoppingList) -> NamedShoppingListView:
+        return cls(
+            value.list_id, value.label, str(value.revision), str(value.created_at), value.is_default
+        )
+
+
+def require_named_list(unit: UnitOfWork, home: str, list_id: str) -> NamedShoppingList:
+    validate_identifier(list_id)
+    target = unit.shopping_lists.get(home, list_id)
+    if target is None:
+        raise NotFound("shopping_list_missing")
+    return target
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,7 +134,12 @@ def outstanding_items(
 
 
 def list_items(
-    unit: UnitOfWork, home: str, rows: tuple[tuple[str, str, bool], ...], *, include_tasks: bool
+    unit: UnitOfWork,
+    home: str,
+    rows: tuple[tuple[str, str, bool], ...],
+    *,
+    include_tasks: bool,
+    target: NamedShoppingList | None = None,
 ) -> tuple[ShoppingListItem, ...]:
     products = {}
     for _, item_id, tracked in rows:
@@ -118,13 +147,21 @@ def list_items(
             product = unit.inventory.product(home, item_id)
             assert product is not None
             products[item_id] = product
-    task_sources = task_needs(unit, home, tuple(products.values())) if include_tasks else {}
+    task_sources = (
+        task_needs(unit, home, tuple(products.values()))
+        if include_tasks and (target is None or target.is_default)
+        else {}
+    )
     items: list[ShoppingListItem] = []
     for _, item_id, tracked in rows:
         if tracked:
             product = products[item_id]
             projected = project(
-                unit, home, product, tuple(task_sources.get(product.reference_id, ()))
+                unit,
+                home,
+                product,
+                tuple(task_sources.get(product.reference_id, ())),
+                target=target,
             )
             if projected.sources:
                 items.append(projected.item)
@@ -257,20 +294,28 @@ def project(
     home: str,
     product: CatalogProduct,
     tasks: tuple[ShoppingNeed, ...],
+    *,
+    target: NamedShoppingList | None = None,
 ) -> ShoppingProjection:
-    stock = unit.inventory
-    reference = product.reference_id
-    available = stock.balance(home, reference) - stock.reserved(home, reference)
-    pantry = stock.replenishment(home, product.product_id).needed(available)
-    automatic = tasks
-    if pantry:
-        automatic = (
-            ShoppingNeed(NeedKind.PANTRY, product.product_id, product.name, pantry),
-            *tasks,
-        )
-    incoming = unit.shopping.outstanding(home, product.product_id)
-    needs = list(allocate_needs(automatic, available, incoming))
-    extras = {extra.extra_id: extra for extra in unit.shopping.extras(home, product.product_id)}
+    needs: list[ShoppingNeed] = []
+    if target is None or target.is_default:
+        stock = unit.inventory
+        reference = product.reference_id
+        available = stock.balance(home, reference) - stock.reserved(home, reference)
+        pantry = stock.replenishment(home, product.product_id).needed(available)
+        automatic = tasks
+        if pantry:
+            automatic = (
+                ShoppingNeed(NeedKind.PANTRY, product.product_id, product.name, pantry),
+                *tasks,
+            )
+        incoming = unit.shopping.outstanding(home, product.product_id)
+        needs.extend(allocate_needs(automatic, available, incoming))
+    list_id = target.list_id if target is not None else None
+    extras = {
+        extra.extra_id: extra
+        for extra in unit.shopping.extras(home, product.product_id, list_id=list_id)
+    }
     needs.extend(
         ShoppingNeed(NeedKind.EXTRA, extra.extra_id, extra.name, extra.quantity)
         for extra in extras.values()

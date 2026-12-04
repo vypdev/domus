@@ -17,6 +17,7 @@ const SHOPPING_SAVED = {
   'shopping.correct-posted-receipt': 'postedCorrectionSaved', 'shopping.return-receipt': 'returnSaved',
   'shopping.post-receipt': 'stockPosted', 'shopping.add-extra': 'extraAdded',
   'shopping.clear-extra': 'extraCleared', 'shopping.record-session': 'sessionSaved',
+  'shopping.create-list': 'shoppingListCreated', 'shopping.rename-list': 'shoppingListRenamed',
 } as const;
 const LOCATION_SAVED = {
   'inventory.rename-location': 'locationRenamed', 'inventory.archive-location': 'locationArchived',
@@ -65,6 +66,7 @@ export function inventoryOperationFeedback(view: InventoryState, language: Langu
       ${productLink}
       <details><summary>${text('receipt')}</summary>
         <p>${text('operation')} <code>${saved.operationId}</code></p>
+        ${saved.listSaved ? html`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${text('shoppingListName')} · ${saved.listSaved.label}</p>` : nothing}
         ${movement ? html`<p>${text('movement')} <code>${movement.movementId}</code></p>` : nothing}
       </details>`}`;
 }

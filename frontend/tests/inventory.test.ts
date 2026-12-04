@@ -291,7 +291,7 @@ function controller() {
   const buys = vi.fn((_scope: InventoryScope, _cursor: string|null): EntryRead<Purchases> => read(purchases));
   const arrivals = vi.fn((_scope: InventoryScope, _id:string, _cursor: string|null): EntryRead<PurchaseReceipts> => read(purchaseReceipts));
   const lists = vi.fn((_scope: InventoryScope, _cursor:string|null): EntryRead<ShoppingList> => lost());
-  const controller = new InventoryController({metadata:() => lost(),barcode:barcodes,read:load,history:movements,purchases:buys,purchaseReceipts:arrivals,
+  const controller = new InventoryController({shoppingListCatalog:() => lost(), namedShoppingList:() => lost(), metadata:() => lost(),barcode:barcodes,read:load,history:movements,purchases:buys,purchaseReceipts:arrivals,
     purchaseSessions:() => lost(),purchaseSession:() => lost(),shoppingList:lists,shoppingSources:() => lost(),send,original},
     local.journal,{requestKey:() => request.key},publish);
   const current = () => publish.mock.lastCall?.[0];
@@ -464,7 +464,7 @@ test.each([0,1,2,3,4,5] as const)('Shopping refresh stops new reads after retiri
   const arrivals = vi.fn(() => read(purchaseReceipts)), lists = vi.fn(() => read(pages.shoppingList));
   const sources = vi.fn(() => read(pages.shoppingSources));
   const send = vi.fn(() => read(committed)), original = vi.fn(() => read(null));
-  const app = new InventoryController({metadata:() => lost(),read:load,purchases:buys,purchaseSessions:sessions,purchaseSession:session,
+  const app = new InventoryController({shoppingListCatalog:() => lost(), namedShoppingList:() => lost(), metadata:() => lost(),read:load,purchases:buys,purchaseSessions:sessions,purchaseSession:session,
     purchaseReceipts:arrivals,shoppingList:lists,shoppingSources:sources,history:() => lost(),barcode:() => lost(),send,original},
   local.journal,{requestKey:() => 'never-new'},publish);
   const state = () => publish.mock.lastCall?.[0]; app.bind(scope);
@@ -1225,7 +1225,7 @@ test('shared Shopping loads pages only in scope and recovers requests with their
   const sources = vi.fn((_scope:InventoryScope,_id:string,_cursor:string|null) => read(pages.shoppingSources));
   const send = vi.fn((_scope:InventoryScope,_request:InventoryRequest):EntryRead<InventoryResult> => lost());
   const original = vi.fn((_scope:InventoryScope,_request:InventoryRequest):EntryRead<InventoryResult|null> => read(null));
-  const app = new InventoryController({metadata:() => lost(),barcode:() => lost(),read:load,history:() => lost(),purchases:() => lost(),
+  const app = new InventoryController({shoppingListCatalog:() => lost(), namedShoppingList:() => lost(), metadata:() => lost(),barcode:() => lost(),read:load,history:() => lost(),purchases:() => lost(),
     purchaseReceipts:() => lost(),purchaseSessions:() => lost(),purchaseSession:() => lost(),
     shoppingList:list,shoppingSources:sources,send,original},
     local.journal,{requestKey:() => 'extra-operation'},publish);
@@ -1239,14 +1239,14 @@ test('shared Shopping loads pages only in scope and recovers requests with their
   await app.showShoppingList();
   list.mockReturnValueOnce(read({items:[],cursor:null}));
   await app.showShoppingList(true); await app.showShoppingList(true);
-  expect(list).toHaveBeenLastCalledWith(scope,'list-more');
+  expect(list).toHaveBeenLastCalledWith(scope,'list-more',undefined);
   expect(state()?.shoppingList?.items).toEqual(pages.shoppingList.items);
   const first = app.showShoppingSources('product');
   await app.showShoppingSources('product');
   await first;
   sources.mockReturnValueOnce(read({...pages.shoppingSources,items:[],cursor:null}));
   await app.moreShoppingSources(); await app.moreShoppingSources();
-  expect(sources).toHaveBeenLastCalledWith(scope,'product','sources-more');
+  expect(sources).toHaveBeenLastCalledWith(scope,'product','sources-more',undefined);
   expect(state()?.shoppingSources?.items).toEqual(pages.shoppingSources.items);
 
   load.mockReturnValueOnce(read({...report,mayRequest:false,mayShop:false}));
@@ -1286,7 +1286,7 @@ test('opening a shopping item retires incomplete pages, rejects cursor loops and
   const pages = await shoppingPages();
   const publish = vi.fn<(state:InventoryState|null) => void>();
   const list = vi.fn((_scope:InventoryScope,_cursor:string|null) => read(pages.shoppingList));
-  const app = new InventoryController({metadata:() => lost(),barcode:() => lost(),read:() => read(report),history:() => lost(),purchases:() => lost(),
+  const app = new InventoryController({shoppingListCatalog:() => lost(), namedShoppingList:() => lost(), metadata:() => lost(),barcode:() => lost(),read:() => read(report),history:() => lost(),purchases:() => lost(),
     purchaseReceipts:() => lost(),purchaseSessions:() => lost(),purchaseSession:() => lost(),
     shoppingList:list,shoppingSources:() => lost(),send:() => lost(),original:() => lost()},
     journal().journal,{requestKey:() => 'request'},publish);
@@ -1471,7 +1471,7 @@ test('session history stays in scope and opens independent per-item receipts aft
   const arrivals = vi.fn((_scope:InventoryScope,_id:string,_cursor:string|null) => read(purchaseReceipts));
   const send = vi.fn((_scope:InventoryScope,_request:InventoryRequest):EntryRead<InventoryResult> => lost());
   const original = vi.fn((_scope:InventoryScope,_request:InventoryRequest) => read(sessionSaved));
-  const app = new InventoryController({metadata:() => lost(),barcode:() => lost(),read:load,history:() => lost(),purchases:() => lost(),
+  const app = new InventoryController({shoppingListCatalog:() => lost(), namedShoppingList:() => lost(), metadata:() => lost(),barcode:() => lost(),read:load,history:() => lost(),purchases:() => lost(),
     purchaseReceipts:arrivals,purchaseSessions:sessions,purchaseSession:session,shoppingList:() => lost(),
     shoppingSources:() => lost(),send,original},local.journal,{requestKey:() => 'session-operation'},publish);
   const state = () => publish.mock.lastCall?.[0];

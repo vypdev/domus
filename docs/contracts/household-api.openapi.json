@@ -104,6 +104,12 @@
           "base_unit": {
             "$ref": "#/components/schemas/BaseUnit"
           },
+          "list_id": {
+            "description": "Omission assigns the request to the household default.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "List Id",
+            "type": "string"
+          },
           "name": {
             "anyOf": [
               {
@@ -1714,6 +1720,8 @@
           "shopping.purchase",
           "shopping.receive",
           "shopping.post-receipt",
+          "shopping.create-list",
+          "shopping.rename-list",
           "shopping.add-extra",
           "shopping.clear-extra",
           "shopping.record-session",
@@ -2389,6 +2397,30 @@
           }
         },
         "title": "CreateOccurrenceBody",
+        "type": "object"
+      },
+      "CreateShoppingListBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "shopping.create-list",
+            "title": "Action",
+            "type": "string"
+          },
+          "label": {
+            "description": "Literal nonblank list name; outer spaces are preserved.",
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^(?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])+(?![\\s\\S])",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "label"
+        ],
+        "title": "CreateShoppingListBody",
         "type": "object"
       },
       "CreateTaskProposalBody": {
@@ -5368,6 +5400,39 @@
         "title": "MovementView",
         "type": "object"
       },
+      "NamedShoppingListView": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "list_id": {
+            "title": "List Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "list_id",
+          "label",
+          "revision",
+          "created_at",
+          "is_default"
+        ],
+        "title": "NamedShoppingListView",
+        "type": "object"
+      },
       "NeedKind": {
         "enum": [
           "pantry",
@@ -7371,6 +7436,51 @@
           "name"
         ],
         "title": "RenameLocationBody",
+        "type": "object"
+      },
+      "RenameShoppingListBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "shopping.rename-list",
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_label": {
+            "description": "Literal nonblank list name; outer spaces are preserved.",
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^(?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])+(?![\\s\\S])",
+            "title": "Expected Label",
+            "type": "string"
+          },
+          "expected_revision": {
+            "pattern": "^(?:[1-9][0-9]{0,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0})$",
+            "title": "Expected Revision",
+            "type": "string"
+          },
+          "label": {
+            "description": "Literal nonblank list name; outer spaces are preserved.",
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "^(?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])+(?![\\s\\S])",
+            "title": "Label",
+            "type": "string"
+          },
+          "list_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "List Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "list_id",
+          "expected_revision",
+          "expected_label",
+          "label"
+        ],
+        "title": "RenameShoppingListBody",
         "type": "object"
       },
       "ReopenBody": {
@@ -9605,6 +9715,43 @@
           "total"
         ],
         "title": "ShoppingAttentionItem",
+        "type": "object"
+      },
+      "ShoppingListCatalog": {
+        "properties": {
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "default": {
+            "$ref": "#/components/schemas/NamedShoppingListView"
+          },
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/NamedShoppingListView"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "default",
+          "lists",
+          "can_manage",
+          "next_cursor"
+        ],
+        "title": "ShoppingListCatalog",
         "type": "object"
       },
       "ShoppingListItem": {
@@ -19397,10 +19544,12 @@
                     "shopping.cancel-balance": "#/components/schemas/CancelPurchaseBalanceBody",
                     "shopping.clear-extra": "#/components/schemas/ClearExtraBody",
                     "shopping.correct-posted-receipt": "#/components/schemas/CorrectPostedReceiptBody",
+                    "shopping.create-list": "#/components/schemas/CreateShoppingListBody",
                     "shopping.post-receipt": "#/components/schemas/PostReceiptBody",
                     "shopping.purchase": "#/components/schemas/PurchaseBody",
                     "shopping.receive": "#/components/schemas/ReceivePurchaseBody",
                     "shopping.record-session": "#/components/schemas/PurchaseSessionBody",
+                    "shopping.rename-list": "#/components/schemas/RenameShoppingListBody",
                     "shopping.return-receipt": "#/components/schemas/ReturnReceiptBody",
                     "shopping.void-receipt": "#/components/schemas/VoidReceiptBody"
                   },
@@ -19454,6 +19603,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/PostReceiptBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateShoppingListBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RenameShoppingListBody"
                   },
                   {
                     "$ref": "#/components/schemas/AddExtraBody"
@@ -20978,6 +21133,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Domus-Context",
             "required": true,
@@ -21149,6 +21321,23 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
             }
           },
           {
@@ -21336,6 +21525,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Domus-Context",
             "required": true,
@@ -21520,6 +21726,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "list_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "List Id"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Domus-Context",
             "required": true,
@@ -21657,6 +21880,334 @@
           }
         ],
         "summary": "Annotated Shopping Sources"
+      }
+    },
+    "/api/v1/inventory/shopping-lists": {
+      "get": {
+        "operationId": "shopping_lists_api_v1_inventory_shopping_lists_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Domus-Context",
+            "required": true,
+            "schema": {
+              "title": "X-Domus-Context",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingListCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "DomusSession": []
+          }
+        ],
+        "summary": "Shopping Lists"
+      }
+    },
+    "/api/v1/inventory/shopping-lists/{list_id}": {
+      "get": {
+        "operationId": "shopping_list_identity_api_v1_inventory_shopping_lists__list_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Domus-Context",
+            "required": true,
+            "schema": {
+              "title": "X-Domus-Context",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamedShoppingListView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "DomusSession": []
+          }
+        ],
+        "summary": "Shopping List Identity"
       }
     },
     "/api/v1/inventory/stock-attention": {

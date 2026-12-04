@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from domus.domain.errors import DatabaseRejected, StorageFailure
+from domus.domain.shopping_lists import NamedShoppingList
 from domus.domain.storage import Installation
 from domus.infrastructure import sqlite as storage
 
@@ -18,10 +19,16 @@ FIXTURES = Path(__file__).parents[1] / "fixtures/sqlite"
 def imported(tmp_path, name="v39-shopping-source"):
     path = tmp_path / "domus.sqlite3"
     source = FIXTURES / (name + ".sql")
-    if name == "v39-shopping-source":
+    if name in ("v39-shopping-source", "v40-shopping-source"):
         provenance = json.loads((FIXTURES / (name + ".provenance.json")).read_text())
         assert hashlib.sha256(source.read_bytes()).hexdigest() == provenance["fixtureSHA256"]
-        assert provenance["runtimeVersion"] == "0.0.0-edge.105"
+        assert (
+            provenance["runtimeVersion"]
+            == {
+                "v39-shopping-source": "0.0.0-edge.105",
+                "v40-shopping-source": "0.0.0-edge.112",
+            }[name]
+        )
     with closing(sqlite3.connect(path, autocommit=True)) as connection:
         # Literal CRLF/tab characters are part of the old producer's data.
         connection.executescript(source.read_bytes().decode("utf-8"))
@@ -53,14 +60,16 @@ def facts(path):
         }
 
 
-@pytest.mark.parametrize("name", ["v39-shopping-source", "v20-inventory-history-source"])
+@pytest.mark.parametrize(
+    "name", ["v39-shopping-source", "v40-shopping-source", "v20-inventory-history-source"]
+)
 def test_real_previous_and20_migration_preserves_each_original_column_and_fact(tmp_path, name):
     store = imported(tmp_path, name)
     before = facts(store.path)
     store.initialize(require_existing=True)
     with store._connection() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 40
-        assert storage._schema(connection) == storage._expected_schema(40)
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 41
+        assert storage._schema(connection) == storage._expected_schema(41)
         assert tuple(connection.execute("PRAGMA integrity_check").fetchone()) == ("ok",)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, prior in before.items():
@@ -70,6 +79,22 @@ def test_real_previous_and20_migration_preserves_each_original_column_and_fact(t
                 key=repr,
             )
             assert actual == prior["rows"], table
+            if table == "shopping_extras":
+                column_order = [
+                    row[1] for row in connection.execute("PRAGMA table_info(shopping_extras)")
+                ]
+                assert column_order == [*prior["columns"], "list_id"]
+        home = connection.execute("SELECT household_id FROM households").fetchone()[0]
+        default = NamedShoppingList.default(store.installation, home)
+        assert tuple(
+            connection.execute(
+                "SELECT list_id,label,revision,created_at,is_default FROM shopping_lists"
+            ).fetchone()
+        ) == (default.list_id, "General", 1, 0, 1)
+        owners = connection.execute("SELECT DISTINCT list_id FROM shopping_extras").fetchall()
+        assert [row[0] for row in owners] == (
+            [default.list_id] if "shopping_extras" in before else []
+        )
     # Reopening is not a second migration and preserves all exact receipts and revisions.
     after = facts(store.path)
     store.initialize(require_existing=True)
@@ -153,3 +178,43 @@ def test_forged_current_version_cannot_reinterpret_historical_piece_only_sql(tmp
     with closing(sqlite3.connect(store.path)) as connection:
         assert storage._schema(connection) == old_schema
         assert connection.execute("PRAGMA user_version").fetchone() == (40,)
+
+
+@pytest.mark.parametrize(
+    "fault,error,code",
+    [
+        ("SELECT missing_named_list_column", StorageFailure, "storage_failure"),
+        ("UPDATE shopping_extras SET list_id='foreign-list'", DatabaseRejected, "invalid_database"),
+    ],
+)
+def test_named_list_rebuild_is_atomic_for_genuine_schema40(
+    tmp_path, monkeypatch, fault, error, code
+):
+    store = imported(tmp_path, "v40-shopping-source")
+    before = facts(store.path)
+    with closing(sqlite3.connect(store.path)) as connection:
+        old_schema = storage._schema(connection)
+    monkeypatch.setattr(
+        storage,
+        "SHOPPING_NAMED_EXTRA_STATEMENTS",
+        (*storage.SHOPPING_NAMED_EXTRA_STATEMENTS, fault),
+    )
+    with pytest.raises(error, match=code):
+        store.initialize(require_existing=True)
+    assert facts(store.path) == before
+    with closing(sqlite3.connect(store.path)) as connection:
+        assert storage._schema(connection) == old_schema
+        assert connection.execute("PRAGMA user_version").fetchone() == (40,)
+
+
+def test_schema40_invalid_original_quantity_cannot_gain_default_ownership(tmp_path):
+    store = imported(tmp_path, "v40-shopping-source")
+    with closing(sqlite3.connect(store.path, autocommit=True)) as connection:
+        connection.execute(
+            "UPDATE shopping_extras SET quantity=500000 "
+            "WHERE extra_id=(SELECT extra_id FROM shopping_extras WHERE base_unit='piece' LIMIT 1)"
+        )
+    before = facts(store.path)
+    with pytest.raises(DatabaseRejected, match="invalid_database"):
+        store.initialize(require_existing=True)
+    assert facts(store.path) == before

@@ -65,6 +65,7 @@ from domus.infrastructure.sqlite_shopping import (
     verify_shopping_records,
     verify_shopping_sessions,
 )
+from domus.infrastructure.sqlite_shopping_lists import verify_shopping_lists
 from domus.infrastructure.sqlite_task_integrity import verify_task_records
 
 _DATABASE = "domus.sqlite3"
@@ -241,6 +242,8 @@ def _records(connection: sqlite3.Connection, version: int, installation: Install
             verify_scheduled_automations(connection, installation)
         if version >= 39:
             verify_product_metadata(connection)
+        if version >= 41:
+            verify_shopping_lists(connection, installation)
     except DomusError as error:
         raise DatabaseRejected("invalid_snapshot_records") from error
 

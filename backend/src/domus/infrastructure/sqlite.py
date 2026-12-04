@@ -19,6 +19,7 @@ from domus.domain.errors import (
     StorageFailure,
 )
 from domus.domain.fold_policy import FoldPolicy
+from domus.domain.shopping_lists import NamedShoppingList
 from domus.domain.storage import (
     DEFAULT_MATERIALIZATION_HORIZON_DAYS,
     MAX_MATERIALIZATION_HORIZON_DAYS,
@@ -91,6 +92,7 @@ from domus.infrastructure.sqlite_shopping import (
     SHOPPING_CANCELLATION_STATEMENTS,
     SHOPPING_CANCELLATION_TABLE,
     SHOPPING_EXTRA_STATEMENTS,
+    SHOPPING_NAMED_EXTRA_STATEMENTS,
     SHOPPING_RECEIPT_CORRECTION_STATEMENTS,
     SHOPPING_RECEIPT_CORRECTION_TABLE,
     SHOPPING_RECEIPT_RETURN_STATEMENTS,
@@ -105,6 +107,13 @@ from domus.infrastructure.sqlite_shopping import (
     SHOPPING_UNIT_STATEMENTS,
     SQLiteShopping,
     verify_legacy_shopping_units,
+    verify_shopping_extras,
+)
+from domus.infrastructure.sqlite_shopping_lists import (
+    SHOPPING_NAMED_LIST_STATEMENTS,
+    SHOPPING_NAMED_LIST_TABLE,
+    SQLiteShoppingLists,
+    verify_shopping_lists,
 )
 from domus.infrastructure.sqlite_task_categories import (
     CATEGORY_STATEMENTS,
@@ -127,7 +136,7 @@ from domus.infrastructure.sqlite_task_schema import (
 )
 from domus.infrastructure.sqlite_tasks import SQLiteTasks
 
-SCHEMA_VERSION = 40
+SCHEMA_VERSION = 41
 APPLICATION_ID = 0x444F4D55
 BASE_STATEMENTS = (
     "CREATE TABLE installation(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
@@ -224,6 +233,8 @@ SCHEMA_STATEMENTS = (
     PENDING_LOCATION_STATEMENT,
     PRODUCT_METADATA_STATEMENT,
     *SHOPPING_UNIT_STATEMENTS,
+    *SHOPPING_NAMED_LIST_STATEMENTS,
+    *SHOPPING_NAMED_EXTRA_STATEMENTS,
 )
 BASE_TABLES = {"installation", "households", "receipts", "audit", "outbox"}
 IDENTITY_TABLES = BASE_TABLES | {"members", "household_policy"}
@@ -255,7 +266,8 @@ DRAFT_SCHEMA_TABLES = LOCATION_SCHEMA_TABLES | {AUTOMATION_DRAFT_TABLE}
 CONTROL_SCHEMA_TABLES = DRAFT_SCHEMA_TABLES | {AUTOMATION_CONTROL_TABLE}
 BARCODE_SCHEMA_TABLES = CONTROL_SCHEMA_TABLES | {BARCODE_TABLE}
 SCHEDULED_SCHEMA_TABLES = BARCODE_SCHEMA_TABLES | SCHEDULED_AUTOMATION_TABLES
-TABLES = SCHEDULED_SCHEMA_TABLES | {PRODUCT_METADATA_TABLE}
+SHOPPING_UNIT_SCHEMA_TABLES = SCHEDULED_SCHEMA_TABLES | {PRODUCT_METADATA_TABLE}
+TABLES = SHOPPING_UNIT_SCHEMA_TABLES | {SHOPPING_NAMED_LIST_TABLE}
 
 
 def _schema(connection: sqlite3.Connection) -> tuple[tuple[str, str], ...]:
@@ -311,6 +323,8 @@ def _expected_schema(version: int) -> tuple[tuple[str, str], ...]:
             *((PENDING_LOCATION_STATEMENT,) if version >= 38 else ()),
             *((PRODUCT_METADATA_STATEMENT,) if version >= 39 else ()),
             *(SHOPPING_UNIT_STATEMENTS if version >= 40 else ()),
+            *(SHOPPING_NAMED_LIST_STATEMENTS if version >= 41 else ()),
+            *(SHOPPING_NAMED_EXTRA_STATEMENTS if version >= 41 else ()),
         )
         for statement in statements:
             connection.execute(statement)
@@ -341,6 +355,7 @@ _HOUSEHOLD_SELECT = (
 @dataclass
 class SQLiteHouseholds:
     connection: sqlite3.Connection
+    installation: Installation
 
     def get(self, household_id: str) -> Household | None:
         row = self.connection.execute(
@@ -386,6 +401,10 @@ class SQLiteHouseholds:
                 )
             except sqlite3.IntegrityError:
                 raise Conflict("household_exists") from None
+            SQLiteShoppingLists(self.connection).create(
+                household.household_id,
+                NamedShoppingList.default(self.installation, household.household_id),
+            )
         else:
             updated = self.connection.execute(
                 "UPDATE households SET name=?,time_zone=?,revision=?,"
@@ -503,7 +522,7 @@ class SQLiteUnit:
         self.recurrence = SQLiteRecurrences(connection, installation)
         self.calendar = SQLiteCalendar(connection)
         self.calendar_preferences = SQLiteCalendarPreferences(connection)
-        self.households = SQLiteHouseholds(connection)
+        self.households = SQLiteHouseholds(connection, installation)
         self.receipts = SQLiteReceipts(connection)
         self.audit = SQLiteAudit(connection)
         self.outbox = SQLiteOutbox(connection)
@@ -518,6 +537,7 @@ class SQLiteUnit:
         self.points = SQLitePoints(connection)
         self.inventory = SQLiteInventory(connection)
         self.shopping = SQLiteShopping(connection)
+        self.shopping_lists = SQLiteShoppingLists(connection)
         self.point_allocations = SQLitePointAllocations(connection)
         self.rewards = SQLiteRewards(connection)
 
@@ -609,6 +629,8 @@ class SQLiteDatabase:
                 36: SCHEDULED_SCHEMA_TABLES,
                 37: SCHEDULED_SCHEMA_TABLES,
                 38: SCHEDULED_SCHEMA_TABLES,
+                39: SHOPPING_UNIT_SCHEMA_TABLES,
+                40: SHOPPING_UNIT_SCHEMA_TABLES,
             }.get(version, TABLES)
             if application_id != APPLICATION_ID or objects != expected_tables:
                 raise DatabaseRejected("unrelated_database")
@@ -709,14 +731,29 @@ class SQLiteDatabase:
                         migrate_task_documents(connection)
                     _migration_integrity(connection)
                     try:
-                        verify_legacy_shopping_units(connection)
+                        if version < 40:
+                            verify_legacy_shopping_units(connection)
+                        else:
+                            verify_shopping_extras(connection)
                     except DomusError as error:
                         raise DatabaseRejected("invalid_database") from error
-                    for statement in SHOPPING_UNIT_STATEMENTS:
+                    if version < 40:
+                        for statement in SHOPPING_UNIT_STATEMENTS:
+                            connection.execute(statement)
+                    for statement in SHOPPING_NAMED_LIST_STATEMENTS:
+                        connection.execute(statement)
+                    lists = SQLiteShoppingLists(connection)
+                    for (home,) in connection.execute("SELECT household_id FROM households"):
+                        lists.create(home, NamedShoppingList.default(self.installation, home))
+                    for statement in SHOPPING_NAMED_EXTRA_STATEMENTS:
                         connection.execute(statement)
                     connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 if version < SCHEMA_VERSION:
                     _migration_integrity(connection)
+                try:
+                    verify_shopping_lists(connection, self.installation)
+                except DomusError as error:
+                    raise DatabaseRejected("invalid_database") from error
                 connection.execute("COMMIT")
             except BaseException as error:
                 if connection.in_transaction:

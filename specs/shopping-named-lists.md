@@ -414,6 +414,9 @@ Keep roadmap claims bounded to this increment rather than completing all Shoppin
 
 ## 16. Acceptance scenarios
 
+The [qualification record](../docs/evidence/shopping-named-lists-qualification.md)
+links each case to its executable evidence.
+
 | Case | Observable behavior |
 | --- | --- |
 | shopping-named-lists-C01 | Literal one-line Unicode labels accept exactly at160 codepoints; empty/control/malformed/over-limit values reject without truncation. |

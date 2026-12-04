@@ -42,6 +42,8 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
     await tabs.getByRole('link',{name:text('Shopping','Compras'),exact:true}).tap();
     const workspace=page.locator('domus-shopping-workspace');
     const shared=workspace.locator('domus-shopping-list');
+    const defaultListId=await shared.locator('#shopping-request-list').evaluate((node:HTMLSelectElement)=>node.value);
+    expect(defaultListId).toMatch(/^[a-f0-9]{64}$/u);
     const item=shared.getByRole('combobox',{name:text('Item to add as an extra','Artículo para añadir como extra'),exact:true});
     const quantity=shared.getByRole('textbox',{name:new RegExp('^'+text('Extra quantity','Cantidad del extra'),'u')});
     const note=shared.getByRole('textbox',{name:text('Note (optional)','Nota (opcional)'),exact:true});
@@ -124,7 +126,7 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
     const free=shared.getByRole('listitem').filter({has:page.getByText('QA maximum note',{exact:true})});
     await expect(free.locator('.manual-note')).toHaveText('😀'.repeat(1000));
     expect(posts).toHaveLength(3);
-    expect(posts[2]).toEqual({action:'shopping.add-extra',product_id:null,name:'QA maximum note',quantity:'1',base_unit:'piece',note:'😀'.repeat(1000),priority:'normal'});
+    expect(posts[2]).toEqual({action:'shopping.add-extra',product_id:null,name:'QA maximum note',quantity:'1',base_unit:'piece',note:'😀'.repeat(1000),priority:'normal',list_id:defaultListId});
     expect(external).toEqual([]);expect(errors).toEqual([]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({path:info.outputPath('shopping-annotations-'+locale+'.png'),fullPage:true});

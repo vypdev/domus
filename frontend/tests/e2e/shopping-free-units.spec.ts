@@ -64,6 +64,8 @@ for (const mode of ['native', 'standalone'] as const) for (const scenario of sce
       await activate(tabs.getByRole('link', {name: text('Shopping', 'Compras'), exact: true}));
       const workspace = page.locator('domus-shopping-workspace');
       const shared = workspace.locator('domus-shopping-list');
+      const defaultListId = await shared.locator('#shopping-request-list').evaluate((node: HTMLSelectElement) => node.value);
+      expect(defaultListId).toMatch(/^[a-f0-9]{64}$/u);
       const chooseUnit = async (form: Locator, unit: 'gram' | 'kilogram' | 'millilitre' | 'litre') => {
         const labels = {gram: text('grams', 'gramos'), kilogram: text('kilograms', 'kilogramos'),
           millilitre: text('millilitres', 'mililitros'), litre: text('litres', 'litros')};
@@ -130,7 +132,7 @@ for (const mode of ['native', 'standalone'] as const) for (const scenario of sce
         }
         await quantity.fill('0,000000001'); await activate(save); await expect(name).toHaveValue('');
         expect(posts).toEqual([{action: 'shopping.add-extra', product_id: null, name: 'QA exact micro rice',
-          quantity: '0.000001', base_unit: 'gram', note: 'No redondear\n😀', priority: 'urgent'}]);
+          quantity: '0.000001', base_unit: 'gram', note: 'No redondear\n😀', priority: 'urgent', list_id: defaultListId}]);
         const extra = shared.getByRole('listitem').filter({has: page.getByText('QA exact micro rice', {exact: true})});
         await expect(extra.locator('dd').first()).toHaveText('0,000001 gramos');
         await expect(extra.locator('.manual-note')).toHaveText('No redondear\n😀');
@@ -140,7 +142,8 @@ for (const mode of ['native', 'standalone'] as const) for (const scenario of sce
         let protectedHeaders: Record<string, string> = {};
         await page.route(commands, async route => {
           expect(route.request().postDataJSON()).toEqual({action: 'shopping.add-extra', product_id: null,
-            name: 'QA original milk', quantity: '1250', base_unit: 'millilitre', note: '', priority: 'normal'});
+            name: 'QA original milk', quantity: '1250', base_unit: 'millilitre', note: '', priority: 'normal',
+            list_id: defaultListId});
           protectedHeaders = await route.request().allHeaders();
           key = protectedHeaders['idempotency-key'];
           const upstream = await route.fetch({maxRetries: 0, maxRedirects: 0}); expect(upstream.status()).toBe(200);

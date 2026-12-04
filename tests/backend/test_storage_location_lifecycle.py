@@ -606,7 +606,7 @@ def test_genuine_old_sql_migration_is_atomic_and_preserves_every_original_row(
     assert path.read_bytes() == before
     store.initialize(require_existing=True)
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (40,)
+        assert db.execute("PRAGMA user_version").fetchone() == (41,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in original.items():
             actual = db.execute('SELECT * FROM "' + table + '"').fetchall()
