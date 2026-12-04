@@ -2,37 +2,37 @@
   "issue": 167,
   "pullRequest": 193,
   "immutableCandidate": {
-    "version": "0.0.0-edge.117",
-    "sourceCommit": "7257205488e907cad0dafc7974f46eb8bd979758",
-    "sourceArchiveSHA256": "412b1713da213b20e81b2156c5c9724558b187ff0220374cb07f283e6836b59a",
-    "wheelSHA256": "060ab875e1ae5e26f1916d0230826ec506747f1ff2ab46661a620ea3bcb77897",
+    "version": "0.0.0-edge.118",
+    "sourceCommit": "e7db0cd7d6ec184aa4756eb50abc3e75d8de406d",
+    "sourceArchiveSHA256": "c79a5268ddf8cb58c5938422506c79c4275dae0392cc76b5648d7b8e7215e311",
+    "wheelSHA256": "38551f76337430639768312ed708935a853911799377c894a4e7ca116fc09336",
     "storageSchema": 41
   },
   "currentSource": {
     "compiledUI": {
-      ".vite/manifest.json": "c2dac9ab6a4b1709141f43accc504d51624248d8d117be5110b74feccff7cb6b",
+      ".vite/manifest.json": "ce79d775a1336671583a2ad413264b1d0a3f0e8352595d37e4166c16cee547b9",
+      "assets/index-B50WXtyH.js": "bba9a1da1af31104dd83d2592e659b5a7e988afeaa796c17b5d9bcba1dd7cca6",
       "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-      "assets/index-UAlNP77p.js": "8f84c8e0d5958c3d975c88372963f12d923935b8db829621076924100e213b1f",
-      "index.html": "c3734fbc93d3832866137bf424d10a63c0a828b71e8d15fb29994e73f0253337"
+      "index.html": "a7d3ec0359c3b8263637b47ba64051ffe46611bab877b235e4347936881ed011"
     },
     "sourceBrowserJourneys": 32,
     "sourceBrowserScope": "Installed-wheel Shopping journeys in both compositions, including four named-list journeys using English keyboard and Spanish touch.",
-    "frontendTests": 2632,
+    "frontendTests": 2634,
     "authoredFrontendFiles": 131,
     "frontendCoveragePercentAllMetrics": 100
   },
   "sourceQualification": {
-    "version": "0.0.0-edge.117",
-    "sourceCommit": "7257205488e907cad0dafc7974f46eb8bd979758",
-    "sourceArchiveSHA256": "412b1713da213b20e81b2156c5c9724558b187ff0220374cb07f283e6836b59a",
+    "version": "0.0.0-edge.118",
+    "sourceCommit": "e7db0cd7d6ec184aa4756eb50abc3e75d8de406d",
+    "sourceArchiveSHA256": "c79a5268ddf8cb58c5938422506c79c4275dae0392cc76b5648d7b8e7215e311",
     "archivedGitFilesMatched": 1122,
     "allArchiveFilesMatchGitObjects": true,
     "scope": "Downloaded immutable source only."
   },
   "installedWheelQualification": {
-    "version": "0.0.0-edge.117",
-    "sourceCommit": "7257205488e907cad0dafc7974f46eb8bd979758",
-    "wheelSHA256": "060ab875e1ae5e26f1916d0230826ec506747f1ff2ab46661a620ea3bcb77897",
+    "version": "0.0.0-edge.118",
+    "sourceCommit": "e7db0cd7d6ec184aa4756eb50abc3e75d8de406d",
+    "wheelSHA256": "38551f76337430639768312ed708935a853911799377c894a4e7ca116fc09336",
     "installed254PythonAnd4UIFilesMatchBeforeProductImport": true,
     "exactInstalledInventoriesMatch": true,
     "allPythonBytesEqualToQualifiedWorkspace": true,
@@ -107,8 +107,8 @@
     "reasonSuperseded": "Preserve the list-name editor while shopping reads are stale."
   },
   "consoleRestoreQualification": {
-    "candidate": "0.0.0-edge.117",
-    "source": "7257205488e907cad0dafc7974f46eb8bd979758",
+    "candidate": "0.0.0-edge.118",
+    "source": "e7db0cd7d6ec184aa4756eb50abc3e75d8de406d",
     "inputSchema": 40,
     "outputSchema": 41,
     "installedConsoleCreateInspectPrepareActivateStatusPassed": true,
@@ -129,5 +129,14 @@
     "storageSchema": 41,
     "reviewAtPackageCheckpoint": "https://github.com/vypdev/domus/runs/145089573526",
     "reasonSuperseded": "Preserve the editable list name across uncertain operation recovery and wait for fresh data before retrying."
+  },
+  "edge117Qualification": {
+    "version": "0.0.0-edge.117",
+    "sourceCommit": "7257205488e907cad0dafc7974f46eb8bd979758",
+    "sourceArchiveSHA256": "412b1713da213b20e81b2156c5c9724558b187ff0220374cb07f283e6836b59a",
+    "wheelSHA256": "060ab875e1ae5e26f1916d0230826ec506747f1ff2ab46661a620ea3bcb77897",
+    "storageSchema": 41,
+    "reviewAtPackageCheckpoint": "https://github.com/vypdev/domus/runs/145107185210",
+    "reasonSuperseded": "Disable both list selectors during their reads and preserve an uncertain clear original list across navigation and reopen."
   }
 }

@@ -30,10 +30,10 @@ All eight aggregate items, identifiers and quantities matched between schemas
 and left its bytes unchanged. The compatible cold copy reopened in Edge.112
 with the same aggregate.
 
-## Edge.117 candidate
+## Edge.118 candidate
 
 The [artifact manifest](../../addon-edge/artifact.json) pins runtime
-`7257205488e907cad0dafc7974f46eb8bd979758` and storage schema 41. The
+`e7db0cd7d6ec184aa4756eb50abc3e75d8de406d` and storage schema 41. The
 [machine-readable qualification](shopping-named-lists.json) records the source
 archive, wheel and compiled UI hashes. The installed wheel matched all 254
 Python files and four UI files before product import, both actual OpenAPI
@@ -44,7 +44,7 @@ recovery and the authoritative list state.
 
 The installed wheel passed 32 Shopping journeys, including all four named-list
 journeys with English desktop keyboard and Spanish 390px touch across both
-compositions. All 2,632 unit tests passed with complete authored frontend
+compositions. All 2,634 unit tests passed with complete authored frontend
 coverage. Exact CPU image and installed Home Assistant observations are
 recorded on [PR #193](https://github.com/vypdev/domus/pull/193) as they complete.
 
@@ -67,6 +67,13 @@ explicit retry receives a duplicate-name rejection, the original label is still
 available to correct or discard. A stale view can check an original operation.
 Retry requires a successful refresh and current write authority.
 
+Edge.118 disables the list selectors during a read and gives keyboard focus
+back after loading if focus has remained with that control. A clear started
+from a named view records that list in the browser's original-operation
+journal. Switching views or reopening Shopping keeps the original list
+identifiable. The exact clear command and its receipt retain their existing
+shape.
+
 ## Scenario evidence
 
 | Cases | Executable evidence |
@@ -75,7 +82,7 @@ Retry requires a successful refresh and current write authority.
 | C06–C09 | Concurrent writes, late-effect rollback, current permissions, no foreign-label disclosure and missing-list recovery in the backend list tests. |
 | C10–C15 | Exact legacy and explicit request intents, current list and source paging, Unicode notes, independent clears and verified list lookup in the backend and browser-client tests. |
 | C16–C19 | Aggregate totals, HA UIDs, outstanding purchases, stock posting, cancellation and scoped source isolation in the backend list tests. |
-| C20–C22 | Per-target drafts and original-only recovery in the client tests, including packets from the frozen predecessor, unchanged bytes on a client that cannot decode them, and a retained label after an uncertain rename returns a rejection on explicit retry. |
+| C20–C22 | Per-target drafts and original-only recovery in the client tests, including packets from the frozen predecessor, unchanged bytes on a client that cannot decode them, a retained label after an uncertain rename is rejected and an original clear identified across navigation and reopen. |
 | C23–C25 | [Genuine 40 and 20 migrations, previous data and transactional failures](../../tests/backend/test_shopping_unit_migration.py). |
 | C26 | Restart, snapshot activation, original replay and rolled-away ownership in the backend list tests. |
 | C27 | Actual [standalone schema](../contracts/household-api.openapi.json) and [Ingress schema](../contracts/native-household-api.openapi.json) checked in both API compositions. |

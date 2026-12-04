@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.118
+
+- Disable both Shopping list selectors while they are loading. Restore focus
+  when the selected view is ready and the user has left focus there.
+- Show the original named list for a pending withdrawal after a view change
+  or reopen. Recover the exact withdrawal without changing its command.
+
 ## 0.0.0-edge.117
 
 - Keep the entered list name while its original write is unresolved. After a
