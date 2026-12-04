@@ -1264,7 +1264,7 @@ for (const mode of ['native', 'standalone'] as const) {
     const assigned = await post('definitions', 'overview-assigned', {title:'Check the filters'});
     await post('occurrences/' + assigned.occurrence_id + '/claim', 'overview-claim',
       {expected_revision:assigned.revision});
-    await post('definitions', 'overview-unclaimed', {title:'Sort the recycling'});
+    const unclaimedWork = await post('definitions', 'overview-unclaimed', {title:'Sort the recycling'});
     const lateDefinition = await post('definitions', 'overview-late-definition', {title:'Check window latches'});
     const todayDefinition = await post('definitions', 'overview-today-definition', {title:'Read the water meter'});
     const day = 86_400_000;
@@ -1377,8 +1377,11 @@ for (const mode of ['native', 'standalone'] as const) {
     await expect(settledHousehold).toBeEnabled({timeout:15_000});
 
     await tabs.getByRole('link',{name:'Inicio',exact:true}).tap();
+    const unclaimedDetail = page.waitForResponse(base + 'api/v1/tasks/occurrences/' + unclaimedWork.occurrence_id);
     await unclaimedItem.tap();
     await expect(page).toHaveURL(base + '#tasks');
+    expect((await unclaimedDetail).ok()).toBe(true);
+    await expect(settledHousehold).toBeEnabled({timeout:15_000});
     await expect(tasksRegion.getByRole('heading',{name:'Sort the recycling',exact:true})).toBeVisible();
 
     const previewAPI = base + 'api/v1/automation/preview';
