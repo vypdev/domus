@@ -79,7 +79,7 @@ export class DomusShoppingList extends LitElement {
   private declare sessionDraft: readonly SessionDraft[];
   private declare sessionStoreDraft: string;
   private declare sessionError: string | null;
-  private extraSubmission: {scope: string; target: string; form: HTMLFormElement; draft: ExtraDraft} | null = null;
+  private extraSubmission: {scope: string; target: string; draft: ExtraDraft} | null = null;
 
   constructor() {
     super();
@@ -109,30 +109,28 @@ export class DomusShoppingList extends LitElement {
       if (text.name !== current.name || text.quantity !== current.quantity) this.setExtra(target, text);
     }
     if (previous?.requestList?.id !== this.view.requestList?.id) this.error = null;
-    this.finishExtra(previous.result);
+    this.finishExtra(previous.result, target, form);
   }
 
-  private finishExtra(previous: InventoryState['result']): void {
+  private finishExtra(previous: InventoryState['result'], renderedTarget: string | null, form: HTMLFormElement | null): void {
     const {result} = this.view;
     const extraResult = (result?.kind === 'rejected' ? result.command.action : result?.shoppingAction) === 'shopping.add-extra';
     if (extraResult && result !== previous) {
       const submitted = this.extraSubmission;
       this.extraSubmission = null;
-      const currentTarget = this.view.requestList?.id ?? (this.view.listCatalog === undefined ? '' : null);
-      const form = this.renderRoot.querySelector<HTMLFormElement>('#shopping-extra-form');
-      // Recovering another operation must not erase a new draft, even if its text happens to match.
+      // Capture live edits before comparing the submitted draft. The form may
+      // have been remounted while the same draft was waiting for its receipt.
       if (result?.kind === 'committed' && submitted !== null && submitted.scope === this.view.scope.key
           && (result.requestedListId ?? '') === submitted.target
-          && submitted.draft === this.extraDrafts.get(submitted.target)
-          && (currentTarget !== submitted.target || (form === submitted.form
-            && this.extraText(form, submitted.draft).name === submitted.draft.name
-            && this.extraText(form, submitted.draft).quantity === submitted.draft.quantity))) {
+          && submitted.draft === this.extraDrafts.get(submitted.target)) {
         // The controls may contain submitted values before Lit has rendered the draft.
-        if (form === submitted.form) form.reset();
+        if (renderedTarget === submitted.target) {
+          form?.reset();
+          this.error = null;
+        }
         const remaining = new Map(this.extraDrafts);
         remaining.delete(submitted.target);
         this.extraDrafts = remaining;
-        this.error = null;
       }
     }
   }
@@ -245,7 +243,7 @@ export class DomusShoppingList extends LitElement {
         return;
       }
       this.error = null;
-      this.extraSubmission = {scope:this.view.scope.key, target, form, draft:current};
+      this.extraSubmission = {scope:this.view.scope.key, target, draft:current};
       this.intent({type:'submit', command:{action:'shopping.add-extra', product_id:product?.id ?? null, name,
         quantity:amount.quantity, base_unit:amount.unit, note,
         priority:current.priority, ...(target === '' ? {} : {list_id:target})}});

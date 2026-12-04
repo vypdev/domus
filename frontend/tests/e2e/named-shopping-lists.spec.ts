@@ -124,8 +124,14 @@ for (const mode of ['native','standalone'] as const) {
         await page.unroute(commands);
         await select(target,general);
         await expect(name).toHaveValue('QA household apples');
+        await select(target,camp);
+        await expect(name).toHaveValue('QA tent pegs');
         await activate(recover);
         await expect(shared.getByText('QA tent pegs',{exact:true})).toBeVisible();
+        await expect(name).toHaveValue('');
+        await expect(quantity).toHaveValue('');
+        await expect(note).toHaveValue('');
+        await select(target,general);
         await expect(name).toHaveValue('QA household apples');
         expect(writes).toBe(1);
         expect(operation).toBeTruthy();

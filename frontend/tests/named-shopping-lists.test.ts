@@ -449,7 +449,12 @@ test('a remote validation error retains the draft and keeps focus in a later con
   expect(field().state.error).toBe('');
 });
 
-test.each(['committed','historical'] as const)('request drafts stay with their targets after a %s receipt', async kind => {
+test.each([
+  ['committed', false],
+  ['committed', true],
+  ['historical', false],
+  ['historical', true],
+] as const)('request drafts stay with their targets after a %s receipt (target reopened before receipt: %s)', async (kind, reopenTarget) => {
   const node = document.createElement('domus-shopping-list');
   node.language = 'en'; node.view = {...state,requestList:camping,selectedList:party,selectedListId:party.id};
   document.body.append(node); await node.updateComplete;
@@ -467,12 +472,21 @@ test.each(['committed','historical'] as const)('request drafts stay with their t
   await enter('Party draft','3');
   node.view = {...node.view,requestList:camping}; await node.updateComplete;
   expect(name().value).toBe('Camping draft'); expect(quantity().value).toBe('2');
-  node.shadowRoot!.querySelector('#shopping-extra-form')!.dispatchEvent(new SubmitEvent('submit',{cancelable:true}));
+  const submittedForm = node.shadowRoot!.querySelector('#shopping-extra-form')!;
+  submittedForm.dispatchEvent(new SubmitEvent('submit',{cancelable:true}));
   expect(events.mock.lastCall?.[0].detail.command).toMatchObject({list_id:camping.id,name:'Camping draft',quantity:'2'});
-  node.view = {...node.view,requestList:party};
+  node.view = {...node.view,requestList:party,pending:true};
   await node.updateComplete;
-  node.view = {...node.view,result:{kind,operationId:'past',productId:null,movement:null,
+  if (reopenTarget) {
+    node.view = {...node.view,requestList:camping};
+    await node.updateComplete;
+    expect(node.shadowRoot!.querySelector('#shopping-extra-form')).not.toBe(submittedForm);
+    expect(name().value).toBe('Camping draft');
+  }
+  node.view = {...node.view,pending:false,result:{kind,operationId:'past',productId:null,movement:null,
     shoppingAction:'shopping.add-extra',requestedListId:camping.id}};
+  await node.updateComplete;
+  node.view = {...node.view,requestList:party};
   await node.updateComplete;
   expect(name().value).toBe('Party draft'); expect(quantity().value).toBe('3');
   node.view = {...node.view,requestList:camping};
@@ -530,7 +544,10 @@ test('a selected product remains in a retained draft when it falls outside the c
   await node.updateComplete;
   node.shadowRoot!.querySelector('form')!.dispatchEvent(new SubmitEvent('submit',{cancelable:true}));
   expect(events.mock.lastCall?.[0].detail.command).toMatchObject({name:'Supplies',quantity:'2',list_id:camping.id});
-  node.view = {...current,requestList:null,result:{kind:'committed',operationId:'added',productId:null,
+  node.view = {...current,shoppingList:null,pending:true};
+  await node.updateComplete;
+  expect(node.shadowRoot!.querySelector('#shopping-extra-form')).toBeNull();
+  node.view = {...node.view,pending:false,result:{kind:'committed',operationId:'added',productId:null,
     shoppingAction:'shopping.add-extra',movement:null,requestedListId:camping.id}};
   await node.updateComplete;
   node.view = current; await node.updateComplete;

@@ -29,7 +29,7 @@ export class DomusShoppingWorkspace extends LitElement {
   private text(key: InventoryMessage): string {return inventoryMessage(key, this.language);}
   private button(key: 'refresh' | 'recover' | 'retry-original', label: InventoryMessage) {
     return html`<vyp-ha-button .state=${buttonState({label:this.text(label), variant:'outlined'})}
-      ?disabled=${this.view!.busy || (key !== 'refresh' && (this.view!.accessDenied || this.view!.scope.readOnly))} @ha-press-request=${() => {
+      ?disabled=${this.view!.busy || (key !== 'refresh' && this.view!.accessDenied)} @ha-press-request=${() => {
         this.dispatchEvent(new CustomEvent('domus-inventory-intent',
           {detail:{type:key}, bubbles:true, composed:true}));
       }}></vyp-ha-button>`;

@@ -87,6 +87,22 @@ test('a denied read hides retained household facts and keeps an unresolved opera
   expect(node.shadowRoot!.querySelectorAll('vyp-ha-button')).toHaveLength(2);
 });
 
+test('a read-only Shopping session can check an original operation but cannot resend it', async () => {
+  const node = await mount();
+  const events = vi.fn();
+  node.addEventListener('domus-inventory-intent', events);
+  node.view = {...initial, scope:{...initial.scope,readOnly:true}, pending:true, originalMissing:true};
+  await node.updateComplete;
+  const buttons = [...node.shadowRoot!.querySelectorAll('vyp-ha-button')];
+  expect(buttons.some(button => button.state.label === 'Retry original operation')).toBe(false);
+  const recover = buttons.find(button => button.state.label === 'Check original operation')!;
+  await recover.updateComplete;
+  expect(recover.disabled).toBe(false);
+  recover.shadowRoot!.querySelector('button')!.click();
+  expect(events).toHaveBeenCalledTimes(1);
+  expect(events.mock.lastCall?.[0].detail).toEqual({type:'recover'});
+});
+
 test('stale Shopping sources are disabled until the current catalog is available', async () => {
   const node = await mount();
   const current = {...initial, shoppingList:{items:[{productId:'tea', extraId:null, name:'Tea', unit:'piece' as const,
