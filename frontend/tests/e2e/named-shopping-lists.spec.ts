@@ -141,6 +141,23 @@ for (const mode of ['native','standalone'] as const) {
         await expect(saveList).toBeDisabled();
         const long = '  ' + '⛺'.repeat(158);
         await listName.fill(long);
+        const catalogPath = new URL(base + 'api/v1/inventory').pathname;
+        await page.route(url => url.pathname === catalogPath, route => route.abort('failed'), {times:1});
+        const refresh = button('Refresh Shopping','Actualizar Compras');
+        await activate(refresh);
+        const stale = workspace.getByText(text(
+          'This is the last loaded information. Your draft is retained. Refresh before making changes.',
+          'Esta es la última información cargada. Tu borrador se conserva. Actualiza antes de hacer cambios.',
+        ), {exact:true});
+        await expect(stale).toBeVisible();
+        await expect(listName).toHaveValue(long);
+        await expect(listName).toBeDisabled();
+        await expect(saveList).toBeDisabled();
+        await expect(browse.getByRole('combobox')).toBeDisabled();
+        expect(writes).toBe(1);
+        await activate(refresh);
+        await expect(stale).toHaveCount(0);
+        await expect(listName).toHaveValue(long);
         const renamed = page.waitForResponse(response => response.url() === commands && response.request().method() === 'POST');
         await activate(saveList);
         const renameResponse = await renamed;

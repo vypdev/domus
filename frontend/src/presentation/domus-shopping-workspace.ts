@@ -53,7 +53,7 @@ export class DomusShoppingWorkspace extends LitElement {
       </div>
       ${view.busy && view.report === null ? html`<p role="status">${this.text('shoppingLoading')}</p>` : nothing}
       ${report == null ? nothing : keyed(view.scope.key,
-        html`${view.report === null ? nothing : html`<domus-named-shopping-lists .view=${view} .language=${this.language}></domus-named-shopping-lists>`}
+        html`<domus-named-shopping-lists .view=${view} .language=${this.language}></domus-named-shopping-lists>
           <domus-shopping .view=${view.report === null || view.retainedShopping != null
           ? {...view, ...shoppingReadSnapshot(view), report} : view} .language=${this.language}></domus-shopping>`)}`;
   }

@@ -378,6 +378,52 @@ test('create preserves a duplicate draft, focuses correction and exposes the app
   expect(button('Open new list')).toBeUndefined();
 });
 
+test.each([null, report])('the Shopping workspace retains the list-name draft while reads are stale (%s)', async staleReport => {
+  const workspace = document.createElement('domus-shopping-workspace');
+  workspace.view = state; document.body.append(workspace);
+  const events = vi.fn(); workspace.addEventListener('domus-inventory-intent', events);
+  await workspace.updateComplete;
+  const editor = workspace.shadowRoot!.querySelector('domus-named-shopping-lists')!;
+  await editor.updateComplete;
+  const button = (label:string) => [...editor.shadowRoot!.querySelectorAll('vyp-ha-button')]
+    .find(element => element.state.label === label)!;
+  const create = button('New list'); await create.updateComplete;
+  create.shadowRoot!.querySelector('button')!.click(); await editor.updateComplete;
+  const label = editor.shadowRoot!.querySelector('vyp-ha-field')!;
+  const draft = '  🧼 Retained plan  ';
+  label.dispatchEvent(new CustomEvent('ha-value-request',{detail:{value:draft,reason:'input'}}));
+  await editor.updateComplete;
+
+  workspace.view = {...state,report:staleReport,retainedReport:report,notice:'unavailable'};
+  await workspace.updateComplete; await editor.updateComplete;
+  expect(workspace.shadowRoot!.querySelector('domus-named-shopping-lists')).toBe(editor);
+  expect(label.value).toBe(draft);
+  expect(label.disabled).toBe(true);
+  const browse = editor.shadowRoot!.querySelector('vyp-ha-select')!;
+  expect(browse.disabled).toBe(true);
+  expect(button('More lists').disabled).toBe(true);
+  expect(button('Save list').disabled).toBe(true);
+  browse.dispatchEvent(new CustomEvent('ha-select-request',{detail:{value:camping.id,reason:'change'}}));
+  const form = editor.shadowRoot!.querySelector('form')!;
+  form.dispatchEvent(new SubmitEvent('submit',{cancelable:true}));
+  expect(events).not.toHaveBeenCalled();
+
+  workspace.view = state;
+  await workspace.updateComplete; await editor.updateComplete;
+  expect(label.value).toBe(draft);
+  expect(label.disabled).toBe(false);
+  form.dispatchEvent(new SubmitEvent('submit',{cancelable:true}));
+  expect(events.mock.lastCall?.[0].detail.command).toEqual({action:'shopping.create-list',label:draft});
+
+  workspace.view = {...state,report:null,retainedReport:report,accessDenied:true};
+  await workspace.updateComplete;
+  expect(workspace.shadowRoot!.querySelector('domus-named-shopping-lists')).toBeNull();
+  workspace.view = state; await workspace.updateComplete;
+  const replacement = workspace.shadowRoot!.querySelector('domus-named-shopping-lists')!;
+  await replacement.updateComplete;
+  expect(replacement.shadowRoot!.querySelector('vyp-ha-field')).toBeNull();
+});
+
 test('retained rename drafts need their own list, and chooser pages keep current selections', async () => {
   const selected = {...state,selectedListId:camping.id,selectedList:camping,earlierListPage:true};
   const {node,events,button,click,field,edit,submit,show} = await listEditor(selected);

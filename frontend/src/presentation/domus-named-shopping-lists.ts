@@ -144,25 +144,29 @@ export class DomusNamedShoppingLists extends LitElement {
     const options = [{value:ALL_LISTS,label:this.text('shoppingAllLists')},
       ...shoppingListOptions(listCatalog, selectedList, this.language)];
     const manage = listCatalog.mayManage && !scope.readOnly;
+    const stale = this.view.report === null || this.view.retainedReport != null;
+    const navigationBlocked = busy || stale;
+    const editingBlocked = navigationBlocked || pending;
     const saved = result?.kind === 'committed' && result.shoppingAction === 'shopping.create-list' ? result.listSaved : undefined;
     const value = selectedListId == null ? ALL_LISTS : selectedList?.id ?? null;
     return html`
-      <vyp-ha-select id="shopping-view" .value=${value} aria-busy=${busy}
+      <vyp-ha-select id="shopping-view" .value=${value} ?disabled=${stale} aria-busy=${busy}
         .state=${selectState({label:this.text('shoppingView'), options, clearable:false,
           placeholder:this.text('shoppingChooseList')})}
         @ha-select-request=${(event: SelectValueEvent) => {
           const value = selectValueDetail(event.detail).value;
-          if (!busy && typeof value === 'string') this.intent({type:'select-shopping-view', listId:value === ALL_LISTS ? null : value});
+          if (!navigationBlocked && typeof value === 'string')
+            this.intent({type:'select-shopping-view', listId:value === ALL_LISTS ? null : value});
         }}></vyp-ha-select>
       <div class="actions">
-        ${earlierListPage ? this.action('shoppingEarlierLists', busy, () => this.intent({type:'previous-list-page'})) : nothing}
-        ${listCatalog.cursor !== null ? this.action('shoppingLaterLists', busy, () => this.intent({type:'next-list-page'})) : nothing}
-        ${manage && this.editor === null ? this.action('shoppingNewList', busy || pending, () => this.begin(null)) : nothing}
-        ${manage && this.editor === null && selectedList ? this.action('shoppingRenameList', busy || pending, () => this.begin(selectedList)) : nothing}
-        ${saved && saved.id !== selectedListId ? this.action('shoppingOpenCreatedList', busy,
+        ${earlierListPage ? this.action('shoppingEarlierLists', navigationBlocked, () => this.intent({type:'previous-list-page'})) : nothing}
+        ${listCatalog.cursor !== null ? this.action('shoppingLaterLists', navigationBlocked, () => this.intent({type:'next-list-page'})) : nothing}
+        ${manage && this.editor === null ? this.action('shoppingNewList', editingBlocked, () => this.begin(null)) : nothing}
+        ${manage && this.editor === null && selectedList ? this.action('shoppingRenameList', editingBlocked, () => this.begin(selectedList)) : nothing}
+        ${saved && saved.id !== selectedListId ? this.action('shoppingOpenCreatedList', navigationBlocked,
           () => this.intent({type:'select-shopping-view', listId:saved.id})) : nothing}
       </div>
-      ${manage && this.editor ? this.editForm(this.editor, busy || pending) : nothing}
+      ${manage && this.editor ? this.editForm(this.editor, editingBlocked) : nothing}
     `;
   }
 }
