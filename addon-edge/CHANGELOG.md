@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.0.0-edge.118
+
+- Disable both Shopping list selectors while they are loading. Restore focus
+  when the selected view is ready and the user has left focus there.
+- Show the original named list for a pending withdrawal after a view change
+  or reopen. Recover the exact withdrawal without changing its command.
+
+## 0.0.0-edge.117
+
+- Keep the entered list name while its original write is unresolved. After a
+  rejection, the same draft is available to correct or discard.
+- Keep original-operation lookup available during stale reads. Offer an
+  explicit retry once Shopping has current data and write access.
+
+## 0.0.0-edge.116
+
+- Keep an open Shopping list-name draft when a refresh fails. Hold list changes
+  until the current information is available and keep keyboard focus during
+  ordinary list navigation.
+
+## 0.0.0-edge.115
+
+- Recover the original Shopping receipt after switching request destinations and
+  returning to the submitted form. Preserve later drafts and reset the original
+  draft after a confirmed save.
+- Allow authorized original-operation reads during a read-only Shopping session.
+  Resending a named request requires write access and an explicit action.
+
+## 0.0.0-edge.114
+
+- Clear the exact submitted Shopping form when its save completes, including when a
+  confirmation arrives before the rendered controls reflect the draft. Preserve
+  another destination's draft. Storage remains at schema 41.
+
+## 0.0.0-edge.113
+
+- Create and rename named shared shopping lists and browse each list independently.
+- Keep each manual request, draft and original operation with its selected list.
+- Keep purchases, Pantry stock, Overview and Home Assistant on the household ledger.
+- Upgrade to schema 41 and assign existing manual requests to the default list. Keep the prior app and its compatible cold data together for rollback.
+
 ## 0.0.0-edge.112
 
 - Show the original name and piece amount when recovering an older free-text Shopping request.

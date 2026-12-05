@@ -3,6 +3,23 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
+Edge.115 includes **Shopping view / Vista de compras** and **Add a request to /
+Añadir una solicitud a**. Choose a view to browse existing needs and a
+destination to enter an extra. Drafts follow their own destination. Household
+Shopping managers can create or rename a list. A renamed default keeps its
+role and existing requests. Check an unresolved original operation before
+deliberately retrying it. A completed save clears its submitted request form
+even after switching away and back. Other drafts stay available. Read-only
+sessions can check the original receipt when authorized. Resending a named
+request requires current write access and a deliberate action.
+
+Schema 41 assigns historical manual requests to General, the household
+default. Existing item identifiers, notes, priorities, stock, purchase and
+receipt facts remain available. Stop the app and preserve its compatible cold
+backup before updating. Roll back by restoring Edge.112 with the corresponding
+schema-40 cold backup. See the [lists qualification](../docs/evidence/shopping-named-lists-qualification.md)
+for the migration inputs and test coverage.
+
 Edge.112 also displays the original name and piece amount when an older client
 left a free-text Shopping request unresolved. **Check original operation / Consultar
 operación original** checks that exact saved request without rewriting it or

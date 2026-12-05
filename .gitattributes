@@ -1,2 +1,3 @@
-# Literal CRLF characters belong to this genuine producer's stored values.
+# Literal CRLF characters belong to the producers' stored values.
 tests/fixtures/sqlite/v39-shopping-source.sql -text whitespace=cr-at-eol
+tests/fixtures/sqlite/v40-shopping-source.sql -text whitespace=cr-at-eol

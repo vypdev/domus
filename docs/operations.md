@@ -207,6 +207,14 @@ current history before recording a new trip.
 
 ## Shopping purchases and receipts
 
+Schema 41 adds household shopping lists and assigns all existing manual extras to
+the durable default list. Its identity derives from the installation, channel and
+household and stays the same when the household is migrated again. Migration
+preserves the original extra IDs, source order, annotations, units, purchase
+history and receipts. The aggregate remains the source for Overview and Home
+Assistant. Downgrading to a schema-40 application requires the protected cold
+pre-upgrade data paired with that application.
+
 Schema 40 widens only the Shopping unit constraints for untracked purchases and
 manual extras. Canonical units are `piece`, `gram` and `millilitre`. Existing piece
 records, all original columns, ordering, notes, priorities, receipt payloads and

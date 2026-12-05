@@ -357,7 +357,7 @@ def test_restart_and_actual_activation_keep_unit_facts_and_retire_later_receipts
     before = write_facts(store.path)
     archive, target = tmp_path / "checkpoint", tmp_path / "prepared"
     snapshot = SQLiteSnapshots(store, archive, store.installation, Clock()).create("unit-snapshot")
-    assert snapshot.schema_version == 40
+    assert snapshot.schema_version == 41
     later = commands.receive_purchase(
         "later-unit-arrival", purchase_id, MaterialQuantity("0.25"), 2
     )

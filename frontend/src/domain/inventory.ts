@@ -4,6 +4,7 @@ import {revisionValue} from './administration';
 import type {Revision} from './administration';
 import {metadataChanges, metadataRevision} from './product-metadata';
 import type {ProductMetadataCommand} from './product-metadata';
+import {shoppingListLabel} from './shopping-lists';
 
 export const BASE_UNITS = ['piece', 'gram', 'millilitre'] as const;
 export type BaseUnit = typeof BASE_UNITS[number];
@@ -11,7 +12,8 @@ export const SHOPPING_INPUT_UNITS = ['piece', 'gram', 'kilogram', 'millilitre', 
 export type ShoppingInputUnit = typeof SHOPPING_INPUT_UNITS[number];
 export type ReplenishmentRevision = Revision | '0';
 export type ShoppingAction = 'shopping.purchase' | 'shopping.receive' | 'shopping.post-receipt'
-  | 'shopping.return-receipt' | 'shopping.correct-posted-receipt' | 'shopping.void-receipt' | 'shopping.cancel-balance' | 'shopping.add-extra' | 'shopping.clear-extra' | 'shopping.record-session';
+  | 'shopping.return-receipt' | 'shopping.correct-posted-receipt' | 'shopping.void-receipt' | 'shopping.cancel-balance'
+  | 'shopping.add-extra' | 'shopping.clear-extra' | 'shopping.record-session' | 'shopping.create-list' | 'shopping.rename-list';
 
 export const MIN_SESSION_ITEMS = 2;
 export const MAX_SESSION_ITEMS = 16;
@@ -94,7 +96,10 @@ export type InventoryCommand =
   | Readonly<{action: 'shopping.purchase'; product_id: string | null; name: string | null; quantity: string;
     base_unit?: BaseUnit}>
   | Readonly<{action: 'shopping.add-extra'; product_id: string | null; name: string | null; quantity: string;
-    base_unit?: BaseUnit; note?: string; priority?: ShoppingPriority}>
+    base_unit?: BaseUnit; note?: string; priority?: ShoppingPriority; list_id?: string}>
+  | Readonly<{action: 'shopping.create-list'; label: string}>
+  | Readonly<{action: 'shopping.rename-list'; list_id: string; expected_revision: Revision;
+    expected_label: string; label: string}>
   | Readonly<{action: 'shopping.receive'; purchase_id: string; quantity: string; expected_revision: Revision}>
   | Readonly<{action: 'shopping.cancel-balance'; purchase_id: string; reason: string; expected_revision: Revision}>
   | Readonly<{action: 'shopping.void-receipt'; purchase_id: string; receipt_id: string; reason: string;
@@ -435,11 +440,18 @@ export function inventoryCommand(value: unknown): InventoryCommand {
     return {action, product_id: taskIdentifier(record.product_id), minimum: taskQuantity(record.minimum),
       target: taskQuantity(record.target), expected_revision: replenishmentRevision(record.expected_revision)};
   }
+  if (action === 'shopping.create-list' && hasFields(record, ['action','label']))
+    return {action, label:shoppingListLabel(record.label)};
+  if (action === 'shopping.rename-list'
+      && hasFields(record, ['action','list_id','expected_revision','expected_label','label']))
+    return {action, list_id:taskIdentifier(record.list_id), expected_revision:revisionValue(record.expected_revision),
+      expected_label:shoppingListLabel(record.expected_label), label:shoppingListLabel(record.label)};
   const shoppingKeys = ['action','product_id','name','quantity'];
   if (Object.hasOwn(record, 'base_unit')) shoppingKeys.push('base_unit');
   if (action === 'shopping.add-extra') {
     if (Object.hasOwn(record, 'note')) shoppingKeys.push('note');
     if (Object.hasOwn(record, 'priority')) shoppingKeys.push('priority');
+    if (Object.hasOwn(record, 'list_id')) shoppingKeys.push('list_id');
   }
   if ((action === 'shopping.purchase' || action === 'shopping.add-extra') && hasFields(record, shoppingKeys)) {
     const product_id = record.product_id === null ? null : taskIdentifier(record.product_id);
@@ -449,7 +461,8 @@ export function inventoryCommand(value: unknown): InventoryCommand {
         ...shoppingCommandUnit(record)} as const;
       // Omitted annotations keep the exact legacy command and idempotency fingerprint.
       return {...base, ...(Object.hasOwn(record, 'note') ? {note:shoppingNote(record.note)} : {}),
-        ...(Object.hasOwn(record, 'priority') ? {priority:shoppingPriority(record.priority)} : {})};
+        ...(Object.hasOwn(record, 'priority') ? {priority:shoppingPriority(record.priority)} : {}),
+        ...(Object.hasOwn(record, 'list_id') ? {list_id:taskIdentifier(record.list_id)} : {})};
     }
   }
   if (action === 'shopping.receive' && hasFields(record, ['action','purchase_id','quantity','expected_revision'])) {

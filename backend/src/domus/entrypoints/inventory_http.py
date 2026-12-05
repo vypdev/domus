@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
 from fastapi.params import Depends
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import AfterValidator, ConfigDict, Field, field_validator
 
 from domus.application.inventory import CatalogAction
 from domus.application.inventory_queries import (
@@ -17,13 +17,19 @@ from domus.application.inventory_queries import (
     PurchaseSessionDetail,
     PurchaseSessionsView,
     PurchasesView,
+    ShoppingListCatalog,
     StockAttention,
 )
 from domus.application.shopping_annotations import (
     AnnotatedShoppingListView,
     AnnotatedShoppingSourcesView,
 )
-from domus.application.shopping_list import ShoppingAttention, ShoppingListView, ShoppingSourcesView
+from domus.application.shopping_list import (
+    NamedShoppingListView,
+    ShoppingAttention,
+    ShoppingListView,
+    ShoppingSourcesView,
+)
 from domus.domain.inventory import MAX_LOCATION_NAME, MAX_STOCK_REASON, BaseUnit
 from domus.domain.product_metadata import (
     MAX_PRODUCT_BRAND,
@@ -45,6 +51,7 @@ from domus.domain.shopping_annotations import (
     shopping_note,
     shopping_priority,
 )
+from domus.domain.shopping_lists import MAX_LIST_LABEL, shopping_list_label_key
 from domus.domain.task_material_values import MaterialQuantity
 from domus.entrypoints.household_http import (
     ReceiptResponse,
@@ -244,11 +251,53 @@ class PostReceiptBody(StrictModel):
     receipt_id: Identifier
 
 
+def _literal_list_label(value: str) -> str:
+    shopping_list_label_key(value)
+    return value
+
+
+ShoppingListLabel = Annotated[
+    str,
+    Field(
+        description="Literal nonblank list name; outer spaces are preserved.",
+        json_schema_extra={
+            "minLength": 1,
+            "maxLength": MAX_LIST_LABEL,
+            "pattern": (
+                r"^(?:[^\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]"
+                r"|[\ud800-\udbff][\udc00-\udfff])+(?![\s\S])"
+            ),
+        },
+    ),
+    AfterValidator(_literal_list_label),
+]
+
+
+class CreateShoppingListBody(StrictModel):
+    action: Literal["shopping.create-list"]
+    label: ShoppingListLabel
+
+
+class RenameShoppingListBody(StrictModel):
+    action: Literal["shopping.rename-list"]
+    list_id: Identifier
+    expected_revision: str = Field(pattern=revision_pattern(allow_zero=False))
+    expected_label: ShoppingListLabel
+    label: ShoppingListLabel
+
+
+class ShoppingItemsQuery(PageQuery):
+    list_id: Identifier | None = None
+
+
 class AddExtraBody(StrictModel):
     action: Literal["shopping.add-extra"]
     product_id: Identifier | None
     name: Annotated[str, Field(min_length=1, max_length=160)] | None
     quantity: Quantity
+    list_id: Identifier = Field(
+        default_factory=str, description="Omission assigns the request to the household default."
+    )
     base_unit: Annotated[BaseUnit, Field(strict=False)] = Field(
         default_factory=lambda: BaseUnit.PIECE
     )
@@ -351,6 +400,8 @@ CatalogBody = Annotated[
     | PurchaseBody
     | ReceivePurchaseBody
     | PostReceiptBody
+    | CreateShoppingListBody
+    | RenameShoppingListBody
     | AddExtraBody
     | ClearExtraBody
     | PurchaseSessionBody
@@ -427,18 +478,40 @@ def create_inventory_router(
             .physical_receipts(purchase_id, limit=query.limit, cursor=query.cursor)
         )
 
+    @router.get("/shopping-lists", response_model=ShoppingListCatalog)
+    def shopping_lists(
+        request: Request, query: Annotated[PageQuery, Query()]
+    ) -> ShoppingListCatalog:
+        return (
+            context(request)
+            .inventory()
+            .shopping_list_catalog(limit=query.limit, cursor=query.cursor)
+        )
+
+    @router.get("/shopping-lists/{list_id}", response_model=NamedShoppingListView)
+    def shopping_list_identity(
+        request: Request, list_id: Identifier, query: Annotated[_EmptyQuery, Query()]
+    ) -> NamedShoppingListView:
+        return context(request).inventory().named_shopping_list(list_id)
+
     @router.get("/shopping-list", response_model=ShoppingListView)
-    def shopping_list(request: Request, query: Annotated[PageQuery, Query()]) -> ShoppingListView:
-        return context(request).inventory().shopping_list(limit=query.limit, cursor=query.cursor)
+    def shopping_list(
+        request: Request, query: Annotated[ShoppingItemsQuery, Query()]
+    ) -> ShoppingListView:
+        return (
+            context(request)
+            .inventory()
+            .shopping_list(limit=query.limit, cursor=query.cursor, list_id=query.list_id)
+        )
 
     @router.get("/shopping-list/annotated", response_model=AnnotatedShoppingListView)
     def annotated_shopping_list(
-        request: Request, query: Annotated[PageQuery, Query()]
+        request: Request, query: Annotated[ShoppingItemsQuery, Query()]
     ) -> AnnotatedShoppingListView:
         return (
             context(request)
             .inventory()
-            .annotated_shopping_list(limit=query.limit, cursor=query.cursor)
+            .annotated_shopping_list(limit=query.limit, cursor=query.cursor, list_id=query.list_id)
         )
 
     @router.get("/shopping-attention", response_model=ShoppingAttention)
@@ -449,24 +522,28 @@ def create_inventory_router(
 
     @router.get("/shopping-list/{product_id}/sources", response_model=ShoppingSourcesView)
     def shopping_sources(
-        request: Request, product_id: Identifier, query: Annotated[PageQuery, Query()]
+        request: Request, product_id: Identifier, query: Annotated[ShoppingItemsQuery, Query()]
     ) -> ShoppingSourcesView:
         return (
             context(request)
             .inventory()
-            .shopping_sources(product_id, limit=query.limit, cursor=query.cursor)
+            .shopping_sources(
+                product_id, limit=query.limit, cursor=query.cursor, list_id=query.list_id
+            )
         )
 
     @router.get(
         "/shopping-list/{product_id}/sources/annotated", response_model=AnnotatedShoppingSourcesView
     )
     def annotated_shopping_sources(
-        request: Request, product_id: Identifier, query: Annotated[PageQuery, Query()]
+        request: Request, product_id: Identifier, query: Annotated[ShoppingItemsQuery, Query()]
     ) -> AnnotatedShoppingSourcesView:
         return (
             context(request)
             .inventory()
-            .annotated_shopping_sources(product_id, limit=query.limit, cursor=query.cursor)
+            .annotated_shopping_sources(
+                product_id, limit=query.limit, cursor=query.cursor, list_id=query.list_id
+            )
         )
 
     @router.post(
@@ -546,6 +623,12 @@ def create_inventory_router(
             receipt = inventory.receive_purchase(
                 key, body.purchase_id, MaterialQuantity(body.quantity), int(body.expected_revision)
             )
+        elif isinstance(body, CreateShoppingListBody):
+            receipt = inventory.create_shopping_list(key, body.label)
+        elif isinstance(body, RenameShoppingListBody):
+            receipt = inventory.rename_shopping_list(
+                key, body.list_id, int(body.expected_revision), body.expected_label, body.label
+            )
         elif isinstance(body, AddExtraBody):
             receipt = inventory.add_extra(
                 key,
@@ -556,6 +639,7 @@ def create_inventory_router(
                 if body.model_fields_set & {"note", "priority"}
                 else None,
                 base_unit=body.base_unit if "base_unit" in body.model_fields_set else None,
+                list_id=body.list_id if "list_id" in body.model_fields_set else None,
             )
         elif isinstance(body, ClearExtraBody):
             receipt = inventory.clear_extra(key, body.extra_id)

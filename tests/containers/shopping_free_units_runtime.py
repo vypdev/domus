@@ -69,7 +69,7 @@ def verify_reopened(root, retained, restored):
 
 
 def exercise(fixtures, version):
-    assert adapter.SCHEMA_VERSION == 40
+    assert adapter.SCHEMA_VERSION == 41
     stem = "v39-shopping-source" if version == 39 else "v20-inventory-history-source"
     source = fixtures / (stem + ".sql")
     if version == 39:
@@ -130,7 +130,7 @@ def exercise(fixtures, version):
         with closing(open_storage(root, "edge")) as owned:
             store = owned.database
             with store._connection() as db:
-                assert db.execute("PRAGMA user_version").fetchone()[0] == 40
+                assert db.execute("PRAGMA user_version").fetchone()[0] == 41
                 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
                 for name in tables:
                     selected = ",".join('"' + column + '"' for column in columns[name])
@@ -187,7 +187,7 @@ def exercise(fixtures, version):
             checkpoint = SQLiteSnapshots(store, archive, installation, Clock()).create(
                 "units-checkpoint"
             )
-            assert checkpoint.schema_version == 40
+            assert checkpoint.schema_version == 41
             later = commands.receive_purchase(
                 "units-later", purchase, MaterialQuantity("0.000001"), 2
             )
@@ -234,7 +234,7 @@ def exercise(fixtures, version):
         json.dumps(
             {
                 "source_schema": version,
-                "current_schema": 40,
+                "current_schema": 41,
                 "original_columns_and_literals_preserved": True,
                 "late_migration_rollback": True,
                 "exact_session_units": True,

@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 40,
+  "reviewedProducerPinCommit": "b43abdc4fdf6f9d15a1d96efc173b48ec2c6cad3",
+  "runtimeSource": "b9f1a40379091393929ef80eaba28bb62188b4c4",
+  "runtimeVersion": "0.0.0-edge.112",
+  "wheelSHA256": "8991e2dfcc47ba2b9a8f26583f76d7958378e78c9fc35b8a6415981ce02017ac",
+  "all252PythonAnd4UIVerifiedBeforeImport": true,
+  "inputFixture": "tests/fixtures/sqlite/v39-shopping-source.sql",
+  "inputFixtureSHA256": "027046335312edab90e143cd29d5468f19c5bd667955131fb536c248e32fe6cf",
+  "inputProducerSource": "4986c6b4155bbc280e68e15e38c87e29a09d32ec",
+  "inputProducerVersion": "0.0.0-edge.105",
+  "fixtureSHA256": "c5f5c91df97bbacc4dc29d8f1cc5e0143a64ce2e2802c577a3724333e6d4641d",
+  "oldRowsPreserved": true,
+  "wholeSQLRoundtripExact": true,
+  "integrity": "ok",
+  "foreignKeyViolations": 0,
+  "rows": {
+    "audit": 65,
+    "automation_daily_schedules": 0,
+    "automation_draft_revisions": 0,
+    "automation_rule_controls": 0,
+    "automation_scheduled_runs": 0,
+    "calendar_preferences": 3,
+    "household_policy": 1,
+    "households": 1,
+    "installation": 1,
+    "inventory_barcodes": 0,
+    "inventory_effects": 1,
+    "inventory_locations": 3,
+    "inventory_materials": 7,
+    "inventory_movements": 16,
+    "inventory_product_metadata": 1,
+    "inventory_products": 5,
+    "inventory_replenishment": 1,
+    "inventory_transfers": 4,
+    "member_preferences": 3,
+    "member_presentations": 3,
+    "members": 3,
+    "outbox": 65,
+    "point_allocation_settings": 0,
+    "point_completion_allocations": 1,
+    "points_task_receipts": 0,
+    "receipts": 65,
+    "recovery_requests": 0,
+    "recurrence_frontiers": 0,
+    "recurrence_progress": 0,
+    "recurrence_progress_evidence": 0,
+    "recurrence_relative_closures": 0,
+    "recurrence_relative_inbox": 0,
+    "recurrence_relative_slots": 0,
+    "recurrence_rules": 0,
+    "recurrence_slots": 0,
+    "retained_operations": 0,
+    "reward_funding_changes": 0,
+    "reward_offers": 0,
+    "reward_redemptions": 0,
+    "reward_settings": 0,
+    "reward_spends": 0,
+    "shopping_cancellations": 3,
+    "shopping_extras": 10,
+    "shopping_purchases": 11,
+    "shopping_receipt_corrections": 0,
+    "shopping_receipt_returns": 0,
+    "shopping_receipt_voids": 0,
+    "shopping_receipts": 10,
+    "shopping_session_items": 5,
+    "shopping_sessions": 2,
+    "sqlite_sequence": 2,
+    "task_categories": 0,
+    "task_cycles": 1,
+    "task_definitions": 1,
+    "task_material_intents": 1,
+    "task_missed_occurrence_settings": 0,
+    "task_occurrences": 1,
+    "task_policy": 1
+  },
+  "newOriginals": {
+    "v40-extra-pieces": {
+      "action": "shopping.add-extra",
+      "operation": "schema40-shopping-seed-2",
+      "result": {
+        "extra_id": "schema40-shopping-seed-1"
+      },
+      "payloadFingerprint": "172b61ed97642d7511e30e176fec418df54f782e7989ddd4d26ec36e93c726ce"
+    },
+    "v40-extra-grams": {
+      "action": "shopping.add-extra",
+      "operation": "schema40-shopping-seed-4",
+      "result": {
+        "extra_id": "schema40-shopping-seed-3"
+      },
+      "payloadFingerprint": "59bc41251d19fff5fb3970234d30cdf67dfba9e470174bcd73ecd440bf0cd95d"
+    },
+    "v40-extra-volume": {
+      "action": "shopping.add-extra",
+      "operation": "schema40-shopping-seed-6",
+      "result": {
+        "extra_id": "schema40-shopping-seed-5"
+      },
+      "payloadFingerprint": "83b4dcdb694192b6d4277f3ee94227598e4845d22a1bee5e488f8b26029efd5b"
+    },
+    "v40-cleared-extra": {
+      "action": "shopping.add-extra",
+      "operation": "schema40-shopping-seed-8",
+      "result": {
+        "extra_id": "schema40-shopping-seed-7"
+      },
+      "payloadFingerprint": "03052c661e8c9123a335ae7912b7790abf13a73da09e2abd388633bcb1e2a132"
+    },
+    "v40-clear-extra": {
+      "action": "shopping.clear-extra",
+      "operation": "schema40-shopping-seed-9",
+      "result": {
+        "extra_id": "schema40-shopping-seed-7"
+      },
+      "payloadFingerprint": "108bc9ab4143cc0736b369ef46de651838700b119cafea77e845e3d5521f91da"
+    },
+    "v40-purchase-grams": {
+      "action": "shopping.purchase",
+      "operation": "schema40-shopping-seed-11",
+      "result": {
+        "purchase_id": "schema40-shopping-seed-10"
+      },
+      "payloadFingerprint": "39538ec59f24c6eeee3c2f450ee8ea8bce1eeb68645a471d40ef06fd53065342"
+    },
+    "v40-receive-grams": {
+      "action": "shopping.receive",
+      "operation": "schema40-shopping-seed-13",
+      "result": {
+        "purchase_id": "schema40-shopping-seed-10",
+        "receipt_id": "schema40-shopping-seed-12"
+      },
+      "payloadFingerprint": "4ce92e8a748db1f75abe8a0c049a1143a906b86af1bd624fc98491efba859f42"
+    },
+    "v40-cancel-grams": {
+      "action": "shopping.cancel-balance",
+      "operation": "schema40-shopping-seed-14",
+      "result": {
+        "cancelled": "1000.25",
+        "purchase_id": "schema40-shopping-seed-10",
+        "revision": "3"
+      },
+      "payloadFingerprint": "d3940f410ef9361ce06c0a46a7d25dfed63dc92f36001cb156a1d5d510d12d7c"
+    },
+    "v40-purchase-volume": {
+      "action": "shopping.purchase",
+      "operation": "schema40-shopping-seed-16",
+      "result": {
+        "purchase_id": "schema40-shopping-seed-15"
+      },
+      "payloadFingerprint": "2e3ef83d7493824b7f42ed810e4df3ac3d22c7e136baa188bcfbd9b9d3b0a6dd"
+    },
+    "v40-receive-volume": {
+      "action": "shopping.receive",
+      "operation": "schema40-shopping-seed-18",
+      "result": {
+        "purchase_id": "schema40-shopping-seed-15",
+        "receipt_id": "schema40-shopping-seed-17"
+      },
+      "payloadFingerprint": "2f16250c1d353de51342eb7b2659e050f0fcc4b0f21cbcafb250214ac2604247"
+    },
+    "v40-cancel-volume": {
+      "action": "shopping.cancel-balance",
+      "operation": "schema40-shopping-seed-19",
+      "result": {
+        "cancelled": "649.875",
+        "purchase_id": "schema40-shopping-seed-15",
+        "revision": "3"
+      },
+      "payloadFingerprint": "0849002c4a76193ad090eb4cb3357525ebfd8724ab89a67577ca0c70e06646c0"
+    },
+    "v40-mixed-session": {
+      "action": "shopping.record-session",
+      "operation": "schema40-shopping-seed-24",
+      "result": {
+        "purchase_ids": [
+          "schema40-shopping-seed-21",
+          "schema40-shopping-seed-22",
+          "schema40-shopping-seed-23"
+        ],
+        "session_id": "schema40-shopping-seed-20",
+        "store_name": "QA40 mixed store 🧼"
+      },
+      "payloadFingerprint": "c28eb36a830cf099ad8338b8b65e77e86396c4e27e10df7d140c91a4ac6b5da7"
+    },
+    "v40-session-receive": {
+      "action": "shopping.receive",
+      "operation": "schema40-shopping-seed-26",
+      "result": {
+        "purchase_id": "schema40-shopping-seed-22",
+        "receipt_id": "schema40-shopping-seed-25"
+      },
+      "payloadFingerprint": "0e4a08e74316c9daae9fd254db58c22af25ddc2484564f88f42d4ecb90ad3551"
+    }
+  },
+  "scope": "Public synthetic input captured by unchanged accepted112. No real HA/user data, prospective41 migration, branch/admission or feature167 acceptance claim."
+}

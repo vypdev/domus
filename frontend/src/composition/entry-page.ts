@@ -253,15 +253,20 @@ export function decodeReviewIntent(value: unknown): ReviewIntent | null {
 
 export function decodeInventoryIntent(value: unknown): InventoryIntent | null {
   try {
-    const {type} = fields(value, ['type'], ['command', 'productId', 'purchaseId', 'sessionId', 'barcode']);
+    const {type} = fields(value, ['type'], ['command', 'productId', 'purchaseId', 'sessionId', 'barcode', 'listId']);
     if (type === 'barcode') return {type, barcode:canonicalGtin(fields(value, ['type','barcode'], []).barcode)};
     if (type === 'submit') return {type, command: inventoryCommand(fields(value, ['type','command'], []).command)};
     if (type === 'history' || type === 'metadata' || type === 'shopping-sources') return {type, productId: identifier(fields(value, ['type','productId'], []).productId)};
     if (type === 'purchase-receipts') return {type, purchaseId: identifier(fields(value, ['type','purchaseId'], []).purchaseId)};
     if (type === 'purchase-session') return {type, sessionId: identifier(fields(value, ['type','sessionId'], []).sessionId)};
+    if (type === 'select-shopping-view') {
+      const {listId} = fields(value, ['type','listId'], []);
+      return {type, listId:listId === null ? null : identifier(listId)};
+    }
+    if (type === 'select-request-list') return {type, listId:identifier(fields(value, ['type','listId'], []).listId)};
     fields(value, ['type'], []);
     check(type === 'refresh' || type === 'more' || type === 'recover' || type === 'more-history' || type === 'close-history'
-      || type === 'close-metadata' || type === 'retry-original'
+      || type === 'close-metadata' || type === 'retry-original' || type === 'next-list-page' || type === 'previous-list-page'
       || type === 'purchases' || type === 'more-purchases' || type === 'more-purchase-receipts'
       || type === 'shopping-list' || type === 'more-shopping-list' || type === 'more-shopping-sources'
       || type === 'purchase-sessions' || type === 'more-purchase-sessions');
@@ -577,6 +582,10 @@ export function mountEntry(page: EntryPage): PageMount {
       if (intent?.type === 'purchase-session') await inventoryController.showPurchaseSession(intent.sessionId);
       if (intent?.type === 'shopping-list') await inventoryController.showShoppingList();
       if (intent?.type === 'more-shopping-list') await inventoryController.showShoppingList(true);
+      if (intent?.type === 'next-list-page') await inventoryController.showListCatalog('next');
+      if (intent?.type === 'previous-list-page') await inventoryController.showListCatalog('previous');
+      if (intent?.type === 'select-shopping-view') await inventoryController.selectShoppingView(intent.listId);
+      if (intent?.type === 'select-request-list') await inventoryController.selectShoppingRequestList(intent.listId);
       if (intent?.type === 'shopping-sources') await inventoryController.showShoppingSources(intent.productId);
       if (intent?.type === 'more-shopping-sources') await inventoryController.moreShoppingSources();
       if (intent?.type === 'submit') await inventoryController.submit(intent.command);

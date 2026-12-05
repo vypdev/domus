@@ -32,7 +32,7 @@ function storage() {
 }
 function server(): InventoryServer {
   return {metadata:vi.fn(), read:() => read(report), barcode:vi.fn(), history:vi.fn(), purchases:vi.fn(), purchaseReceipts:vi.fn(),
-    purchaseSessions:vi.fn(), purchaseSession:vi.fn(), shoppingList:vi.fn(), shoppingSources:vi.fn(),
+    purchaseSessions:vi.fn(), purchaseSession:vi.fn(), shoppingListCatalog:vi.fn(), namedShoppingList:vi.fn(), shoppingList:vi.fn(), shoppingSources:vi.fn(),
     send:vi.fn(() => read(saved)), original:vi.fn(() => read(null))};
 }
 
@@ -252,7 +252,8 @@ test.each(['scope','replacement','programmatic'] as const)('an earlier form subm
   const next = change === 'scope' ? {...view,scope:{...scope,key:'another-home'}} : view;
   const before = node.shadowRoot!.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')!.value;
   node.view={...next,result:saved};await node.updateComplete;await node.updateComplete;
-  expect(node.shadowRoot!.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')!.value).toBe(before);
+  expect(node.shadowRoot!.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')!.value)
+    .toBe(change === 'scope' ? '' : before);
 });
 
 test.each(['historical','rejected'] as const)('a resolved %s request retires its form ownership without clearing the draft', async kind => {

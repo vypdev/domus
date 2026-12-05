@@ -350,7 +350,7 @@ def test_v25_migration_and_activated_restore_of_cancelled_balances(tmp_path, mon
     assert path.read_bytes() == baseline
     store.initialize(require_existing=True)
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (40,)
+        assert db.execute("PRAGMA user_version").fetchone() == (41,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in existing.items():
             actual = db.execute("SELECT * FROM " + table).fetchall()
@@ -358,7 +358,10 @@ def test_v25_migration_and_activated_restore_of_cancelled_balances(tmp_path, mon
             if table in ("inventory_movements", "shopping_sessions"):
                 expected = [(*row, None) for row in rows]
             if table == "shopping_extras":
-                expected = [(*row, "", "normal") for row in rows]
+                owner = db.execute(
+                    "SELECT list_id FROM shopping_lists WHERE is_default=1"
+                ).fetchone()[0]
+                expected = [(*row, "", "normal", owner) for row in rows]
             assert actual == expected
     identity_at(root, installation)
     actor = Actor()

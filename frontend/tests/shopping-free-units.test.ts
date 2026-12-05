@@ -84,7 +84,7 @@ const report={mayManage:true,mayShop:true,mayRequest:true,products:[],locations:
 const saved={kind:'committed',operationId:'unit-original-result',productId:null,shoppingAction:'shopping.add-extra',movement:null} as const;
 function recoveryServer():InventoryServer {
   return {metadata:vi.fn(),barcode:vi.fn(),read:()=>({result:Promise.resolve(report),cancel:vi.fn()}),history:vi.fn(),
-    purchases:vi.fn(),purchaseReceipts:vi.fn(),purchaseSessions:vi.fn(),purchaseSession:vi.fn(),shoppingList:vi.fn(),shoppingSources:vi.fn(),
+    purchases:vi.fn(),purchaseReceipts:vi.fn(),purchaseSessions:vi.fn(),purchaseSession:vi.fn(),shoppingListCatalog:vi.fn(), namedShoppingList:vi.fn(), shoppingList:vi.fn(),shoppingSources:vi.fn(),
     send:vi.fn(()=>({result:Promise.resolve(saved),cancel:vi.fn()})),original:vi.fn(()=>({result:Promise.resolve(saved),cancel:vi.fn()}))};
 }
 

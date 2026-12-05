@@ -28,6 +28,9 @@ import {instant} from './messages';
 import type {Language} from './messages';
 
 export type InventoryIntent = {readonly type: 'refresh' | 'more' | 'recover' | 'more-history' | 'close-history' | 'close-metadata' | 'retry-original'}
+  | {readonly type: 'next-list-page' | 'previous-list-page'}
+  | {readonly type: 'select-shopping-view'; readonly listId: string | null}
+  | {readonly type: 'select-request-list'; readonly listId: string}
   | {readonly type: 'barcode'; readonly barcode: string}
   | {readonly type: 'history' | 'metadata'; readonly productId: string}
   | ShoppingIntent | ShoppingListIntent;

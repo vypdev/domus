@@ -316,7 +316,7 @@ function inventoryFixture() {
   const server: InventoryServer = {
     metadata, read:vi.fn(() => owned(view.report!)), barcode:() => failed(), history:() => failed(),
     purchases:() => failed(), purchaseReceipts:() => failed(), purchaseSessions:() => failed(),
-    purchaseSession:() => failed(), shoppingList:() => failed(), shoppingSources:() => failed(),
+    purchaseSession:() => failed(), shoppingListCatalog:() => failed(), namedShoppingList:() => failed(), shoppingList:() => failed(), shoppingSources:() => failed(),
     send:vi.fn((): EntryRead<InventoryResult> => failed()), original:vi.fn(() => owned(null)),
   };
   const requests = new Map<string, InventoryRequest>();

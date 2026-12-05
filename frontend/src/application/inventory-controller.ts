@@ -4,6 +4,7 @@ import type {BarcodeLookup, BaseUnit, InventoryCommand, InventoryReport, Movemen
 import type {JournalContext} from '../domain/journal';
 import type {MetadataRevision, ProductMetadata, ProductMetadataChanges} from '../domain/product-metadata';
 import type {Revision} from '../domain/administration';
+import type {NamedShoppingList, ShoppingListCatalog} from '../domain/shopping-lists';
 import type {EntryEntropy, EntryRead} from './ports';
 import {EntryReadError} from './ports';
 
@@ -25,7 +26,9 @@ export const INVENTORY_ERRORS = ['permission_denied', 'idempotency_conflict', 'i
   'shopping_balance_closed', 'shopping_receipt_untracked', 'shopping_receipt_posted',
   'shopping_purchase_not_settled', 'shopping_receipt_returned', 'shopping_receipt_not_posted', 'shopping_receipt_requires_linked_correction',
   'shopping_receipt_voided', 'shopping_receipt_balance_cancelled', 'shopping_extra_missing', 'shopping_extra_cleared',
-  'invalid_shopping_session', 'invalid_shopping_store_name', 'shopping_session_missing'] as const;
+  'invalid_shopping_session', 'invalid_shopping_store_name', 'shopping_session_missing',
+  'invalid_shopping_list_label', 'shopping_list_missing', 'shopping_list_duplicate',
+  'shopping_list_revision_conflict', 'shopping_list_unchanged'] as const;
 export type InventoryError = typeof INVENTORY_ERRORS[number] | 'rejected';
 
 export interface InventoryScope {
@@ -35,7 +38,12 @@ export interface InventoryScope {
   readonly shoppingTarget?: string | null;
   readonly authorityKey?: string;
 }
-export interface InventoryRequest {readonly key: string; readonly scope: string; readonly command: InventoryCommand;}
+export interface InventoryRequest {
+  readonly key: string;
+  readonly scope: string;
+  readonly command: InventoryCommand;
+  readonly clearListId?: string;
+}
 export type InventoryResult = Readonly<{
   kind: 'committed' | 'historical'; operationId: string; productId: string | null;
   replenishmentSaved?: true;
@@ -49,6 +57,8 @@ export type InventoryResult = Readonly<{
   }>;
   barcodeSaved?: Readonly<{barcode: string; linked: boolean}>;
   shoppingAction?: ShoppingAction;
+  listSaved?: NamedShoppingList;
+  requestedListId?: string;
   sessionId?: string;
   movement: Readonly<{movementId: string; quantity: string; unit: BaseUnit;
     action: 'inventory.intake' | 'inventory.adjust' | 'inventory.correct-intake' | 'inventory.transfer'}> | null;
@@ -62,8 +72,10 @@ export interface InventoryServer {
   purchaseReceipts(scope: InventoryScope, purchaseId: string, cursor: string | null): EntryRead<PurchaseReceipts>;
   purchaseSessions(scope: InventoryScope, cursor: string | null): EntryRead<PurchaseSessions>;
   purchaseSession(scope: InventoryScope, sessionId: string): EntryRead<PurchaseSessionDetail>;
-  shoppingList(scope: InventoryScope, cursor: string | null): EntryRead<ShoppingList>;
-  shoppingSources(scope: InventoryScope, productId: string, cursor: string | null): EntryRead<ShoppingSources>;
+  shoppingListCatalog(scope: InventoryScope, cursor: string | null): EntryRead<ShoppingListCatalog>;
+  namedShoppingList(scope: InventoryScope, listId: string): EntryRead<NamedShoppingList>;
+  shoppingList(scope: InventoryScope, cursor: string | null, listId?: string | null): EntryRead<ShoppingList>;
+  shoppingSources(scope: InventoryScope, productId: string, cursor: string | null, listId?: string | null): EntryRead<ShoppingSources>;
   send(scope: InventoryScope, request: InventoryRequest): EntryRead<InventoryResult>;
   original(scope: InventoryScope, request: InventoryRequest): EntryRead<InventoryResult | null>;
 }
@@ -94,11 +106,18 @@ export interface InventoryState {
   readonly purchaseSessions?: PurchaseSessions | null;
   readonly purchaseSession?: PurchaseSessionDetail | null;
   readonly shoppingList?: ShoppingList | null;
+  readonly listCatalog?: ShoppingListCatalog | null;
+  readonly earlierListPage?: boolean;
+  readonly selectedList?: NamedShoppingList | null;
+  readonly selectedListId?: string | null;
+  readonly requestList?: NamedShoppingList | null;
   readonly shoppingSources?: ShoppingSources | null;
   readonly shoppingFocus?: {readonly key: string; readonly found: boolean};
   readonly pending: boolean;
   /** Current-authority display only; never a replacement for the stored original. */
   readonly pendingShoppingOriginal?: Readonly<{name: string; quantity: string; unit: BaseUnit}>;
+  readonly pendingListId?: string;
+  readonly pendingNamedList?: NamedShoppingList | null;
   readonly busy: boolean;
   readonly result: InventoryResult | null;
   /** Generic in-memory wording only; denial still retires every private result field. */
@@ -128,9 +147,17 @@ function mayWrite(report: InventoryReport | null, action: InventoryCommand['acti
   if (action === 'shopping.correct-posted-receipt' || action === 'shopping.return-receipt') return report?.mayManage === true && report.mayShop;
   if (action === 'shopping.add-extra') return report?.mayRequest === true;
   if (action === 'shopping.purchase' || action === 'shopping.receive' || action === 'shopping.clear-extra'
-    || action === 'shopping.record-session' || action === 'shopping.cancel-balance' || action === 'shopping.void-receipt')
+    || action === 'shopping.record-session' || action === 'shopping.cancel-balance' || action === 'shopping.void-receipt'
+    || action === 'shopping.create-list' || action === 'shopping.rename-list')
     return report?.mayShop === true;
   return report?.mayManage === true;
+}
+
+export function deliberateInventoryRecovery(command: InventoryCommand): boolean {
+  return command.action === 'inventory.update-product-metadata'
+    || command.action === 'shopping.create-list' || command.action === 'shopping.rename-list'
+    || command.action === 'shopping.clear-extra'
+    || (command.action === 'shopping.add-extra' && command.list_id !== undefined);
 }
 
 export class InventoryController {
@@ -142,6 +169,8 @@ export class InventoryController {
   private shoppingActive = true;
   private shoppingRefreshNeeded = false;
   private shoppingNavigation = {};
+  private listCatalogCursors: readonly (string | null)[] = [null];
+  private requestListId: string | null = null;
 
   constructor(private readonly server: InventoryServer, private readonly journal: InventoryJournal,
     private readonly entropy: EntryEntropy, private readonly publish: (state: InventoryState | null) => void) {}
@@ -156,6 +185,8 @@ export class InventoryController {
     this.request = null;
     this.shoppingTarget = scope?.shoppingTarget ?? null;
     this.shoppingRefreshNeeded = false;
+    this.listCatalogCursors = [null];
+    this.requestListId = null;
     this.view = scope === null ? null : {scope, report: null, history: null, pending: false, busy: false, result: null, notice: null};
     this.publish(this.view);
     if (scope === null) return;
@@ -176,6 +207,13 @@ export class InventoryController {
       await this.showHistory(state.history.productId);
     if (currentShopping()) {
       this.shoppingRefreshNeeded = false;
+      if (state?.listCatalog !== undefined && this.view?.scope === state.scope && this.view.report) {
+        await this.showListCatalog();
+        if (state.selectedListId && currentShopping())
+          await this.readListSelection(state.scope, state.selectedListId, 'selectedList');
+        if (this.requestListId && currentShopping())
+          await this.readListSelection(state.scope, this.requestListId, 'requestList');
+      }
       if (state?.purchases && this.view?.scope === state.scope && this.view.purchases)
         await this.showPurchases();
       if (state?.purchaseSessions && this.view?.scope === state.scope && this.view.purchaseSessions && currentShopping())
@@ -186,7 +224,7 @@ export class InventoryController {
         await this.showPurchaseReceipts(state.purchaseReceipts.purchase.id);
       if (state && this.view?.scope === state.scope && this.view.report && currentShopping()) {
         if (this.shoppingTarget) await this.openShoppingItem(state.scope, this.shoppingTarget);
-        else if (state.shoppingList) await this.showShoppingList();
+        else if (state.shoppingList || state.selectedListId != null) await this.showShoppingList();
       }
       if (state?.shoppingSources && this.view?.scope === state.scope && this.view.shoppingSources && currentShopping())
         await this.showShoppingSources(state.shoppingSources.item.productId!);
@@ -248,6 +286,8 @@ export class InventoryController {
     // Stock refreshed while Shopping was hidden. Revalidate its retained reads
     // only on entry, using the current route rather than the former item target.
     if (refresh) await this.refresh();
+    if (!this.shoppingActive || this.shoppingNavigation !== navigation || this.view?.scope !== state.scope || this.view.report === null) return;
+    if (this.view.listCatalog === undefined) await this.showListCatalog();
     if (!this.shoppingActive || this.shoppingNavigation !== navigation || this.view?.scope !== state.scope || this.view.report === null) return;
     if (target !== null) {
       if (!refresh || this.view.shoppingFocus?.key !== target) await this.showShoppingItem(target);
@@ -326,7 +366,8 @@ export class InventoryController {
     const cursor = more ? state.shoppingList?.cursor : null;
     if (more && !cursor) return;
     if (!more) this.shoppingTarget = null;
-    const loaded = await this.run(this.server.shoppingList(state.scope, cursor!), page => {
+    if (state.selectedListId != null && state.selectedList?.id !== state.selectedListId) return;
+    const loaded = await this.run(this.server.shoppingList(state.scope, cursor!, state.selectedListId), page => {
       this.set({shoppingList:more ? {...page, items:[...state.shoppingList!.items, ...page.items]} : page,
         ...(!more ? {shoppingFocus:undefined} : {}),
         notice:state.pending ? state.notice : null});
@@ -345,8 +386,11 @@ export class InventoryController {
     const state = this.view;
     if (state === null || state.scope !== scope || this.owned !== null) return;
     const navigation = this.shoppingNavigation;
-    const retained = state.retainedShopping ?? null;
-    this.set({retainedShopping:shoppingReadSnapshot(state), shoppingList:null, shoppingSources:null, shoppingFocus:undefined});
+    const aggregate = state.selectedListId == null ? state
+      : {...state, shoppingList:null, shoppingSources:null, shoppingFocus:undefined, retainedShopping:null};
+    const retained = aggregate.retainedShopping ?? null;
+    this.set({retainedShopping:shoppingReadSnapshot(aggregate),
+      selectedListId:null, selectedList:null, shoppingList:null, shoppingSources:null, shoppingFocus:undefined});
     const items: ShoppingList['items'][number][] = [];
     const seen = new Set<string>();
     let first: ShoppingList | null = null;
@@ -360,7 +404,7 @@ export class InventoryController {
         cursor = page.cursor;
       }, 'unavailable');
       if (!loaded || this.view?.scope !== scope) {
-        if (this.view?.scope === scope) this.set(this.retainShopping(state));
+        if (this.view?.scope === scope) this.set(this.retainShopping(aggregate));
         return;
       }
       if (!this.shoppingActive || this.shoppingNavigation !== navigation) {
@@ -373,7 +417,7 @@ export class InventoryController {
       }
       if (cursor !== null) {
         if (seen.has(cursor)) {
-          this.set({...this.retainShopping(state), notice:'unavailable'});
+          this.set({...this.retainShopping(aggregate), notice:'unavailable'});
           return;
         }
         seen.add(cursor);
@@ -387,7 +431,7 @@ export class InventoryController {
     if (state === null || state.shoppingList == null || this.owned !== null) return;
     const cursor = more ? state.shoppingSources?.cursor : null;
     if (more && !cursor) return;
-    const loaded = await this.run(this.server.shoppingSources(state.scope, productId, cursor!), page => {
+    const loaded = await this.run(this.server.shoppingSources(state.scope, productId, cursor!, state.selectedListId), page => {
       this.set({shoppingSources:more ? {...page, items:[...state.shoppingSources!.items, ...page.items]} : page,
         notice:state.pending ? state.notice : null});
     }, 'unavailable');
@@ -399,6 +443,62 @@ export class InventoryController {
     if (productId) await this.showShoppingSources(productId, true);
   }
 
+  async showListCatalog(direction: 'current' | 'previous' | 'next' = 'current'): Promise<void> {
+    const state = this.view;
+    if (state === null || state.report === null || this.owned !== null) return;
+    const previous = this.listCatalogCursors;
+    if (direction === 'previous' && previous.length <= 1) return;
+    if (direction === 'next' && !state.listCatalog?.cursor) return;
+    const cursors = direction === 'previous' ? previous.slice(0, -1)
+      : direction === 'next' ? [...previous, state.listCatalog!.cursor] : previous;
+    const cursor = cursors[cursors.length - 1]!;
+    const loaded = await this.run(this.server.shoppingListCatalog(state.scope, cursor), catalog => {
+      this.listCatalogCursors = cursors;
+      this.set({listCatalog:catalog, earlierListPage:cursors.length > 1,
+        ...(this.requestListId === null ? {requestList:catalog.defaultList} : {}),
+        notice:state.pending ? state.notice : null});
+    }, state.pending ? state.notice : 'unavailable');
+    if (!loaded && this.view?.scope === state.scope) {
+      this.listCatalogCursors = [null];
+      this.set({listCatalog:null, earlierListPage:false, requestList:null});
+    }
+    if (loaded && this.view?.scope === state.scope) {
+      const {pendingListId, pendingNamedList, listCatalog, requestList, selectedList} = this.view;
+      const visible = [listCatalog!.defaultList, ...listCatalog!.lists, requestList, selectedList, pendingNamedList];
+      if (pendingListId !== undefined && !visible.some(list => list?.id === pendingListId))
+        await this.readListSelection(state.scope, pendingListId, 'pendingNamedList');
+    }
+  }
+
+  async selectShoppingView(listId: string | null): Promise<void> {
+    const state = this.view;
+    if (state === null || state.report === null || this.owned !== null) return;
+    this.shoppingTarget = null;
+    this.set({selectedListId:listId, selectedList:null, shoppingList:null, shoppingSources:null,
+      shoppingFocus:undefined, retainedShopping:null});
+    if (listId !== null) await this.readListSelection(state.scope, listId, 'selectedList');
+    if (this.view?.scope === state.scope) await this.showShoppingList();
+  }
+
+  async selectShoppingRequestList(listId: string): Promise<void> {
+    const state = this.view;
+    if (!state?.report || this.owned !== null) return;
+    this.requestListId = listId;
+    await this.readListSelection(state.scope, listId, 'requestList');
+  }
+
+  private async readListSelection(scope: InventoryScope, listId: string,
+    field: 'selectedList' | 'requestList' | 'pendingNamedList'): Promise<void> {
+    const state = this.view;
+    if (state?.scope !== scope || state.report === null || this.owned !== null) return;
+    this.set({[field]:null});
+    const loaded = await this.run(this.server.namedShoppingList(state.scope, listId), list => {
+      this.set({[field]:list, notice:state.pending ? state.notice : null});
+    }, state.pending ? state.notice : 'unavailable');
+    if (!loaded && this.view?.scope === state.scope && field === 'selectedList')
+      this.set({shoppingList:null, shoppingSources:null, retainedShopping:null});
+  }
+
   async submit(value: unknown): Promise<void> {
     const state = this.view;
     if (state === null || state.scope.readOnly || state.pending || state.report === null || this.owned !== null) return;
@@ -406,11 +506,18 @@ export class InventoryController {
     try {
       const command = inventoryCommand(value);
       if (!mayWrite(state.report, command.action, state.retainedReport != null)) return;
-      request = {key: this.entropy.requestKey(), scope: state.scope.key, command};
+      if ((command.action === 'shopping.create-list' || command.action === 'shopping.rename-list')
+          && state.listCatalog?.mayManage !== true) return;
+      if (command.action === 'shopping.add-extra' && command.list_id !== undefined
+          && state.requestList?.id !== command.list_id) return;
+      const clearList = command.action === 'shopping.clear-extra' ? state.selectedList : null;
+      request = {key: this.entropy.requestKey(), scope: state.scope.key, command,
+        ...(clearList ? {clearListId:clearList.id} : {})};
       this.journal.save(request);
     } catch {this.set({notice: 'unavailable'}); return;}
     this.request = request;
     this.set({pending: true, notice: null, result: null, originalMissing:false,
+      pendingNamedList:request.clearListId === undefined ? null : state.selectedList,
       ...(state.completedMetadataSave ? {completedMetadataSave:undefined} : {})});
     await this.send(state.scope, request);
   }
@@ -420,27 +527,32 @@ export class InventoryController {
     if (!scope || request === null || this.owned !== null) return;
     const read = await this.run(this.server.original(scope, request), result => {
       if (result !== null) this.finish(request, result);
-      else if (request.command.action === 'inventory.update-product-metadata')
+      else if (deliberateInventoryRecovery(request.command))
         this.set({originalMissing:true, notice:'uncertain'});
     }, 'uncertain');
     if (!read || this.view?.scope !== scope) return;
     if (this.request === null) await this.refresh();
-    else if (request.command.action !== 'inventory.update-product-metadata'
+    else if (!deliberateInventoryRecovery(request.command)
         && !scope.readOnly && mayWrite(this.view.report, request.command.action, this.view.retainedReport != null)) await this.send(scope, request);
   }
 
   async retryOriginal(): Promise<void> {
     const state = this.view, request = this.request;
-    if (state === null || request === null || request.command.action !== 'inventory.update-product-metadata'
+    if (state === null || request === null || !deliberateInventoryRecovery(request.command)
         || state.originalMissing !== true || state.scope.readOnly || this.owned !== null
         || !mayWrite(state.report, request.command.action, state.retainedReport != null)) return;
+    if ('list_id' in request.command && request.command.list_id !== undefined) {
+      const current = await this.run(this.server.namedShoppingList(state.scope, request.command.list_id), () => {}, 'uncertain');
+      if (!current || this.view?.scope !== state.scope) return;
+    }
     this.set({originalMissing:false});
     await this.send(state.scope, request);
   }
 
   private set(patch: Partial<InventoryState>): void {
-    const {pendingShoppingOriginal: _retired, ...state} = {...this.view!, ...patch};
+    const {pendingShoppingOriginal: _retired, pendingListId: _retiredList, ...state} = {...this.view!, ...patch};
     const command = this.request?.command;
+    const listId = this.request?.clearListId ?? (command && 'list_id' in command ? command.list_id : undefined);
     // A denied, retained-only or readonly view cannot expose this private proof.
     this.view = state.pending && !state.scope.readOnly && !state.accessDenied && command !== undefined
       && (command.action === 'shopping.purchase' || command.action === 'shopping.add-extra')
@@ -448,6 +560,9 @@ export class InventoryController {
       && mayWrite(state.report, command.action, state.retainedReport != null)
       ? {...state, pendingShoppingOriginal:{name:command.name!,quantity:command.quantity,unit:command.base_unit ?? 'piece'}}
       : state;
+    if (state.pending && !state.scope.readOnly && !state.accessDenied && command && listId !== undefined
+        && mayWrite(state.report, command.action, state.retainedReport != null))
+      this.view = {...this.view, pendingListId:listId};
     this.publish(this.view);
   }
 
@@ -519,7 +634,7 @@ export class InventoryController {
   private finish(request: InventoryRequest, result: InventoryResult): void {
     this.journal.clear(request);
     this.request = null;
-    this.set({pending: false, notice: null, result, originalMissing:false});
+    this.set({pending: false, notice: null, result, originalMissing:false, pendingNamedList:null});
     if ('barcode' in request.command)
       this.set({barcode: {code: request.command.barcode, lookup: null, unavailable: false}});
   }
@@ -542,6 +657,8 @@ export class InventoryController {
           this.set({report:null, retainedReport:null, retainedShopping:null, accessDenied:true, history:null, metadata:null,
             originalMissing:false, purchases:null, purchaseReceipts:null,
             shoppingList:null, shoppingSources:null, purchaseSessions:null, purchaseSession:null,
+            listCatalog:this.view!.listCatalog === undefined ? undefined : null, selectedList:null, requestList:null,
+            pendingNamedList:null,
             shoppingFocus:undefined, barcode:null, result:null,
             ...(completedMetadataSave ? {completedMetadataSave:true as const} : {}),
             notice:this.view!.pending ? 'uncertain' : 'unavailable'});

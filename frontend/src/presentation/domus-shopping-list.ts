@@ -1,5 +1,6 @@
 import {LitElement, css, html, nothing} from 'lit';
 import type {PropertyValues} from 'lit';
+import {keyed} from 'lit/directives/keyed.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {registerButton} from '@vypdev/ha-ui/button';
 import {buttonState} from '@vypdev/ha-ui/button-contracts';
@@ -14,15 +15,17 @@ import type {SelectValueEvent} from '@vypdev/ha-ui/select';
 import {selectState, selectValueDetail} from '@vypdev/ha-ui/select-contracts';
 import type {InventoryState} from '../application/inventory-controller';
 import {MAX_SESSION_ITEMS, MIN_SESSION_ITEMS, MAX_SHOPPING_NOTE_CODEPOINTS, SHOPPING_INPUT_UNITS, SHOPPING_PRIORITIES, intakeQuantity, purchaseStoreName, shoppingInputUnit, shoppingItemKey, shoppingPriority, shoppingQuantity, shoppingNote, shoppingNoteCharacters} from '../domain/inventory';
-import type {BaseUnit, ExtraAttribution, InventoryCommand, SessionSelection, ShoppingAnnotation, ShoppingInputUnit, ShoppingItem, ShoppingPriority, ShoppingSource} from '../domain/inventory';
+import type {BaseUnit, ExtraAttribution, InventoryCommand, ProductStock, SessionSelection, ShoppingAnnotation, ShoppingInputUnit, ShoppingItem, ShoppingPriority, ShoppingSource} from '../domain/inventory';
 import {taskText} from '../domain/tasks';
 import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
 import {instant} from './messages';
 import type {Language} from './messages';
+import {shoppingListOptions, shoppingSelectorDisabled} from './shopping-list-options';
 
 export type ShoppingListIntent = {readonly type: 'shopping-list' | 'more-shopping-list' | 'more-shopping-sources'}
   | {readonly type: 'shopping-sources'; readonly productId: string}
+  | {readonly type: 'select-request-list'; readonly listId: string}
   | {readonly type: 'submit'; readonly command: InventoryCommand};
 
 const SOURCE_LABELS = {pantry:'pantrySource', task:'taskSource', extra:'manualSource'} as const;
@@ -34,9 +37,20 @@ interface SessionDraft {
   readonly quantity: string;
 }
 
+interface ExtraDraft {
+  readonly product: ProductStock | null;
+  readonly name: string;
+  readonly quantity: string;
+  readonly unit: ShoppingInputUnit;
+  readonly priority: ShoppingPriority;
+  readonly note: string;
+}
+
+const EMPTY_EXTRA: ExtraDraft = {product:null, name:'', quantity:'', unit:'piece', priority:'normal', note:''};
+
 export class DomusShoppingList extends LitElement {
-  static properties = {view:{attribute:false}, language:{attribute:false}, selected:{state:true}, error:{state:true},
-    sessionDraft:{state:true}, sessionStoreDraft:{state:true}, sessionError:{state:true}, extraPriority:{state:true}, extraNote:{state:true}, extraUnit:{state:true}};
+  static properties = {view:{attribute:false}, language:{attribute:false}, extraDrafts:{state:true}, error:{state:true},
+    sessionDraft:{state:true}, sessionStoreDraft:{state:true}, sessionError:{state:true}};
 
   static styles = css`
     vyp-ha-field {--vyp-ha-danger:var(--warning);--vyp-ha-font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -48,7 +62,8 @@ export class DomusShoppingList extends LitElement {
     dt {font-weight:650}
     input,select {font:inherit;color:inherit;background:var(--surface);padding:8px;border:1px solid var(--line);
       border-radius:8px;min-width:0}
-    li {overflow-wrap:anywhere}
+    li, h4 {overflow-wrap:anywhere}
+    h4 {white-space:pre-wrap}
     .manual-note {white-space:pre-wrap}
     #shopping-extra-note, #shopping-extra-priority, #shopping-extra-unit {
       --vyp-ha-danger:var(--warning);
@@ -59,27 +74,65 @@ export class DomusShoppingList extends LitElement {
 
   declare view: InventoryState;
   declare language: Language;
-  private declare selected: string;
   private declare error: 'invalidName' | 'invalidQuantity' | 'invalid_inventory_unit' | 'invalid_shopping_priority' | 'invalid_shopping_note' | null;
-  private declare extraUnit: ShoppingInputUnit;
-  private declare extraPriority: ShoppingPriority;
-  private declare extraNote: string;
+  private declare extraDrafts: ReadonlyMap<string, ExtraDraft>;
   private declare sessionDraft: readonly SessionDraft[];
   private declare sessionStoreDraft: string;
   private declare sessionError: string | null;
-  private extraRevision = 0;
-  private extraSubmission: {scope: string; form: HTMLFormElement; revision: number; fingerprint: string} | null = null;
+  private extraSubmission: {scope: string; target: string; draft: ExtraDraft} | null = null;
 
   constructor() {
     super();
-    this.selected = '';
     this.error = null;
-    this.extraUnit = 'piece';
-    this.extraPriority = 'normal';
-    this.extraNote = '';
+    this.extraDrafts = new Map();
     this.sessionDraft = [];
     this.sessionStoreDraft = '';
     this.sessionError = null;
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    const previous = changed.get('view');
+    if (previous === undefined) return;
+    if (previous.scope.key !== this.view.scope.key || this.view.accessDenied) {
+      this.extraDrafts = new Map();
+      this.extraSubmission = null;
+      this.sessionDraft = [];
+      this.sessionStoreDraft = '';
+      this.sessionError = null;
+      return;
+    }
+    const target = previous.requestList?.id ?? (previous.listCatalog === undefined ? '' : null);
+    const form = this.renderRoot.querySelector<HTMLFormElement>('#shopping-extra-form');
+    if (target !== null && form) {
+      const current = this.extraDrafts.get(target) ?? EMPTY_EXTRA;
+      const text = this.extraText(form, current);
+      if (text.name !== current.name || text.quantity !== current.quantity) this.setExtra(target, text);
+    }
+    if (previous?.requestList?.id !== this.view.requestList?.id) this.error = null;
+    this.finishExtra(previous.result, target, form);
+  }
+
+  private finishExtra(previous: InventoryState['result'], renderedTarget: string | null, form: HTMLFormElement | null): void {
+    const {result} = this.view;
+    const extraResult = (result?.kind === 'rejected' ? result.command.action : result?.shoppingAction) === 'shopping.add-extra';
+    if (extraResult && result !== previous) {
+      const submitted = this.extraSubmission;
+      this.extraSubmission = null;
+      // Capture live edits before comparing the submitted draft. The form may
+      // have been remounted while the same draft was waiting for its receipt.
+      if (result?.kind === 'committed' && submitted !== null && submitted.scope === this.view.scope.key
+          && (result.requestedListId ?? '') === submitted.target
+          && submitted.draft === this.extraDrafts.get(submitted.target)) {
+        // The controls may contain submitted values before Lit has rendered the draft.
+        if (renderedTarget === submitted.target) {
+          form?.reset();
+          this.error = null;
+        }
+        const remaining = new Map(this.extraDrafts);
+        remaining.delete(submitted.target);
+        this.extraDrafts = remaining;
+      }
+    }
   }
 
   protected updated(changed: PropertyValues<this>): void {
@@ -102,23 +155,6 @@ export class DomusShoppingList extends LitElement {
       this.sessionStoreDraft = '';
       this.sessionError = null;
     }
-    const extraResult = (result?.kind === 'rejected' ? result.command.action : result?.shoppingAction) === 'shopping.add-extra';
-    if (extraResult && result !== previous?.result) {
-      const submitted = this.extraSubmission;
-      this.extraSubmission = null;
-      const form = this.renderRoot.querySelector<HTMLFormElement>('#shopping-extra-form');
-      // Recovering another operation must not erase a new draft, even if its text happens to match.
-      if (result?.kind === 'committed' && submitted !== null && submitted.scope === this.view.scope.key
-          && submitted.form === form && submitted.revision === this.extraRevision
-          && submitted.fingerprint === this.extraFingerprint(form)) {
-        this.selected = '';
-        this.extraPriority = 'normal';
-        this.extraUnit = 'piece';
-        this.extraNote = '';
-        this.error = null;
-        form.reset();
-      }
-    }
   }
 
   private noteInsertion(event: InputEvent, blocked: boolean): void {
@@ -129,12 +165,15 @@ export class DomusShoppingList extends LitElement {
     catch {event.preventDefault(); this.error = 'invalid_shopping_note';}
   }
 
-  private extraFingerprint(form: HTMLFormElement): string {
-    // Successful FormData entries disappear while a request disables its controls.
-    // Ownership tracks entered values, independently of that temporary disabled state.
-    return JSON.stringify([this.selected, this.extraUnit, this.extraPriority, this.extraNote,
-      form.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')?.value ?? null,
-      form.querySelector<HTMLInputElement>('input[name="quantity"]')!.value]);
+  private setExtra(target: string, patch: Partial<ExtraDraft>): ExtraDraft {
+    const updated = {...(this.extraDrafts.get(target) ?? EMPTY_EXTRA), ...patch};
+    this.extraDrafts = new Map(this.extraDrafts).set(target, updated);
+    return updated;
+  }
+
+  private extraText(form: HTMLFormElement, fallback: ExtraDraft): Pick<ExtraDraft, 'name' | 'quantity'> {
+    return {name:form.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('vyp-ha-field[name="name"]')?.value ?? fallback.name,
+      quantity:form.querySelector<HTMLInputElement>('input[name="quantity"]')!.value};
   }
 
   private text(key: InventoryMessage): string {return inventoryMessage(key, this.language);}
@@ -153,74 +192,98 @@ export class DomusShoppingList extends LitElement {
       @ha-press-request=${typeof detail === 'function' ? detail : detail ? () => this.intent(detail) : nothing}></vyp-ha-button>`;
   }
 
-  private extraForm(blocked: boolean) {
+  private extraTarget(blocked: boolean) {
+    const {listCatalog, requestList, busy} = this.view;
+    if (!listCatalog) return nothing;
+    return html`<vyp-ha-select id="shopping-request-list" .value=${requestList?.id ?? null}
+      ?disabled=${shoppingSelectorDisabled(busy, blocked)} aria-busy=${busy}
+      .state=${selectState({label:this.text('shoppingRequestList'), clearable:false,
+        placeholder:this.text('shoppingChooseList'), options:shoppingListOptions(listCatalog, requestList, this.language)})}
+      @ha-select-request=${(event: SelectValueEvent) => {
+        const value = selectValueDetail(event.detail).value;
+        if (!busy && !blocked && typeof value === 'string') this.intent({type:'select-request-list', listId:value});
+      }}></vyp-ha-select>`;
+  }
+
+  private extraForm(target: string, blocked: boolean) {
     const products = this.view.report!.products;
-    const product = products.find(item => item.id === this.selected);
-    const scale = product?.unit ?? this.extraUnit;
+    const draft = this.extraDrafts.get(target) ?? EMPTY_EXTRA;
+    const product = draft.product;
+    const choices = product && !products.some(item => item.id === product.id) ? [...products, product] : products;
+    const scale = product?.unit ?? draft.unit;
     const error = this.error;
-    return html`<form id="shopping-extra-form" novalidate @input=${() => {this.extraRevision++;}}
+    return html`<form id="shopping-extra-form" novalidate @input=${(event: InputEvent) => {
+      if (!blocked) this.setExtra(target, this.extraText(event.currentTarget as HTMLFormElement, draft));
+    }}
       @submit=${(event: SubmitEvent) => {
       event.preventDefault();
       if (blocked) return;
-      const fields = new FormData(event.currentTarget as HTMLFormElement);
-      const amount = shoppingQuantity(String(fields.get('quantity')), scale);
+      const form = event.currentTarget as HTMLFormElement;
+      const current = this.setExtra(target, this.extraText(form, draft));
+      const amount = shoppingQuantity(current.quantity, scale);
       if (amount === null) {
         this.error = 'invalidQuantity';
         this.renderRoot.querySelector<HTMLInputElement>('#shopping-extra-form input[name="quantity"]')?.focus();
         return;
       }
       let name: string | null = null;
-      if (product === undefined) {
-        try {name = taskText(fields.get('name'), 160, true);}
-        catch {this.error = 'invalidName'; return;}
+      if (product === null) {
+        try {name = taskText(current.name, 160, true);}
+        catch {
+          this.error = 'invalidName';
+          this.renderRoot.querySelector<HTMLElement>('vyp-ha-field[name="name"]')?.focus();
+          return;
+        }
       }
       let note: string;
-      try {note = shoppingNote(this.extraNote);}
+      try {note = shoppingNote(current.note);}
       catch {
         this.error = 'invalid_shopping_note';
         this.renderRoot.querySelector<HTMLElement>('#shopping-extra-note')?.focus();
         return;
       }
       this.error = null;
-      const form = event.currentTarget as HTMLFormElement;
-      this.extraSubmission = {scope:this.view.scope.key, form, revision:this.extraRevision,
-        fingerprint:this.extraFingerprint(form)};
+      this.extraSubmission = {scope:this.view.scope.key, target, draft:current};
       this.intent({type:'submit', command:{action:'shopping.add-extra', product_id:product?.id ?? null, name,
         quantity:amount.quantity, base_unit:amount.unit, note,
-        priority:this.extraPriority}});
+        priority:current.priority, ...(target === '' ? {} : {list_id:target})}});
     }}>
-      <label>${this.text('extraItem')}<select .value=${this.selected} ?disabled=${blocked}
-        @change=${(event: Event) => {this.selected = (event.target as HTMLSelectElement).value; this.error = null; this.extraRevision++;}}>
+      <label>${this.text('extraItem')}<select .value=${product?.id ?? ''} ?disabled=${blocked}
+        @change=${(event: Event) => {
+          const value = (event.target as HTMLSelectElement).value;
+          this.setExtra(target, {product:choices.find(item => item.id === value) ?? null});
+          this.error = null;
+        }}>
         <option value="">${this.text('freeItem')}</option>
-        ${products.map(item => html`<option value=${item.id}>${item.name}</option>`)}
+        ${choices.map(item => html`<option value=${item.id}>${item.name}</option>`)}
       </select></label>
-      ${product === undefined ? html`<vyp-ha-field name="name" ?disabled=${blocked}
+      ${product === null ? html`<vyp-ha-field name="name" .value=${draft.name} ?disabled=${blocked}
         .state=${textFieldState({label:this.text('extraName'), required:true,
           requiredMessage:this.text('invalidName'), error:error === 'invalidName' ? this.text('invalidName') : ''})}
         @ha-value-request=${(event: FieldValueEvent) => {
           if (blocked && event.detail.reason !== 'reset') return;
           (event.currentTarget as HTMLElementTagNameMap['vyp-ha-field']).value = event.detail.value;
+          this.setExtra(target, {name:event.detail.value});
           if (this.error === 'invalidName') this.error = null;
-          this.extraRevision++;
         }}></vyp-ha-field>` : nothing}
-      ${product === undefined ? html`<vyp-ha-select id="shopping-extra-unit" .name=${'input_unit'}
-        .value=${this.extraUnit} .defaultValue=${'piece'} ?disabled=${blocked}
+      ${product === null ? html`<vyp-ha-select id="shopping-extra-unit" .name=${'input_unit'}
+        .value=${draft.unit} .defaultValue=${'piece'} ?disabled=${blocked}
         .state=${selectState({label:this.text('shoppingInputUnit'), clearable:false,
           options:SHOPPING_INPUT_UNITS.map(value => ({value,label:this.text(value)})),
           error:error === 'invalid_inventory_unit' ? this.text('invalid_inventory_unit') : ''})}
         @ha-select-request=${(event: SelectValueEvent) => {
           if (blocked) return;
-          try {this.extraUnit = shoppingInputUnit(selectValueDetail(event.detail).value);}
+          try {this.setExtra(target, {unit:shoppingInputUnit(selectValueDetail(event.detail).value)});}
           catch {this.error = 'invalid_inventory_unit'; return;}
-          this.extraRevision++;
           this.error = null;
         }}></vyp-ha-select>` : html`<p>${this.text('unit')} · ${this.text(product.unit)}. ${this.text('fixedShoppingUnit')}</p>`}
       <label>${this.text('extraQuantity')} · ${this.text(scale)}
         <input name="quantity" inputmode=${scale === 'piece' ? 'numeric' : 'decimal'} maxlength="22" ?disabled=${blocked}
+          .value=${draft.quantity}
           aria-invalid=${error === 'invalidQuantity'} aria-describedby="shopping-extra-quantity-help shopping-extra-error">
       </label>
       <p id="shopping-extra-quantity-help">${this.text('shoppingAmountHelp')}</p>
-      <vyp-ha-textarea id="shopping-extra-note" .name=${'note'} .value=${this.extraNote} .defaultValue=${''}
+      <vyp-ha-textarea id="shopping-extra-note" .name=${'note'} .value=${draft.note} .defaultValue=${''}
         ?disabled=${blocked} .state=${textAreaState({label:this.text('extraNoteOptional'),
           description:this.text('extraNoteHelp'), maxLength:MAX_SHOPPING_NOTE_CODEPOINTS,
           tooLongMessage:this.text('invalid_shopping_note'), error:error === 'invalid_shopping_note' ? this.text(error) : ''})}
@@ -228,24 +291,24 @@ export class DomusShoppingList extends LitElement {
         @input=${(event: InputEvent) => this.noteInsertion(event, blocked)}
         @ha-value-request=${(event: TextAreaValueEvent) => {
           if (blocked) return;
-          try {this.extraNote = shoppingNoteCharacters(textAreaValueDetail(event.detail).value);}
+          let note: string;
+          try {note = shoppingNoteCharacters(textAreaValueDetail(event.detail).value);}
           catch {this.error = 'invalid_shopping_note'; return;}
-          this.extraRevision++;
+          this.setExtra(target, {note});
           // Reveal the domain error before blur can shift the touch submit target.
           try {
-            shoppingNote(this.extraNote);
+            shoppingNote(note);
             if (this.error === 'invalid_shopping_note') this.error = null;
           } catch {this.error = 'invalid_shopping_note';}
         }}></vyp-ha-textarea>
-      <vyp-ha-select id="shopping-extra-priority" .name=${'priority'} .value=${this.extraPriority} .defaultValue=${'normal'}
+      <vyp-ha-select id="shopping-extra-priority" .name=${'priority'} .value=${draft.priority} .defaultValue=${'normal'}
         ?disabled=${blocked} .state=${selectState({label:this.text('extraPriority'), clearable:false,
           options:SHOPPING_PRIORITIES.map(value => ({value,label:this.text(PRIORITY_LABELS[value])})),
           error:error === 'invalid_shopping_priority' ? this.text(error) : ''})}
         @ha-select-request=${(event: SelectValueEvent) => {
           if (blocked) return;
-          try {this.extraPriority = shoppingPriority(selectValueDetail(event.detail).value);}
+          try {this.setExtra(target, {priority:shoppingPriority(selectValueDetail(event.detail).value)});}
           catch {this.error = 'invalid_shopping_priority'; return;}
-          this.extraRevision++;
           if (this.error === 'invalid_shopping_priority') this.error = null;
         }}></vyp-ha-select>
       <span id="shopping-extra-error" role="alert">${error === null || error === 'invalidName' || error === 'invalid_inventory_unit'
@@ -370,15 +433,20 @@ export class DomusShoppingList extends LitElement {
   }
 
   protected render() {
-    const {report, shoppingList, shoppingSources, pending, scope} = this.view;
+    const {report, shoppingList, shoppingSources, pending, scope, requestList, listCatalog, selectedList, selectedListId} = this.view;
     const busy = this.view.busy || this.view.retainedReport != null;
     const blocked = busy || pending || scope.readOnly;
     const mayClear = report!.mayShop && !scope.readOnly;
+    const unavailable = selectedListId != null && selectedList == null;
+    const target = requestList?.id ?? (listCatalog === undefined ? '' : null);
     return html`<section aria-labelledby="shopping-list-title">
-      <h4 id="shopping-list-title" tabindex="-1">${this.text('sharedShoppingList')}</h4>
+      <h4 id="shopping-list-title" tabindex="-1">${selectedList?.label ?? this.text('sharedShoppingList')}</h4>
       ${this.view.shoppingFocus?.found === false ? html`<p role="status">${this.text('shoppingSelectionMissing')}</p>` : nothing}
-      ${shoppingList == null ? this.button('showShoppingList', busy, {type:'shopping-list'}) : html`
-        ${report!.mayRequest && !scope.readOnly ? this.extraForm(blocked) : nothing}
+      ${report!.mayRequest && !scope.readOnly ? this.extraTarget(this.view.retainedReport != null) : nothing}
+      ${unavailable ? (busy ? nothing : html`<p role="status">${this.text('shopping_list_missing')}</p>`) :
+      shoppingList == null ? this.button('showShoppingList', busy, {type:'shopping-list'}) : html`
+        ${report!.mayRequest && !scope.readOnly && target !== null
+          ? keyed(JSON.stringify([scope.key, target]), this.extraForm(target, blocked)) : nothing}
         ${shoppingList.items.length === 0 ? html`<p>${this.text('emptyShoppingList')}</p>`
           : html`<ol>${shoppingList.items.map(item => this.item(item, mayClear, blocked))}</ol>`}
         ${shoppingList.cursor === null ? nothing : this.button('moreShoppingList', busy, {type:'more-shopping-list'})}

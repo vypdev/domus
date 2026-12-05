@@ -235,6 +235,11 @@ function fixture(deployment: 'native' | 'standalone' = 'standalone', locale = 'e
         received:'0',remaining:'2',pending_stock:'0',cancelled:'0',revision:'1',member_id:'member',author_alias:null,created_at:'100'};
       raw = JSON.stringify({session,items:[item,{...item,purchase_id:'b',name:'Bread'}]});
     }
+    else if (route.startsWith('inventory/shopping-lists?') || route === 'inventory/shopping-lists/default') {
+      const current = {list_id:'default',label:'General',created_at:'0',revision:'1',is_default:true};
+      raw = JSON.stringify(route.startsWith('inventory/shopping-lists?')
+        ? {default:current,lists:[current],can_manage:true,next_cursor:null} : current);
+    }
     else if (route.startsWith('inventory/shopping-list/product/sources/annotated?')) raw = JSON.stringify({
       item:{product_id:'product',extra_id:null,name:'Salt',base_unit:'gram',pantry:'0',
         tasks:'0',manual:'0',total:'0',attribution:null},
@@ -1026,6 +1031,37 @@ test('a member replacement retires unsent Shopping text without changing unrelat
   const currentList = currentShopping.shadowRoot!.querySelector('domus-shopping-list')!; await currentList.updateComplete;
   expect(currentList.shadowRoot!.querySelector('vyp-ha-textarea')!.value).toBe('');
   expect(f.values.get('fixture.unrelated')).toBe('keep'); expect(f.values.has(INVENTORY_JOURNAL_KEY)).toBe(false);
+});
+
+test('list navigation intents reach the current household catalog and independent request target', async () => {
+  const f = fixture(); f.phase('active'); f.page.location.href += '#shopping';
+  const source = f.fetch.getMockImplementation()!;
+  const general = {list_id:'default',label:'General',created_at:'0',revision:'1',is_default:true};
+  const camping = {...general,list_id:'camp',label:'Camping',is_default:false};
+  f.fetch.mockImplementation(async (path,init) => {
+    let response: unknown;
+    if (path.includes('/inventory/shopping-lists?')) {
+      response = path.includes('cursor=')
+        ? {default:general,lists:[camping],can_manage:true,next_cursor:null}
+        : {default:general,lists:[general],can_manage:true,next_cursor:'next-lists'};
+    } else if (path.endsWith('/inventory/shopping-lists/camp')) response = camping;
+    else return source(path,init);
+    const reply = new Response(JSON.stringify(response),{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+    Object.defineProperty(reply,'url',{value:corpus.standalone.endpoint.origin+path});
+    return reply;
+  });
+  const {app} = await f.open();
+  const intent = (detail:unknown) => app.dispatchEvent(new CustomEvent('domus-inventory-intent',{detail,bubbles:true,composed:true}));
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({busy:false,listCatalog:{cursor:'next-lists'}}));
+  intent({type:'next-list-page'});
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({busy:false,earlierListPage:true,listCatalog:{lists:[{id:'camp'}]}}));
+  intent({type:'select-shopping-view',listId:'camp'});
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({busy:false,selectedList:{id:'camp'},requestList:{id:'default'}}));
+  intent({type:'select-request-list',listId:'camp'});
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({busy:false,requestList:{id:'camp'}}));
+  intent({type:'previous-list-page'});
+  await vi.waitFor(() => expect(app.inventory).toMatchObject({busy:false,earlierListPage:false,selectedList:{id:'camp'},requestList:{id:'camp'}}));
+  expect(f.fetch.mock.calls.some(([path]) => path.includes('/shopping-list/annotated?limit=25&list_id=camp'))).toBe(true);
 });
 
 test('workspace fragments preserve the mounted administration and stop after disposal', async () => {
