@@ -666,6 +666,28 @@ runs. Existing tasks and history remain. Saving a later manual draft does not
 hide the enabled daily rule or change its grant. Re-enabling uses a newly reviewed
 future time and does not resume a cancelled queue.
 
+### Task sequences
+
+Open **Household**, find **Automation sequences**, and choose **Show sequences**.
+Choose a Manual or Daily trigger and add task or wait steps in the order you want
+them to run. Use **Move up** and **Move down** to reorder them. A wait uses whole
+seconds. For example, enter 7,200 for a two-hour wait. **Preview** checks the
+condition with current household data. The worker checks it again when the run
+starts and keeps that decision for the rest of the run.
+
+**Save draft** keeps the plan inactive. Open the saved revision and choose
+**Enable revision** to grant it permission. For a Daily sequence, review the
+first scheduled time. Run a Manual sequence with **Run sequence**.
+
+**Run history** shows the pinned revision, the saved wait deadline and each
+settled step. **Stop run** stops later work and keeps the tasks already created.
+Replacing or disabling an enabled revision stops its pending runs. To recover
+an uncertain request, choose **Check original request**. Domus offers to resend
+the same request after it confirms the original is absent.
+
+The [task sequence specification](../specs/automation-task-sequences.md) describes
+the limits, saved timing and execution permissions.
+
 ## Channels and privacy
 
 Stable is production; Edge is experimental and has separate data, credentials and HA identities.

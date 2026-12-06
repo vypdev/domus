@@ -22,6 +22,7 @@ from domus.entrypoints.administration_http import (
 )
 from domus.entrypoints.automation_http import create_automation_router
 from domus.entrypoints.automation_scheduled_http import create_daily_automation_router
+from domus.entrypoints.automation_sequence_http import create_automation_sequence_router
 from domus.entrypoints.bounded_http import BoundedHTTP
 from domus.entrypoints.entry_context import CONTEXT_HEADER, EntryHTTPContext
 from domus.entrypoints.family_http import create_family_router
@@ -124,9 +125,14 @@ class _NativeBoundary(BoundedHTTP):
                     r"(?:runs|daily(?:/runs)?)",
                     scope["path"],
                 )
+                or re.fullmatch(
+                    r"/api/v1/automation/sequences/[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}/runs",
+                    scope["path"],
+                )
                 or scope["path"]
                 in (
                     "/api/v1/automation/drafts",
+                    "/api/v1/automation/sequences",
                     "/api/v1/automation/schedule-preview",
                     "/api/v1/family",
                     "/api/v1/family/allocation",
@@ -273,6 +279,9 @@ def create_native_app(
         app.include_router(create_reward_router(task_context, security=Depends(security)))
         app.include_router(create_inventory_router(task_context, security=Depends(security)))
         app.include_router(create_automation_router(task_context, security=Depends(security)))
+        app.include_router(
+            create_automation_sequence_router(task_context, security=Depends(security))
+        )
         app.include_router(create_daily_automation_router(task_context, security=Depends(security)))
         app.include_router(create_family_router(task_context, security=Depends(security)))
     if administration_context is not None:

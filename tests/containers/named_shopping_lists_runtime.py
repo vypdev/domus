@@ -57,7 +57,7 @@ def exercise(source_directory, version):
         store.initialize(require_existing=True)
         default = default_shopping_list_id(installation, home)
         with closing(sqlite3.connect(path)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+            assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
             assert (
                 db.execute("SELECT * FROM receipts ORDER BY operation_id").fetchall()
                 == old_receipts
@@ -100,7 +100,7 @@ def exercise(source_directory, version):
         json.dumps(
             {
                 "inputSchema": version,
-                "outputSchema": 41,
+                "outputSchema": 42,
                 "oldReceipts": len(old_receipts),
                 "oldExtras": len(old_extras),
                 "aggregateAndExactOwnership": True,

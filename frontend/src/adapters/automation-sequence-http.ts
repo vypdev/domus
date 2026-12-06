@@ -1,0 +1,223 @@
+import {isDailyTime} from '../application/automation-schedule-preview';
+import {SEQUENCE_STATUSES} from '../application/automation-sequences';
+import type {SequenceDraft, SequencePlan, SequenceRequest, SequenceResult, SequenceRule,
+  SequenceRun, SequenceRunDetail, SequenceServer, SequenceStep, SequenceWrite} from '../application/automation-sequences';
+import type {DraftScope} from '../application/automation-drafts';
+import {revisionValue} from '../domain/administration';
+import {taskText} from '../domain/tasks';
+import {draftCondition} from './automation-condition-values';
+import {dailyTime} from './automation-daily-values';
+import {BoundedHTTP, readFailure} from './http-transport';
+import type {FetchTransport} from './http-transport';
+import {csrf, failure} from './http-values';
+import type {EntryEndpoint} from './http-values';
+import {administrationJSON, boolean, check, choice, fields, identifier, integer, responseRevision, text, wireJSON} from './json-values';
+
+const BASE = 'automation/sequences';
+const PAGE = 25;
+
+export function sequencePlan(value: unknown): SequencePlan {
+  const row = fields(value, ['version', 'trigger', 'condition', 'steps'], []);
+  check(row.version === 3 && Array.isArray(row.steps) && row.steps.length > 0 && row.steps.length <= 63);
+  const trigger = fields(row.trigger, ['kind'], ['time']);
+  const kind = choice(trigger.kind, ['manual', 'daily'] as const);
+  check(kind === 'manual' ? !Object.hasOwn(trigger, 'time') : isDailyTime(trigger.time));
+  const steps: SequenceStep[] = row.steps.map(value => {
+    const step = fields(value, ['kind'], ['title', 'seconds']);
+    const kind = choice(step.kind, ['task.create', 'wait'] as const);
+    if (kind === 'task.create') return {kind, title: taskText(fields(step, ['kind', 'title'], []).title, 160, true)};
+    const seconds = fields(step, ['kind', 'seconds'], []).seconds;
+    check(typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= 0 && seconds <= 2_592_000);
+    return {kind, seconds};
+  });
+  check(steps.filter(step => step.kind === 'task.create').length <= 32);
+  return {version: 3, trigger: kind === 'daily' ? {kind, time: text(trigger.time, 5)} : {kind},
+    condition: draftCondition(row.condition, steps.length + 1), steps};
+}
+
+function draft(value: unknown): SequenceDraft {
+  const row = fields(value, ['rule_id', 'revision', 'title', 'steps'], ['plan']);
+  const steps = integer(row.steps, 1);
+  check(steps <= 63);
+  return {id: identifier(row.rule_id), revision: revisionValue(row.revision),
+    title: row.title === null ? null : taskText(row.title, 160, true), stepCount: steps};
+}
+
+function rule(value: unknown, id: string): SequenceRule {
+  const row = fields(value, ['draft', 'control', 'active_trigger', 'approved_next', 'proposed_next',
+    'adoption_next', 'may_grant_tasks'], []);
+  const saved = draft(row.draft);
+  check(saved.id === id);
+  const plan = sequencePlan(wireJSON(text(fields(row.draft, ['rule_id', 'revision', 'title', 'steps', 'plan'], []).plan, 65_536)));
+  check(plan.steps.length === saved.stepCount);
+  const active = row.active_trigger === null ? null : choice(row.active_trigger, ['manual', 'daily'] as const);
+  const next = row.approved_next === null ? null : dailyTime(row.approved_next);
+  const proposed = row.proposed_next === null ? null : dailyTime(row.proposed_next);
+  const adoption = row.adoption_next === null ? null : dailyTime(row.adoption_next);
+  const control = row.control === null ? null : fields(row.control, ['rule_revision', 'control_revision', 'enabled'], []);
+  check((active === 'daily') === (next !== null) && (adoption === null || active === 'daily')
+    && (proposed === null || plan.trigger.kind === 'daily'));
+  check((active !== null) === (control?.enabled === true));
+  return {draft: saved, plan, active, approved: next, proposed, adoption, mayGrantTasks: boolean(row.may_grant_tasks),
+    control: control === null ? null : {revision: revisionValue(control.control_revision),
+      ruleRevision: revisionValue(control.rule_revision), enabled: boolean(control.enabled)}};
+}
+
+const RUN = ['rule_id', 'rule_revision', 'run_id', 'revision', 'status', 'admitted_at', 'wait_until_ms', 'settled_steps', 'total_steps'] as const;
+const DETAIL = ['plan', 'planned', 'condition_matched', 'results', 'available_tasks'] as const;
+
+function summary(value: unknown): SequenceRun {
+  const row = fields(value, RUN, DETAIL);
+  const total = integer(row.total_steps, 1), settled = integer(row.settled_steps, 0);
+  const status = choice(row.status, SEQUENCE_STATUSES);
+  const deadline = row.wait_until_ms === null ? null : integer(row.wait_until_ms, 0);
+  check(total <= 63 && settled <= total && (status !== 'waiting' || deadline !== null));
+  return {id: identifier(row.run_id), ruleId: identifier(row.rule_id), ruleRevision: revisionValue(row.rule_revision),
+    revision: revisionValue(row.revision), status, admittedAt: integer(row.admitted_at, 0), deadline, settled, total};
+}
+
+function stepResult(value: unknown): SequenceResult {
+  const row = fields(value, ['index', 'completed_at', 'task_operation_id', 'task_occurrence_id', 'deadline_ms'], []);
+  const taskOperationId = row.task_operation_id === null ? null : identifier(row.task_operation_id);
+  const taskOccurrenceId = row.task_occurrence_id === null ? null : identifier(row.task_occurrence_id);
+  const deadline = row.deadline_ms === null ? null : integer(row.deadline_ms, 0);
+  const completedAt = integer(row.completed_at, 0);
+  check(deadline === null ? taskOperationId !== null && taskOccurrenceId !== null
+    : taskOccurrenceId === null && taskOperationId === null && deadline <= completedAt);
+  return {index: integer(row.index, 0), completedAt, taskOperationId, taskOccurrenceId, deadline};
+}
+
+function run(value: unknown, id: string): SequenceRunDetail {
+  const row = fields(value, [...RUN, ...DETAIL], []);
+  const result = summary(value);
+  const plan = sequencePlan(wireJSON(text(row.plan, 65_536)));
+  check(result.id === id && result.total === plan.steps.length
+    && Array.isArray(row.results) && row.results.length === result.settled);
+  const results = row.results.map(stepResult);
+  check(results.every((step, index) => step.index === index
+    && (step.deadline !== null) === (plan.steps[index].kind === 'wait')));
+  const planned = row.planned === null ? null : dailyTime(row.planned);
+  check((planned !== null) === (plan.trigger.kind === 'daily'));
+  check(Array.isArray(row.available_tasks) && row.available_tasks.length <= results.length);
+  const availableTasks = row.available_tasks.map(identifier);
+  check(availableTasks.every(id => results.some(step => step.taskOccurrenceId === id)));
+  return {...result, plan, results, planned, availableTasks,
+    matched: row.condition_matched === null ? null : boolean(row.condition_matched)};
+}
+
+function page<T>(value: unknown, field: 'drafts' | 'runs', read: (item: unknown) => T) {
+  const row = fields(value, [field, 'next_cursor'], []);
+  const rows = row[field];
+  check(Array.isArray(rows) && rows.length <= PAGE);
+  return {items: rows.map(read), next: row.next_cursor === null ? null : text(row.next_cursor, 1024)};
+}
+
+function query(cursor: string | null): string {
+  return '?limit=' + PAGE + (cursor === null ? '' : '&cursor=' + encodeURIComponent(cursor));
+}
+
+function receipt(value: unknown, request: SequenceRequest, scope: DraftScope): SequenceWrite {
+  const row = fields(value, ['state', 'archived_by', 'operation_id', 'created_at', 'result', 'message', 'action_required'], []);
+  const kind = choice(row.state, ['committed', 'historical'] as const);
+  if (kind === 'historical' || row.archived_by !== null) identifier(row.archived_by);
+  integer(row.created_at, 0);
+  const fact = fields(row.result, ['member_id', 'requires_task_permission'],
+    ['rule_id', 'run_id', 'revision', 'admitted', 'rule_revision', 'control_revision', 'enabled', 'status']);
+  check(fact.member_id === scope.memberId);
+  boolean(fact.requires_task_permission);
+  const id = fact.rule_id === undefined ? null : identifier(fact.rule_id);
+  const runId = fact.run_id === undefined ? null : identifier(fact.run_id);
+  const body = wireJSON(request.body) as Record<string, unknown>;
+  if (request.action === 'admit') {
+    const admitted = fields(administrationJSON(text(fact.admitted, 65_536)),
+      ['version', 'binding', 'run_id', 'admitted_at', 'admitted_by', 'admission_actor', 'admission_key',
+        'planned', 'plan', 'index', 'condition_matched', 'wait_until_ms', 'halt_reason', 'status', 'results', 'revision'], []);
+    const binding = fields(admitted.binding,
+      ['installation_id', 'channel', 'household_id', 'rule_id', 'rule_revision', 'control_revision', 'grant_id'], []);
+    check(runId === admitted.run_id && runId !== null && admitted.admission_key === request.key
+      && admitted.admitted_by === scope.memberId && binding.rule_id === request.target
+      && admitted.admission_actor === scope.context.subject && admitted.status === 'queued'
+      && integer(admitted.version, 1) === 1 && integer(admitted.index, 0) === 0
+      && admitted.wait_until_ms === null && admitted.halt_reason === null && admitted.condition_matched === null
+      && Array.isArray(admitted.results) && admitted.results.length === 0
+      && responseRevision(binding.rule_revision) === body.revision
+      && responseRevision(binding.control_revision) === body.expected_control_revision
+      && binding.installation_id === scope.context.installationId && binding.channel === scope.context.channel);
+  } else if (request.action === 'stop' || request.action === 'retry') {
+    check(runId === request.target);
+    revisionValue(fact.revision);
+    choice(fact.status, SEQUENCE_STATUSES);
+  } else {
+    check(id !== null && (request.target === null || id === request.target));
+    if (request.action === 'save') {
+      check(BigInt(revisionValue(fact.revision)) === BigInt(String(body.expected_revision)) + 1n);
+    } else {
+      check(revisionValue(fact.rule_revision) === body.revision && fact.enabled === (request.action !== 'disable'));
+      const increment = request.action === 'adopt' ? 0n : 1n;
+      check(BigInt(revisionValue(fact.control_revision)) === BigInt(String(body.expected_control_revision)) + increment);
+    }
+  }
+  return {kind, operationId: identifier(row.operation_id), ruleId: id, runId};
+}
+
+function route(request: SequenceRequest): string {
+  if (request.action === 'save') return BASE;
+  const target = identifier(request.target);
+  return request.action === 'stop' || request.action === 'retry'
+    ? BASE + '/runs/' + target + '/' + request.action : BASE + '/' + target + '/commands/' + request.action;
+}
+
+export class HttpAutomationSequences implements SequenceServer {
+  private readonly network: BoundedHTTP;
+  constructor(target: EntryEndpoint, transport: FetchTransport) {this.network = new BoundedHTTP(target, transport);}
+  drafts(scope: DraftScope, cursor: string | null) {
+    return this.network.owned(async signal => page(await this.network.get(BASE + query(cursor), scope.context, signal), 'drafts', draft));
+  }
+  rule(scope: DraftScope, id: string) {
+    return this.network.owned(async signal => rule(await this.network.get(BASE + '/' + identifier(id), scope.context, signal), id));
+  }
+  history(scope: DraftScope, id: string, cursor: string | null) {
+    return this.network.owned(async signal => {
+      const result = page(await this.network.get(BASE + '/' + identifier(id) + '/runs' + query(cursor), scope.context, signal), 'runs', summary);
+      check(result.items.every(item => item.ruleId === id));
+      return result;
+    });
+  }
+  run(scope: DraftScope, id: string) {
+    return this.network.owned(async signal => run(await this.network.get(BASE + '/runs/' + identifier(id), scope.context, signal), id));
+  }
+  preview(scope: DraftScope, plan: SequencePlan) {
+    return this.network.owned(async signal => {
+      const token = csrf(await this.network.get('auth/csrf', scope.context, signal));
+      const reply = await this.network.request(BASE + '/preview', 'POST', scope.context, JSON.stringify(plan), null, token, signal);
+      if (reply.status !== 200) return readFailure(reply.status, reply.value);
+      const result = fields(reply.value, ['matched', 'conditions'], []);
+      check(Array.isArray(result.conditions) && result.conditions.length <= 62);
+      return boolean(result.matched);
+    });
+  }
+  send(scope: DraftScope, request: SequenceRequest) {
+    return this.network.owned<SequenceWrite>(async signal => {
+      const token = csrf(await this.network.get('auth/csrf', scope.context, signal));
+      const reply = await this.network.request(route(request), 'POST', scope.context, request.body, request.key, token, signal);
+      if (reply.status === 200) return receipt(reply.value, request, scope);
+      if (reply.status === 409) {failure(reply.value); return {kind: 'conflict'};}
+      if (reply.status === 404 || reply.status === 422) {failure(reply.value); return {kind: 'rejected'};}
+      return readFailure(reply.status, reply.value);
+    });
+  }
+  original(scope: DraftScope, request: SequenceRequest) {
+    return this.network.owned<SequenceWrite>(async signal => {
+      const action = 'automation.sequence.' + request.action;
+      const reply = await this.network.request(BASE + '/requests/' + action + '/' + identifier(request.key),
+        'GET', scope.context, null, null, null, signal);
+      if (reply.status === 404) {
+        failure(reply.value);
+        check((reply.value as {code: string}).code === 'operation_missing');
+        return {kind: 'missing'};
+      }
+      if (reply.status !== 200) return readFailure(reply.status, reply.value);
+      return receipt(reply.value, request, scope);
+    });
+  }
+}

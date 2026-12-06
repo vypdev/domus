@@ -34,7 +34,7 @@ def test_packaged_location_lifecycle_migrates_restarts_and_restores_real_prior_d
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout) == {
         "source_schema": version,
-        "current_schema": 41,
+        "current_schema": 42,
         "original_columns_preserved": True,
         "populated_archive_refused": True,
         "paired_transfer_receipt_retained": True,

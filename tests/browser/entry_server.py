@@ -392,6 +392,11 @@ class Fixture:
             assert self.runtime.recurrence is not None
             self.runtime.recurrence.start()
             response = JSONResponse({"state": "started", "fixture": True})
+        elif path == "/__fixture__/automation-start" and request.method == "POST":
+            # The browser harness owns the runtime without entering its production lifespan.
+            assert self.runtime.automation_worker is not None
+            self.runtime.automation_worker.start()
+            response = JSONResponse({"state": "started", "fixture": True})
         elif path == "/__fixture__/points-ready" and request.method == "GET":
             response = JSONResponse(self.points_ready())
         elif path == "/__fixture__/operator" and request.method == "POST":

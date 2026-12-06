@@ -457,7 +457,7 @@ def test_genuine_previous_schema_migration_is_atomic_and_preserves_every_origina
     assert path.read_bytes() == before
     store.initialize(require_existing=True)
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (41,)
+        assert db.execute("PRAGMA user_version").fetchone() == (42,)
         for table in tables:
             selected = ",".join('"' + name + '"' for name in columns[table])
             assert sorted(

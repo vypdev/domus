@@ -14,6 +14,7 @@ from domus.application.automation_run_history import AutomationRunHistory
 from domus.application.automation_schedule_preview import AutomationSchedulePreview
 from domus.application.automation_scheduled_control import DailyAutomationControl
 from domus.application.automation_scheduled_history import ScheduledAutomationHistory
+from domus.application.automation_sequences import AutomationSequences
 from domus.application.calendar_commands import CalendarCommands
 from domus.application.calendar_queries import CalendarQueries
 from domus.application.family_queries import FamilyQueries, FamilyWeek
@@ -146,6 +147,7 @@ class TaskHTTPContext:
     automation_schedule: Callable[[], AutomationSchedulePreview]
     daily_automation: DailyAutomationControl
     daily_automation_history: ScheduledAutomationHistory
+    automation_sequences: AutomationSequences
 
 
 def create_task_router(

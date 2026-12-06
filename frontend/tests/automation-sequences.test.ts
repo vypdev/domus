@@ -1,0 +1,545 @@
+import {afterEach, expect, test, vi} from 'vitest';
+import {AutomationSequenceController, sequenceControlBody} from '../src/application/automation-sequences';
+import type {SequencePlan, SequenceRequest, SequenceRule, SequenceRunDetail, SequenceServer, SequenceView} from '../src/application/automation-sequences';
+import {EntryReadError} from '../src/application/ports';
+import {AutomationSequenceJournal, legacyAutomationStorage} from '../src/adapters/automation-sequence-journal';
+import {AUTOMATION_DRAFT_JOURNAL_KEY} from '../src/adapters/automation-draft-journal';
+import {HttpAutomationSequences, sequencePlan} from '../src/adapters/automation-sequence-http';
+import {envelope, failed, one, point, response, scope, settled, target, two, wireError, wireTime} from './automation-daily-fixtures';
+import '../src/presentation/domus-automation-sequences';
+
+const plan: SequencePlan = {version: 3, trigger: {kind: 'manual'}, condition: null,
+  steps: [{kind: 'task.create', title: 'First task'}, {kind: 'wait', seconds: 5}, {kind: 'task.create', title: 'Follow-up'}]};
+const rule: SequenceRule = {draft: {id: 'sequence', revision: two, title: 'First task', stepCount: 3}, plan,
+  active: null, approved: null, proposed: null, adoption: null, control: null, mayGrantTasks: true};
+const empty = {items: [], next: null};
+const save = {type: 'write', action: 'save', target: null,
+  body: JSON.stringify({...plan, rule_id: null, expected_revision: '0'})} as const;
+
+function fixture() {
+  const contents = new Map<string, string>();
+  const storage = {getItem: (key: string) => contents.get(key) ?? null,
+    setItem: (key: string, value: string) => {contents.set(key, value);},
+    removeItem: (key: string) => {contents.delete(key);}};
+  const journal = new AutomationSequenceJournal(storage);
+  const server = {
+    drafts: vi.fn<SequenceServer['drafts']>(() => settled(empty)),
+    rule: vi.fn<SequenceServer['rule']>(() => settled(rule)),
+    history: vi.fn<SequenceServer['history']>(() => settled(empty)),
+    run: vi.fn<SequenceServer['run']>(() => failed()),
+    preview: vi.fn<SequenceServer['preview']>(() => settled(true)),
+    send: vi.fn<SequenceServer['send']>(() => settled({kind: 'committed', operationId: 'original', ruleId: 'sequence', runId: null})),
+    original: vi.fn<SequenceServer['original']>(() => settled({kind: 'missing'})),
+  };
+  const view = vi.fn<(state: SequenceView | null) => void>();
+  const owner = () => new AutomationSequenceController(server, journal, {requestKey: () => 'same-key'}, view);
+  return {server, owner, journal, storage, last: () => view.mock.lastCall?.[0]};
+}
+
+test('one application preserves a lost reply and resends only the confirmed missing original', async () => {
+  const f = fixture();
+  const first = f.owner(); first.bind(scope);
+  f.server.send.mockReturnValueOnce(failed());
+  await first.handle(save);
+  const request = f.journal.open(scope.key);
+  expect(request?.body).toBe(save.body);
+  expect(f.last()).toMatchObject({pending: true, notice: 'uncertain'});
+  const reopened = f.owner(); reopened.bind(scope);
+  await reopened.handle(save); await reopened.handle({type: 'resend'});
+  expect(f.server.send).toHaveBeenCalledOnce();
+  await reopened.handle({type: 'recover'});
+  expect(f.last()).toMatchObject({pending: true, notice: 'missing'});
+  await reopened.handle({type: 'resend'});
+  expect(f.server.send).toHaveBeenLastCalledWith(scope, request);
+  expect(f.last()).toMatchObject({pending: false, notice: 'saved', operationId: 'original'});
+  expect(f.journal.open(scope.key)).toBeNull();
+});
+
+test('journals arbitrate both directions without rewriting a legacy record', async () => {
+  const f = fixture(), controller = f.owner(); controller.bind(scope);
+  const legacy = legacyAutomationStorage(f.storage);
+  legacy.setItem(AUTOMATION_DRAFT_JOURNAL_KEY, 'exact-predecessor-record');
+  await controller.handle(save);
+  expect(f.last()?.notice).toBe('legacy');
+  expect(f.storage.getItem(AUTOMATION_DRAFT_JOURNAL_KEY)).toBe('exact-predecessor-record');
+  expect(f.server.send).not.toHaveBeenCalled();
+  legacy.removeItem(AUTOMATION_DRAFT_JOURNAL_KEY);
+  f.server.send.mockReturnValueOnce(failed());
+  await controller.handle(save);
+  expect(() => legacy.setItem(AUTOMATION_DRAFT_JOURNAL_KEY, 'another')).toThrow();
+  expect(f.journal.open(scope.key)?.key).toBe('same-key');
+});
+
+test('the v3 journal keeps Unicode and nested conditions outside the legacy request envelope', () => {
+  const f = fixture();
+  const title = '🏠'.repeat(160);
+  const input = {...plan, steps: Array.from({length: 32}, () => ({kind: 'task.create', title}))};
+  const body = JSON.stringify({...input, rule_id: null, expected_revision: '0'});
+  const request: SequenceRequest = {action: 'save', target: null, body, scope: scope.key, key: 'original'};
+  f.journal.save(request);
+  expect(f.journal.open(scope.key)).toEqual(request);
+  expect(sequencePlan(input).steps).toHaveLength(32);
+  expect(() => sequencePlan({...input, steps: [...input.steps, input.steps[0]]})).toThrow();
+  expect(() => sequencePlan({...plan, steps: [{kind: 'wait', seconds: 2_592_001}]})).toThrow();
+});
+
+test('HTTP distinguishes an original absence and validates the bounded flat saved plan', async () => {
+  const wireDraft = {rule_id: 'sequence', revision: '2', title: 'First task', steps: 3};
+  const transport = vi.fn(async (route: string) => {
+    if (route.includes('/requests/')) return response(route, wireError('operation_missing'), 404);
+    if (route.endsWith('/sequence')) return response(route, {draft: {...wireDraft, plan: JSON.stringify(plan)},
+      control: null, active_trigger: null, approved_next: null, proposed_next: null,
+      adoption_next: null, may_grant_tasks: true});
+    return response(route, {drafts: [wireDraft], next_cursor: null});
+  });
+  const http = new HttpAutomationSequences(target, transport);
+  expect(await http.drafts(scope, null).result).toEqual({items: [rule.draft], next: null});
+  expect(await http.rule(scope, 'sequence').result).toEqual(rule);
+  expect(await http.original(scope, {action: 'save', target: null, body: save.body,
+    scope: scope.key, key: 'same-key'}).result).toEqual({kind: 'missing'});
+  const schedule = {...rule, active: 'daily' as const, proposed: point(23), adoption: point(24),
+    control: {revision: two, ruleRevision: two, enabled: true}};
+  expect(JSON.parse(sequenceControlBody(schedule, 'adopt')).reviewed_time).toEqual(wireTime(point(24)));
+});
+
+const completed: SequenceRunDetail = {id: 'run', ruleId: 'sequence', ruleRevision: two, revision: two,
+  status: 'completed', admittedAt: 10_000, deadline: null, settled: 3, total: 3, plan, matched: true, planned: null,
+  availableTasks: ['now-present'],
+  results: [
+    {index: 0, completedAt: 10_000, deadline: null, taskOperationId: 'first-operation', taskOccurrenceId: 'now-present'},
+    {index: 1, completedAt: 15_000, deadline: 15_000, taskOperationId: null, taskOccurrenceId: null},
+    {index: 2, completedAt: 15_000, deadline: null, taskOperationId: 'second-operation', taskOccurrenceId: 'archived'},
+  ]};
+
+function wireRun(run = completed) {
+  return {rule_id: run.ruleId, rule_revision: run.ruleRevision, run_id: run.id, revision: run.revision,
+    status: run.status, admitted_at: run.admittedAt, wait_until_ms: run.deadline, settled_steps: run.settled, total_steps: run.total};
+}
+
+function detail(run = completed) {
+  return {...wireRun(run), plan: JSON.stringify(run.plan), planned: null, condition_matched: run.matched,
+    available_tasks: run.availableTasks, results: run.results.map(step => ({
+      index: step.index, completed_at: step.completedAt, deadline_ms: step.deadline,
+      task_operation_id: step.taskOperationId, task_occurrence_id: step.taskOccurrenceId,
+    }))};
+}
+
+function request(action: SequenceRequest['action'], body: unknown, target: string | null = 'sequence'): SequenceRequest {
+  return {action, target, body: JSON.stringify(body), scope: scope.key, key: 'same-key'};
+}
+
+test('HTTP qualifies protected preview, history and best-effort task links with bounded pages', async () => {
+  const token = 'a'.repeat(64), waiting = {...completed, status: 'waiting' as const, deadline: 15_000};
+  const transport = vi.fn(async (route: string, init: RequestInit) => {
+    if (route.endsWith('/csrf')) return response(route, {csrf_token: token});
+    if (route.endsWith('/preview')) {
+      expect(init.method).toBe('POST');
+      expect(init.body).toBe(JSON.stringify(plan));
+      expect((init.headers as Headers).get('X-CSRF-Token')).toBe(token);
+      return response(route, {matched: true, conditions: []});
+    }
+    if (route.endsWith('/runs/run')) return response(route, detail());
+    if (route.includes('/sequence/runs')) return response(route, {runs: [wireRun(waiting)], next_cursor: 'older'});
+    return response(route, {drafts: [], next_cursor: null});
+  });
+  const client = new HttpAutomationSequences(target, transport);
+  expect(await client.run(scope, 'run').result).toEqual(completed);
+  expect(await client.history(scope, 'sequence', 'prior ?').result).toMatchObject({items: [{id: 'run', deadline: 15_000}], next: 'older'});
+  expect(transport.mock.lastCall?.[0]).toContain('&cursor=prior%20%3F');
+  expect(await client.preview(scope, plan).result).toBe(true);
+  await expect(client.history(scope, 'different', null).result).rejects.toMatchObject({code: 'invalid_response'});
+});
+
+test('HTTP writes and historical originals check the exact command and member', async () => {
+  const member_id = scope.memberId, requires_task_permission = false;
+  const control = {revision: two, expected_control_revision: one};
+  const routeForRun = '/automation/sequences/runs/run/stop';
+  const transport = vi.fn(async (route: string, init: RequestInit) => {
+    if (route.endsWith('/csrf')) return response(route, {csrf_token: 'a'.repeat(64)});
+    if (route.endsWith(routeForRun)) return response(route, envelope({member_id, requires_task_permission,
+      run_id: 'run', revision: two, status: 'cancelled'}));
+    if (route.endsWith('/commands/enable')) return response(route, envelope({member_id, requires_task_permission,
+      rule_id: 'sequence', rule_revision: two, control_revision: two, enabled: true}));
+    if (route.endsWith('/commands/disable')) return response(route, wireError('revision_conflict'), 409);
+    if (route.endsWith('/commands/adopt')) return response(route, wireError('invalid_input'), 422);
+    if (route.endsWith('/commands/admit')) {
+      const admission = {version: 1, binding: {installation_id: scope.context.installationId,
+        channel: scope.context.channel, household_id: 'home', rule_id: 'sequence', rule_revision: 2, control_revision: 1, grant_id: 'grant'},
+        run_id: 'run', admitted_at: 10_000, admitted_by: member_id, admission_actor: scope.context.subject,
+        admission_key: 'same-key', planned: null, plan: JSON.stringify(plan), index: 0, condition_matched: null, wait_until_ms: null,
+        halt_reason: null, status: 'queued', results: [], revision: 1};
+      return response(route, envelope({member_id, requires_task_permission, run_id: 'run', admitted: JSON.stringify(admission)}));
+    }
+    expect(init.method).toBe('GET');
+    return response(route, envelope({member_id, requires_task_permission, rule_id: 'sequence', revision: one}, true));
+  });
+  const client = new HttpAutomationSequences(target, transport);
+  expect(await client.send(scope, request('stop', {revision: one}, 'run')).result).toMatchObject({kind: 'committed', runId: 'run'});
+  expect(await client.send(scope, request('enable', control)).result).toMatchObject({kind: 'committed', ruleId: 'sequence'});
+  expect(await client.send(scope, request('disable', control)).result).toEqual({kind: 'conflict'});
+  expect(await client.send(scope, request('adopt', control)).result).toEqual({kind: 'rejected'});
+  expect(await client.send(scope, request('admit', control)).result).toMatchObject({kind: 'committed', runId: 'run'});
+  expect(await client.original(scope, request('save', {...plan, rule_id: null, expected_revision: '0'}, null)).result)
+    .toMatchObject({kind: 'historical', ruleId: 'sequence'});
+  await expect(client.send({...scope, memberId: 'other'}, request('admit', control)).result)
+    .rejects.toMatchObject({code: 'invalid_response'});
+});
+
+test('controller retains a later draft during recovery and clears private state on proof rejection', async () => {
+  const f = fixture(), controller = f.owner(); controller.bind(scope);
+  await controller.handle({type: 'drafts'});
+  await controller.handle({type: 'open', id: rule.draft.id});
+  await controller.handle({type: 'preview', plan});
+  await controller.handle({type: 'history', id: rule.draft.id});
+  expect(f.last()).toMatchObject({rule, preview: true, history: empty});
+  f.server.history.mockReturnValueOnce(settled({items: [completed], next: 'older'}));
+  await controller.handle({type: 'history', id: rule.draft.id});
+  await controller.handle({type: 'more-runs'});
+  expect(f.server.history).toHaveBeenLastCalledWith(scope, rule.draft.id, 'older');
+  f.server.run.mockReturnValueOnce(settled(completed));
+  await controller.handle({type: 'run', id: 'run'});
+  expect(f.last()?.run).toEqual(completed);
+  f.server.send.mockReturnValueOnce(failed());
+  await controller.handle(save);
+  f.server.original.mockReturnValueOnce(settled({kind: 'historical', operationId: 'from-archive', ruleId: 'other', runId: null}));
+  await controller.handle({type: 'recover'});
+  expect(f.last()).toMatchObject({rule, run: completed, notice: 'historical', operationId: 'from-archive'});
+  controller.bind({...scope, readOnly: true});
+  await controller.handle(save);
+  expect(f.server.send).toHaveBeenCalledOnce();
+  f.server.run.mockReturnValueOnce(failed(new EntryReadError('forbidden')));
+  await controller.handle({type: 'run', id: 'run'});
+  expect(f.last()).toMatchObject({rule: null, history: null, run: null, notice: 'denied', operationId: null});
+  controller.bind(null);
+  expect(f.last()).toBeNull();
+});
+
+test('daily control and run writes retain canonical reviewed and retry records', () => {
+  const f = fixture();
+  const body = {revision: two, expected_control_revision: one, reviewed_time: wireTime()};
+  for (const [action, payload, id] of [
+    ['enable', body, 'sequence'], ['adopt', body, 'sequence'],
+    ['enable', {...body, expected_control_revision: '0'}, 'sequence'],
+    ['disable', {...body, reviewed_time: null}, 'sequence'],
+    ['admit', {revision: two, expected_control_revision: two}, 'sequence'],
+    ['stop', {revision: one}, 'run'], ['retry', {revision: two}, 'run'],
+  ] as const) {
+    const saved = request(action, payload, id);
+    f.journal.save(saved);
+    expect(f.journal.open(scope.key)).toEqual(saved);
+    f.journal.clear(saved);
+  }
+  const edited = request('save', {...plan, rule_id: 'sequence', expected_revision: one});
+  f.journal.save(edited);
+  expect(f.journal.open(scope.key)).toEqual(edited);
+  f.journal.clear(edited);
+  expect(() => f.journal.save(request('disable', body))).toThrow();
+});
+
+test('daily pages and protected failures keep timing and access values separate', async () => {
+  const daily: SequencePlan = {...plan, trigger: {kind: 'daily', time: '07:30'}, steps: [{kind: 'wait', seconds: 5}]};
+  const saved = {rule_id: 'sequence', revision: two, title: null, steps: 1, plan: JSON.stringify(daily)};
+  const clock = wireTime();
+  const dailyView = {draft: saved, control: {rule_revision: two, control_revision: two, enabled: true},
+    active_trigger: 'daily', approved_next: clock, proposed_next: clock, adoption_next: clock, may_grant_tasks: false};
+  const run = {...detail(), plan: JSON.stringify(daily), status: 'queued', settled_steps: 0,
+    total_steps: 1, results: [], available_tasks: [], condition_matched: null, planned: clock};
+  const transport = vi.fn(async (route: string) => {
+    if (route.endsWith('/csrf')) return response(route, {csrf_token: 'a'.repeat(64)});
+    if (route.endsWith('/sequence')) return response(route, dailyView);
+    if (route.endsWith('/run')) return response(route, run);
+    if (route.includes('/requests/')) return response(route, wireError('authentication_required'), 401);
+    if (route.endsWith('/preview')) return response(route, wireError('permission_denied'), 403);
+    if (route.endsWith('/commands/adopt')) return response(route, envelope({member_id: scope.memberId,
+      requires_task_permission: false, rule_id: 'sequence', rule_revision: two, control_revision: two, enabled: true}));
+    if (route.endsWith('/commands/disable')) return response(route, envelope({member_id: scope.memberId,
+      requires_task_permission: false, rule_id: 'sequence', rule_revision: two, control_revision: two, enabled: false}));
+    if (route.endsWith('/automation/sequences')) return response(route, envelope({member_id: scope.memberId,
+      requires_task_permission: false, rule_id: 'sequence', revision: two}));
+    return response(route, wireError('permission_denied'), 403);
+  });
+  const http = new HttpAutomationSequences(target, transport);
+  await expect(http.rule(scope, 'sequence').result).resolves.toMatchObject({plan: daily, approved: point(), proposed: point(), adoption: point()});
+  await expect(http.run(scope, 'run').result).resolves.toMatchObject({plan: daily, matched: null, planned: point()});
+  await expect(http.preview(scope, daily).result).rejects.toMatchObject({code: 'forbidden'});
+  const body = {revision: two, expected_control_revision: two, reviewed_time: clock};
+  await expect(http.original(scope, request('adopt', body)).result).rejects.toMatchObject({code: 'authentication_required'});
+  await expect(http.send(scope, request('adopt', body)).result).resolves.toMatchObject({kind: 'committed'});
+  await expect(http.send(scope, request('disable', {...body, expected_control_revision: one})).result).resolves.toMatchObject({kind: 'committed'});
+  await expect(http.send(scope, request('save', {...daily, rule_id: 'sequence', expected_revision: one})).result).resolves.toMatchObject({kind: 'committed'});
+  await expect(http.send(scope, request('admit', body)).result).rejects.toMatchObject({code: 'forbidden'});
+});
+
+test('controller preserves old bytes through journal errors and retains a successful operation on read failure', async () => {
+  const f = fixture(), controller = f.owner();
+  const old = vi.spyOn(f.journal, 'open').mockImplementationOnce(() => {throw new Error('incompatible bytes');});
+  controller.bind(scope);
+  expect(f.last()?.notice).toBe('unavailable');
+  controller.bind(null);
+  controller.bind(scope);
+  expect(old).toHaveBeenCalledTimes(2);
+  await controller.handle({type: 'more-drafts'});
+  await controller.handle({type: 'more-runs'});
+  await controller.handle({type: 'recover'});
+  f.server.drafts.mockReturnValueOnce(settled({items: [rule.draft], next: 'page-two'}));
+  await controller.handle({type: 'drafts'});
+  await controller.handle({type: 'more-drafts'});
+  expect(f.server.drafts).toHaveBeenLastCalledWith(scope, 'page-two');
+  await controller.handle({type: 'open', id: rule.draft.id});
+  f.server.send.mockReturnValueOnce(settled({kind: 'conflict'}));
+  await controller.handle(save);
+  expect(f.last()).toMatchObject({rule, pending: false, notice: 'conflict'});
+  const write = {type: 'write', action: 'admit', target: rule.draft.id,
+    body: JSON.stringify({revision: two, expected_control_revision: one})} as const;
+  f.server.send.mockReturnValueOnce(settled({kind: 'committed', operationId: 'original-admission', ruleId: null, runId: 'run'}));
+  await controller.handle(write);
+  expect(f.last()).toMatchObject({operationId: 'original-admission', pending: false, notice: 'unavailable'});
+  f.server.send.mockReturnValueOnce(settled({kind: 'committed', operationId: 'admitted', ruleId: null, runId: 'run'}));
+  f.server.run.mockReturnValueOnce(settled(completed));
+  await controller.handle(write);
+  expect(f.last()).toMatchObject({run: completed, pending: false, operationId: 'admitted'});
+  f.server.send.mockReturnValueOnce(settled({kind: 'committed', operationId: 'enabled', ruleId: 'sequence', runId: null}));
+  const enable = {...write, action: 'enable'} as const;
+  await controller.handle(enable);
+  expect(f.last()).toMatchObject({operationId: 'enabled', rule});
+  expect(f.server.rule).toHaveBeenLastCalledWith(scope, rule.draft.id);
+  vi.spyOn(f.journal, 'save').mockImplementationOnce(() => {throw new Error('storage unavailable');});
+  await controller.handle(enable);
+  expect(f.last()).toMatchObject({pending: false, notice: 'unavailable'});
+  vi.spyOn(f.journal, 'clear').mockImplementationOnce(() => {throw new Error('storage unavailable');});
+  await controller.handle(enable);
+  expect(f.last()).toMatchObject({pending: true, notice: 'uncertain'});
+  await controller.handle({type: 'drafts'});
+  expect(f.last()?.notice).toBe('uncertain');
+});
+
+test('a late read or returned original cannot repaint a retired member context', async () => {
+  const f = fixture(), controller = f.owner();
+  await controller.handle({type: 'drafts'});
+  controller.bind(scope);
+  await controller.handle(save);
+  expect(f.last()).toMatchObject({rule, pending: false, notice: 'saved'});
+  f.server.drafts.mockClear();
+  for (const lateFailure of [false, true]) {
+    let succeed!: (value: typeof rule) => void, fail!: (cause: Error) => void;
+    const result = new Promise<typeof rule>((resolve, reject) => {succeed = resolve; fail = reject;});
+    const cancel = vi.fn();
+    f.server.rule.mockReturnValueOnce({result, cancel});
+    const opening = controller.handle({type: 'open', id: rule.draft.id});
+    await controller.handle({type: 'preview', plan});
+    expect(f.server.preview).not.toHaveBeenCalled();
+    controller.bind(null);
+    if (lateFailure) fail(new Error('stale'));
+    else succeed(rule);
+    await opening;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(f.last()).toBeNull();
+    controller.bind(scope);
+  }
+  for (const scopeChange of [null, {...scope, authorization: 'changed-policy'}]) {
+    let resolve!: (value: typeof empty) => void;
+    f.server.drafts.mockReturnValueOnce({result: new Promise(done => {resolve = done;}), cancel: vi.fn()});
+    const saving = controller.handle(save);
+    await vi.waitFor(() => expect(f.server.drafts).toHaveBeenCalled());
+    controller.bind(scopeChange);
+    const openCount = f.server.rule.mock.calls.length;
+    resolve(empty);
+    await saving;
+    expect(f.server.rule).toHaveBeenCalledTimes(openCount);
+    controller.bind(scope);
+    f.server.drafts.mockClear();
+  }
+  for (const kind of ['historical', 'committed'] as const) {
+    f.server.send.mockReturnValueOnce(settled({kind, operationId: 'original', ruleId: null, runId: null}));
+    await controller.handle(save);
+    expect(f.last()).toMatchObject({pending: false, operationId: 'original'});
+  }
+  const original = {type: 'write', action: 'disable', target: rule.draft.id,
+    body: sequenceControlBody({...rule, control: {revision: two, ruleRevision: two, enabled: true}}, 'disable')} as const;
+  f.server.send.mockReturnValueOnce(settled({kind: 'historical', operationId: 'prior', ruleId: 'sequence', runId: null}));
+  await controller.handle(original);
+  expect(f.last()?.notice).toBe('historical');
+});
+
+afterEach(() => document.querySelectorAll('domus-automation-sequences').forEach(element => element.remove()));
+
+test('narrow Spanish editor reorders steps, retains focus and reviews replacement before sending', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  component.style.width = '390px';
+  component.language = 'es';
+  component.view = {drafts: empty, rule: {...rule, active: 'manual',
+    control: {revision: two, ruleRevision: '1' as typeof two, enabled: true}}, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  const requests = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', requests);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const press = (label: string) => {
+    const buttons = Array.from(root.querySelectorAll('vyp-ha-button'));
+    buttons.find(button => button.state.label.startsWith(label))!.dispatchEvent(new CustomEvent('ha-press-request'));
+  };
+  press('Bajar · 1.');
+  await component.updateComplete;
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-1'));
+  press('Guardar borrador');
+  const body = JSON.parse(requests.mock.lastCall?.[0].detail.body);
+  expect(body.steps.map((step: {kind: string}) => step.kind)).toEqual(['wait', 'task.create', 'task.create']);
+  press('Activar revisión');
+  await component.updateComplete;
+  const dialog = root.querySelector('vyp-ha-dialog')!;
+  expect(dialog.open).toBe(true);
+  expect(dialog.state.description).toContain('detener el trabajo pendiente');
+  dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
+  expect(requests.mock.lastCall?.[0].detail.action).toBe('enable');
+});
+
+test('history distinguishes waiting and retained task links from unavailable effects', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const waiting = {...completed, status: 'waiting' as const, settled: 1, deadline: 15_000, results: completed.results.slice(0, 1)};
+  const initial: SequenceView = {drafts: {items: [rule.draft], next: 'more'}, rule: {...rule, active: 'manual',
+    control: {revision: two, ruleRevision: two, enabled: true}}, run: waiting, history: {items: [waiting], next: 'prior'},
+    preview: false, editRevision: 1, busy: false, pending: false, readOnly: false, notice: 'saved', operationId: 'proof'};
+  component.view = initial;
+  const intents = vi.fn(), task = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  component.addEventListener('domus-automation-task-intent', task);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const press = (label: string) => {
+    const buttons = Array.from(root.querySelectorAll('vyp-ha-button'));
+    buttons.find(button => button.state.label.startsWith(label))!.dispatchEvent(new CustomEvent('ha-press-request'));
+  };
+  expect(root.textContent).toContain('Waiting until the saved deadline');
+  expect(root.textContent).toContain('The condition is not met now.');
+  press('Refresh sequences');
+  expect(intents.mock.lastCall?.[0].detail.type).toBe('drafts');
+  press('Waiting until the saved deadline ·');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'run', id: waiting.id});
+  press('Run sequence');
+  expect(intents.mock.lastCall?.[0].detail.action).toBe('admit');
+  press('Stop run');
+  await component.updateComplete;
+  const dialog = root.querySelector('vyp-ha-dialog')!;
+  dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'cancel'}}));
+  expect(intents).toHaveBeenCalledTimes(3);
+  press('Open sequence'); expect(intents.mock.lastCall?.[0].detail.type).toBe('open');
+  press('Run history'); expect(intents.mock.lastCall?.[0].detail.type).toBe('history');
+  press('Refresh run'); expect(intents.mock.lastCall?.[0].detail.type).toBe('run');
+  press('Next page'); expect(intents.mock.lastCall?.[0].detail.type).toBe('more-drafts');
+  component.view = {...initial, history: {items: [], next: null}, run: {...completed, status: 'cancelled'}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('No runs yet.');
+  expect(root.textContent).toContain('The tasks already created are still available.');
+  expect(root.textContent).toContain('Task result retained from before restoration');
+  expect(root.querySelectorAll('a[href="#tasks"]')).toHaveLength(1);
+  root.querySelector<HTMLAnchorElement>('a[href="#tasks"]')!.click();
+  expect(task.mock.lastCall?.[0].detail.occurrenceId).toBe('now-present');
+});
+
+test('daily authoring keeps grouped conditions, reviews timing and exposes pending controls', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const conditions = {kind: 'all', children: [{kind: 'not', child: {kind: 'stock_below_minimum', product_id: 'milk'}},
+    {kind: 'any', children: [{kind: 'stock_below_minimum', product_id: 'tea'}]}]} as const;
+  const daily: SequenceRule = {...rule, active: 'daily', plan: {...plan,
+    trigger: {kind: 'daily', time: '07:30'}, condition: conditions},
+    control: {revision: two, ruleRevision: one, enabled: true}, approved: point(22), proposed: point(23),
+    adoption: {...point(24), policy: {...point().policy, zone: 'UTC'}}};
+  const failedRun = {...completed, status: 'failed' as const, matched: false};
+  const initial: SequenceView = {drafts: {items: [{...rule.draft, title: null}], next: null}, rule: daily, run: failedRun,
+    history: {items: [failedRun], next: 'older'}, preview: true,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label.startsWith(label))!;
+  const press = async (label: string) => {
+    button(label).dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  const input = async (id: string, value: string) => {
+    root.querySelector('#' + id)!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value, reason: 'input'}}));
+    await component.updateComplete;
+  };
+  const dialog = root.querySelector('vyp-ha-dialog')!;
+  const confirm = async () => {
+    dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
+    await component.updateComplete;
+  };
+  expect(root.textContent).toContain('All conditions');
+  expect(root.textContent).toContain('Negated condition');
+  expect(root.textContent).toContain('Any condition');
+  expect(root.textContent).toContain('Approved next time');
+  expect(root.textContent).toContain('The condition is met now.');
+  await press('Adopt new timing');
+  expect(dialog.state.description).toContain('Already admitted runs');
+  await confirm();
+  expect(intents.mock.lastCall?.[0].detail.action).toBe('adopt');
+  await press('Disable'); await confirm();
+  expect(intents.mock.lastCall?.[0].detail.action).toBe('disable');
+  await press('Retry step'); await confirm();
+  expect(intents.mock.lastCall?.[0].detail.action).toBe('retry');
+  await press('Next page');
+  expect(intents.mock.lastCall?.[0].detail.type).toBe('more-runs');
+  await press('Remove · Condition');
+  await input('stock-product', 'soap');
+  await input('daily-time', '09:45');
+  await input('step-1', '120');
+  await press('Add wait'); await press('Add task');
+  await press('Remove · 5.');
+  await press('Move up · 4.');
+  await press('Preview');
+  expect(intents.mock.lastCall?.[0].detail).toMatchObject({type: 'preview', plan: {
+    trigger: {kind: 'daily', time: '09:45'}, condition: {kind: 'stock_below_minimum', product_id: 'soap'}}});
+  await input('step-1', '2.5'); await press('Preview');
+  expect(root.textContent).toContain('Check the title, condition and duration');
+  root.querySelector('vyp-ha-select')!.dispatchEvent(new CustomEvent('ha-select-request', {detail: {value: 'manual'}}));
+  await component.updateComplete;
+  expect(root.querySelector('#daily-time')).toBeNull();
+  await press('New sequence');
+  expect(root.querySelector('#step-0')).not.toBeNull();
+  await input('step-0', 'Fresh draft');
+  await press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject({rule_id: null, expected_revision: '0'});
+  await press('Remove · 1.');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-task'));
+  await press('Save draft');
+  expect(root.textContent).toContain('Check the title, condition and duration');
+  root.querySelector('vyp-ha-select')!.dispatchEvent(new CustomEvent('ha-select-request', {detail: {value: 'daily'}}));
+  await component.updateComplete;
+  expect(root.querySelector('#daily-time')).not.toBeNull();
+  component.view = {...initial, editRevision: 2, notice: 'missing', pending: true, busy: false};
+  await component.updateComplete;
+  await press('Check original request'); await press('Retry the original request');
+  expect(intents.mock.lastCall?.[0].detail.type).toBe('resend');
+  component.view = {...initial, editRevision: 3, busy: true, rule: {...daily, proposed: null, adoption: null}};
+  await component.updateComplete;
+  expect(button('Enable revision').disabled).toBe(true);
+  expect(root.textContent).toContain('current household timing could not be calculated');
+  expect(root.querySelector('[aria-busy="true"]')).not.toBeNull();
+  const savedStock = {...rule, plan: {...plan, condition: {kind: 'stock_below_minimum', product_id: 'milk'} as const}};
+  component.view = {...initial, editRevision: 4, run: {...failedRun, matched: null},
+    rule: {...savedStock, mayGrantTasks: false}};
+  await component.updateComplete;
+  expect(root.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('#stock-product')?.value).toBe('milk');
+  expect(button('Enable revision').disabled).toBe(true);
+  component.view = {...initial, editRevision: 4, rule: savedStock};
+  await component.updateComplete;
+  await press('Enable revision');
+  expect(dialog.state.description).toContain('This household rule can create');
+  const policy = point().policy;
+  for (const [adoption, expected] of [
+    [{...point(), policy: {...policy, repeatedTime: 'second_instant'}}, true],
+    [{...point(), policy: {...policy, dataIdentity: 'tzdata:2026c'}}, true],
+    [point(), false],
+  ] as const) {
+    component.view = {...initial, editRevision: 5, rule: {...daily, approved: point(), adoption}};
+    await component.updateComplete;
+    expect(Boolean(button('Adopt new timing'))).toBe(expected);
+  }
+});

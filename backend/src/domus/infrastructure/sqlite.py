@@ -46,6 +46,11 @@ from domus.infrastructure.sqlite_automation_schedule_schema import (
     SCHEDULED_AUTOMATION_TABLES,
 )
 from domus.infrastructure.sqlite_automation_schedules import SQLiteScheduledAutomations
+from domus.infrastructure.sqlite_automation_sequences import (
+    SEQUENCE_STATEMENTS,
+    SEQUENCE_TABLES,
+    SQLiteAutomationSequences,
+)
 from domus.infrastructure.sqlite_calendar import SQLiteCalendar
 from domus.infrastructure.sqlite_calendar_preferences import (
     CALENDAR_PREFERENCE_STATEMENT,
@@ -136,7 +141,7 @@ from domus.infrastructure.sqlite_task_schema import (
 )
 from domus.infrastructure.sqlite_tasks import SQLiteTasks
 
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 APPLICATION_ID = 0x444F4D55
 BASE_STATEMENTS = (
     "CREATE TABLE installation(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
@@ -235,6 +240,7 @@ SCHEMA_STATEMENTS = (
     *SHOPPING_UNIT_STATEMENTS,
     *SHOPPING_NAMED_LIST_STATEMENTS,
     *SHOPPING_NAMED_EXTRA_STATEMENTS,
+    *SEQUENCE_STATEMENTS,
 )
 BASE_TABLES = {"installation", "households", "receipts", "audit", "outbox"}
 IDENTITY_TABLES = BASE_TABLES | {"members", "household_policy"}
@@ -267,7 +273,8 @@ CONTROL_SCHEMA_TABLES = DRAFT_SCHEMA_TABLES | {AUTOMATION_CONTROL_TABLE}
 BARCODE_SCHEMA_TABLES = CONTROL_SCHEMA_TABLES | {BARCODE_TABLE}
 SCHEDULED_SCHEMA_TABLES = BARCODE_SCHEMA_TABLES | SCHEDULED_AUTOMATION_TABLES
 SHOPPING_UNIT_SCHEMA_TABLES = SCHEDULED_SCHEMA_TABLES | {PRODUCT_METADATA_TABLE}
-TABLES = SHOPPING_UNIT_SCHEMA_TABLES | {SHOPPING_NAMED_LIST_TABLE}
+NAMED_SHOPPING_SCHEMA_TABLES = SHOPPING_UNIT_SCHEMA_TABLES | {SHOPPING_NAMED_LIST_TABLE}
+TABLES = NAMED_SHOPPING_SCHEMA_TABLES | SEQUENCE_TABLES
 
 
 def _schema(connection: sqlite3.Connection) -> tuple[tuple[str, str], ...]:
@@ -325,6 +332,7 @@ def _expected_schema(version: int) -> tuple[tuple[str, str], ...]:
             *(SHOPPING_UNIT_STATEMENTS if version >= 40 else ()),
             *(SHOPPING_NAMED_LIST_STATEMENTS if version >= 41 else ()),
             *(SHOPPING_NAMED_EXTRA_STATEMENTS if version >= 41 else ()),
+            *(SEQUENCE_STATEMENTS if version >= 42 else ()),
         )
         for statement in statements:
             connection.execute(statement)
@@ -519,6 +527,7 @@ class SQLiteUnit:
         self.automation_controls = SQLiteAutomationControls(connection)
         self.automation_drafts = SQLiteAutomationDrafts(connection)
         self.scheduled_automations = SQLiteScheduledAutomations(connection, installation)
+        self.automation_sequences = SQLiteAutomationSequences(connection, installation)
         self.recurrence = SQLiteRecurrences(connection, installation)
         self.calendar = SQLiteCalendar(connection)
         self.calendar_preferences = SQLiteCalendarPreferences(connection)
@@ -631,6 +640,7 @@ class SQLiteDatabase:
                 38: SCHEDULED_SCHEMA_TABLES,
                 39: SHOPPING_UNIT_SCHEMA_TABLES,
                 40: SHOPPING_UNIT_SCHEMA_TABLES,
+                41: NAMED_SHOPPING_SCHEMA_TABLES,
             }.get(version, TABLES)
             if application_id != APPLICATION_ID or objects != expected_tables:
                 raise DatabaseRejected("unrelated_database")
@@ -730,22 +740,25 @@ class SQLiteDatabase:
                     if version < 6:
                         migrate_task_documents(connection)
                     _migration_integrity(connection)
-                    try:
+                    if version < 41:
+                        try:
+                            if version < 40:
+                                verify_legacy_shopping_units(connection)
+                            else:
+                                verify_shopping_extras(connection)
+                        except DomusError as error:
+                            raise DatabaseRejected("invalid_database") from error
                         if version < 40:
-                            verify_legacy_shopping_units(connection)
-                        else:
-                            verify_shopping_extras(connection)
-                    except DomusError as error:
-                        raise DatabaseRejected("invalid_database") from error
-                    if version < 40:
-                        for statement in SHOPPING_UNIT_STATEMENTS:
+                            for statement in SHOPPING_UNIT_STATEMENTS:
+                                connection.execute(statement)
+                        for statement in SHOPPING_NAMED_LIST_STATEMENTS:
                             connection.execute(statement)
-                    for statement in SHOPPING_NAMED_LIST_STATEMENTS:
-                        connection.execute(statement)
-                    lists = SQLiteShoppingLists(connection)
-                    for (home,) in connection.execute("SELECT household_id FROM households"):
-                        lists.create(home, NamedShoppingList.default(self.installation, home))
-                    for statement in SHOPPING_NAMED_EXTRA_STATEMENTS:
+                        lists = SQLiteShoppingLists(connection)
+                        for (home,) in connection.execute("SELECT household_id FROM households"):
+                            lists.create(home, NamedShoppingList.default(self.installation, home))
+                        for statement in SHOPPING_NAMED_EXTRA_STATEMENTS:
+                            connection.execute(statement)
+                    for statement in SEQUENCE_STATEMENTS:
                         connection.execute(statement)
                     connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 if version < SCHEMA_VERSION:

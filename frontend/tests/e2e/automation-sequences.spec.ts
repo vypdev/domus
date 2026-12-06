@@ -1,0 +1,118 @@
+import {expect, test} from '@playwright/test';
+import type {Locator} from '@playwright/test';
+
+const ingress = '/api/hassio_ingress/fixture_domus_supervisor_1234567890';
+
+for (const mode of ['native', 'standalone'] as const) {
+  for (const language of ['en', 'es'] as const) {
+    test.describe(`automation sequences ${mode}/${language}`, () => {
+      const touch = language === 'es';
+      test.use({hasTouch: touch, viewport: touch ? {width: 390, height: 844} : {width: 1280, height: 900}});
+
+      test('authors, recovers an admitted original and resumes a wait after reopening', async ({page, context, request}) => {
+        test.setTimeout(100_000);
+        const origin = `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
+        const base = origin + (mode === 'native' ? ingress : '') + '/';
+        const api = base + 'api/v1/automation/sequences';
+        const label = (english: string, spanish: string) => touch ? spanish : english;
+        const activate = async (target: Locator) => {
+          await expect(target).toBeEnabled();
+          if (touch) await target.tap();
+          else await target.press('Enter');
+        };
+        if (process.env.DOMUS_BROWSER_IMAGE) {
+          const identity = await request.get(origin + '/__fixture__/image');
+          expect(identity.ok()).toBe(true);
+          expect(await identity.json()).toEqual({source_commit: process.env.DOMUS_TEST_SOURCE_COMMIT,
+            architecture: process.env.DOMUS_TEST_ARCH, image_id: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u), mode});
+        }
+        expect((await request.post(origin + '/__fixture__/reset')).ok()).toBe(true);
+        if (mode === 'native') await context.addCookies([{name: 'ingress_session', value: 'f'.repeat(128), domain: '127.0.0.1',
+          path: '/', httpOnly: true, sameSite: 'Strict'}]);
+        await page.emulateMedia({colorScheme: touch ? 'dark' : 'light'});
+        await page.goto(base + '#household');
+        if (mode === 'standalone') {
+          await page.getByRole('button', {name: 'Sign in with Home Assistant', exact: true}).press('Enter');
+          await page.getByRole('link', {name: 'Continue as fixture user', exact: true}).press('Enter');
+        }
+        await page.getByRole('textbox', {name: 'Household name', exact: true}).fill('Sequence automation QA');
+        await page.getByRole('textbox', {name: 'Timezone', exact: true}).fill('UTC');
+        await page.getByRole('button', {name: 'Create household', exact: true}).press('Enter');
+        await expect(page.locator('vyp-ha-tabs').getByRole('link',
+          {name: 'Household', exact: true})).toBeVisible();
+        await page.getByLabel('Language', {exact: true}).selectOption(language);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        const household = page.locator('vyp-ha-tabs').getByRole('link',
+          {name: label('Household', 'Hogar'), exact: true});
+        await activate(household);
+
+        const workspace = page.locator('domus-automation-sequences');
+        const button = (english: string, spanish: string) => workspace.getByRole('button', {name: label(english, spanish), exact: true});
+        const first = 'QA sequence start';
+        const last = 'QA sequence follow up';
+        await activate(button('Show sequences', 'Mostrar secuencias'));
+        await workspace.getByRole('textbox', {name: label('1. Task title', '1. Título de la tarea')}).fill(first);
+        await activate(button('Add task', 'Añadir tarea'));
+        await workspace.getByRole('textbox', {name: label('2. Task title', '2. Título de la tarea')}).fill(last);
+        await activate(button('Add wait', 'Añadir espera'));
+        await workspace.getByRole('textbox', {name: label('3. Wait in seconds', '3. Espera en segundos')}).fill('12');
+        await activate(button('Move up · 3. Wait in seconds', 'Subir · 3. Espera en segundos'));
+        const deadlineInput = workspace.getByRole('textbox', {name: label('2. Wait in seconds', '2. Espera en segundos')});
+        await expect(deadlineInput).toBeFocused();
+        await expect(deadlineInput).toHaveValue('12');
+        await activate(button('Preview', 'Previsualizar'));
+        await expect(workspace.getByText(label('The condition is met now.', 'La condición se cumple ahora.'))).toBeVisible();
+        const saving = page.waitForResponse(response => response.url() === api && response.request().method() === 'POST');
+        await activate(button('Save draft', 'Guardar borrador'));
+        const saved = await saving;
+        expect(saved.status()).toBe(200);
+        const ruleId = (await saved.json()).result.rule_id as string;
+        const assertion = {'X-Domus-Context': (await saved.request().allHeaders())['x-domus-context']};
+        await activate(button('Enable revision', 'Activar revisión'));
+        await expect(workspace.getByText(label('This household rule can create the tasks shown in the saved plan.',
+          'Esta regla del hogar puede crear las tareas que se muestran en el plan guardado.'))).toBeVisible();
+        await activate(button('Confirm', 'Confirmar'));
+        expect((await request.post(origin + '/__fixture__/automation-start')).ok()).toBe(true);
+
+        const admit = api + '/' + ruleId + '/commands/admit';
+        let runId = '';
+        await page.route(admit, async route => {
+          const response = await route.fetch();
+          expect(response.status()).toBe(200);
+          runId = (await response.json()).result.run_id as string;
+          await route.abort('failed');
+        }, {times: 1});
+        await activate(button('Run sequence', 'Ejecutar secuencia'));
+        await expect(workspace.getByText(label('The request result is unknown. Check the original request before making another change.',
+          'No se conoce el resultado. Consulta la solicitud original antes de hacer otro cambio.'))).toBeVisible();
+        await activate(button('Check original request', 'Consultar solicitud original'));
+        expect(runId).toMatch(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u);
+        const runURL = api + '/runs/' + runId;
+        const read = async () => {
+          const response = await page.request.get(runURL, {headers: assertion});
+          expect(response.ok()).toBe(true);
+          return await response.json() as {status: string; wait_until_ms: number | null; results: {deadline_ms: number | null; task_operation_id: string | null}[]};
+        };
+        await expect.poll(async () => (await read()).status, {timeout: 24_000}).toBe('waiting');
+        const waiting = await read();
+        expect(waiting.wait_until_ms).toBeGreaterThan(0);
+        expect(waiting.results[0].task_operation_id).toBeTruthy();
+        await page.reload();
+        await page.getByRole('combobox', {name: /^(Language|Idioma)$/u}).selectOption(language);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        await activate(household);
+        await activate(button('Show sequences', 'Mostrar secuencias'));
+        await activate(button('Open sequence · ' + first, 'Abrir secuencia · ' + first));
+        await activate(button('Run history', 'Historial de ejecuciones'));
+        await expect.poll(async () => (await read()).status, {timeout: 32_000}).toBe('completed');
+        const result = await read();
+        expect(result.results[0].task_operation_id).toBe(waiting.results[0].task_operation_id);
+        expect(result.results[1].deadline_ms).toBe(waiting.wait_until_ms);
+        expect(result.results[2].task_operation_id).toBeTruthy();
+        await activate(button('Run history', 'Historial de ejecuciones'));
+        await activate(workspace.getByRole('button', {name: new RegExp('^' + label('Completed', 'Completada'))}));
+        await expect(workspace.getByRole('link', {name: label('Open task', 'Abrir tarea'), exact: true})).toHaveCount(2);
+      });
+    });
+  }
+}

@@ -434,6 +434,21 @@ jobs:
           --build-arg DOMUS_SOURCE_COMMIT=b9f1a40379091393929ef80eaba28bb62188b4c4
           --build-arg BUILD_VERSION=0.0.0-edge.112
           -t "$DOMUS_IMAGE_PREFIX:schema40" .
+      - name: Check out the exact Edge.118 source for schema-41 rollback
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: e7db0cd7d6ec184aa4756eb50abc3e75d8de406d
+          path: previous-schema41-source
+          persist-credentials: false
+      - name: Build the immutable previous schema-41 application
+        working-directory: previous-schema41-source
+        run: >-
+          docker buildx build --load --platform "$DOCKER_DEFAULT_PLATFORM"
+          --file tests/fixtures/current-app/Dockerfile
+          --build-arg BUILD_ARCH=${{ matrix.arch }}
+          --build-arg DOMUS_SOURCE_COMMIT=e7db0cd7d6ec184aa4756eb50abc3e75d8de406d
+          --build-arg BUILD_VERSION=0.0.0-edge.118
+          -t "$DOMUS_IMAGE_PREFIX:schema41" .
       - name: Check out the original schema-14 application
         uses: actions/checkout@v7.0.1
         with:
@@ -480,6 +495,7 @@ jobs:
           DOMUS_SCHEMA38_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema38
           DOMUS_SCHEMA39_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema39
           DOMUS_SCHEMA40_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema40
+          DOMUS_SCHEMA41_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema41
         run: uv run pytest tests/containers --no-cov
       - name: Retain native calendar coverage
         uses: actions/upload-artifact@v7.0.2
@@ -507,7 +523,7 @@ jobs:
           DOMUS_TEST_ARCH: ${{ matrix.arch }}
         run: >-
           lockf -k -t 600 "${HOME:?}/.cache/domus-ci/entry-browser.lock" pnpm --filter @domus/frontend exec playwright test
-          -c playwright.entry.config.ts tests/e2e/administration.spec.ts tests/e2e/tasks.spec.ts tests/e2e/workspace-navigation.spec.ts tests/e2e/shopping-annotations.spec.ts tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/shopping-free-units.spec.ts tests/e2e/sign-in-recovery.spec.ts tests/e2e/product-metadata.spec.ts tests/e2e/named-shopping-lists.spec.ts
+          -c playwright.entry.config.ts tests/e2e/administration.spec.ts tests/e2e/tasks.spec.ts tests/e2e/workspace-navigation.spec.ts tests/e2e/shopping-annotations.spec.ts tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/shopping-free-units.spec.ts tests/e2e/sign-in-recovery.spec.ts tests/e2e/product-metadata.spec.ts tests/e2e/named-shopping-lists.spec.ts tests/e2e/automation-sequences.spec.ts
       - name: Require all 142 actual-image household journeys
         run: >-
           uv run python -c "import json; from pathlib import Path;
@@ -541,7 +557,7 @@ jobs:
       - name: Remove this job's image tags
         if: ${{ always() }}
         run: |
-          for name in current edge edge5 schema8 schema9 schema14 schema35 schema36 schema37 schema38 schema39 schema40 previous installed; do
+          for name in current edge edge5 schema8 schema9 schema14 schema35 schema36 schema37 schema38 schema39 schema40 schema41 previous installed; do
             image="$DOMUS_IMAGE_PREFIX:$name"
             if docker image inspect "$image" >/dev/null 2>&1; then
               docker image rm "$image"

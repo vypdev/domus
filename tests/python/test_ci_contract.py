@@ -566,7 +566,7 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
         " tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/shopping-free-units.spec.ts"
         " tests/e2e/sign-in-recovery.spec.ts"
         " tests/e2e/product-metadata.spec.ts tests/e2e/named-shopping-lists.spec.ts"
-        in actual["run"]
+        " tests/e2e/automation-sequences.spec.ts" in actual["run"]
     )
     assert actual["run"].startswith(
         'lockf -k -t 600 "${HOME:?}/.cache/domus-ci/entry-browser.lock" '

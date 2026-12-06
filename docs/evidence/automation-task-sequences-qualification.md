@@ -1,0 +1,28 @@
+# Durable task sequence qualification
+
+The [task sequence specification](../../specs/automation-task-sequences.md) owns
+the case identifiers below. This record maps them to assertions and tracks
+delivery evidence as it becomes available.
+
+| Cases | Assertions and evidence |
+|---|---|
+| C01–C04 | [Versioned definitions](../../tests/backend/test_automation_sequences.py) cover exact legacy hashes, closed types, plan limits and Unicode. The [browser transport cases](../../frontend/tests/automation-sequences.test.ts) exercise the larger request journal and validate the bound plan. |
+| C05, C06, C14 | [Execution cases](../../tests/backend/test_automation_sequence_execution.py) check read-only preview, the terminal false decision, and inventory changes during a wait after the first task. |
+| C07, C08, C09, C10 | The execution cases race duplicate admissions, compare exact receipts and approved local times, skip unadmitted offline times, adopt new timing, and preserve the enabled revision after a draft edit. |
+| C11, C12, C13 | The execution and [transition cases](../../tests/backend/test_automation_sequence_progress.py) fill the real 100 and 1,000-run queues, count waiting runs, rotate independent work, and verify zero-duration and clock movement. |
+| C15, C16, C17 | The execution cases race two task writers, lose a reply after commit, interrupt the writer before cursor commit, and reopen storage before and after the saved wait deadline. |
+| C18 | The browser transport retains the original operation when a current read fails. History distinguishes a retained task reference from a link to a current task. |
+| C19, C21 | [Migration tests](../../tests/backend/test_automation_sequence_migration.py) use the genuine schema-41 Edge.118 and schema-20 inputs. An injected late migration error preserves the original bytes. [Packaged compatibility](../../tests/containers/test_app_compatibility.py) requires the exact predecessor image to refuse newer data and exercise matching rollback. |
+| C20 | The execution cases activate restore candidates before and during a wait, reconcile a historical terminal proof, verify current and archived task references, and roll back to the compatible checkpoint. The [storage integrity cases](../../tests/backend/test_automation_sequence_integrity.py) reject divergent controls, records and proofs. |
+| C22–C26 | The execution cases separate rule-owned authority from the human admission, reject foreign scopes and stale grants, race task effects against stopping, and prove that re-enable admits new work without reviving stopped runs. |
+| C27, C28 | [Protected HTTP](../../tests/backend/test_automation_sequence_http.py), [legacy draft storage](../../tests/backend/test_automation_draft_storage.py) and [legacy Daily execution](../../tests/backend/test_daily_automation_execution.py) exercise both compositions and original predecessor formats. |
+| C29, C30, C33 | The browser transport cases arbitrate the three legacy journals and the version-3 journal, keep pending bytes for recovery, replay only a confirmed missing original, and retire private state after access denial. |
+| C31, C32 | The [browser journey](../../frontend/tests/e2e/automation-sequences.spec.ts) exercises keyboard and 390-pixel touch editing, reviewed enablement, lost replies and reopened waits. The browser transport cases exercise explicit stop, retained effects, focus and unavailable links. |
+| C34–C36 | These remain delivery gates. Use the exact source coverage and CI reports, substantive review, both packaged-image results, installed Edge and standalone evidence, then destination CI and Branch Sync. |
+
+Both locally built runtime images at source
+`3002855d951997b93109ced9078e51185236fc65` passed the
+[packaged worker restart case](../../tests/containers/test_automation_sequences_image.py)
+in Ingress and standalone. Each run retained the stored deadline, created two
+tasks once each and joined its worker on shutdown. The local amd64 image ran
+under emulation. The CI and installed-candidate gates apply to the final source.
