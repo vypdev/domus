@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.0-edge.119
+
+- Create Manual and Daily automation sequences with ordered task creation and
+  durable waits. Review the saved and enabled revisions before granting execution.
+- Inspect the saved deadline and each settled step. Stopping a sequence retains
+  tasks already created. Recover an uncertain submission using its original request.
+- Upgrade to schema 42 and retain existing Manual and Daily automation records.
+  Keep the previous app and its matching cold checkpoint for rollback.
+
 ## 0.0.0-edge.118
 
 - Disable both Shopping list selectors while they are loading. Restore focus

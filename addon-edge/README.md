@@ -3,6 +3,12 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.119 adds sequences under **Household**. Add task and wait steps, preview
+their condition, save a revision and enable it when ready. Each run keeps its
+wait deadline across restart. Use **Run history** to inspect settled work and
+stop pending steps. Keep the Edge.118 app with its schema-41 checkpoint for
+rollback from the schema-42 upgrade.
+
 Edge.115 includes named shared shopping lists. Use **Shopping view** to browse the
 aggregate or a list and **Add a request to** to choose where an extra belongs.
 Each draft keeps its request destination. General starts as the default list

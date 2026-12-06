@@ -26,3 +26,10 @@ Both locally built runtime images at source
 in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
+
+The [Edge.119 artifact](../../addon-edge/artifact.json) pins immutable source
+`c307138e7c6a2c1180bbc74d7b078d46012591bb`. The [candidate record](automation-task-sequences-qualification.json)
+identifies that source, the wheel digest and the compiled browser assets. The
+development browser journeys passed in Ingress and standalone, with English
+keyboard and Spanish touch input. The verified frontend suite reached full
+statement, function, line and branch coverage across all authored files.
