@@ -270,8 +270,8 @@ class AutomationSequences:
     ) -> ResolvedTime | None:
         try:
             return self._next(unit, trigger, self.clock.now(), previous)
-        except IntegrationUnavailable:
-            # Keep the enabled control available to stop a rule when time data is unavailable.
+        except IntegrationUnavailable, InvalidInput:
+            # Keep the enabled control available when the next time cannot be resolved.
             return None
 
     def preview(self, plan: AutomationSequence) -> AutomationConditionResult:

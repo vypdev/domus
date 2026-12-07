@@ -589,6 +589,22 @@ def test_scheduled_work_can_be_disabled_if_household_timing_review_is_unavailabl
     assert service.view(rule).active is None
 
 
+def test_daily_sequence_remains_available_to_disable_at_the_supported_time_limit(ready):
+    service, _, _, clock = ready
+    rule, request = enabled(
+        service, AutomationSequence(DailyTrigger("07:15"), None, (WaitStep(1),))
+    )
+    approved = service.view(rule).active
+    clock.now.return_value = MAX_INSTANT_MS
+
+    view = service.view(rule)
+    assert view.proposed is view.adoption is None
+    assert view.active == approved
+    service.configure("disable-at-time-limit", DISABLE_SEQUENCE, request)
+    stopped = service.view(rule)
+    assert stopped.active is stopped.proposed is stopped.adoption is None
+
+
 def test_task_authority_rejects_a_foreign_scope_request_and_stale_step(ready):
     service, engine, store, _ = ready
     _, request = enabled(
