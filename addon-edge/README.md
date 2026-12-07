@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.125 distinguishes the two occurrences of a repeated local time when
+reviewing or confirming a daily sequence schedule. It shows the UTC offset and
+explains when a clock change moves the next time. It retains schema 42.
+
 Edge.124 keeps the recurring task template priority menu open during task-list
 refreshes. It retains schema 42.
 

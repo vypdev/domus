@@ -27,8 +27,8 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.124 artifact](../../addon-edge/artifact.json) pins immutable source
-`de2b603868449d214d8f0d2d1ef94b9738c64793`. The [candidate record](automation-task-sequences-qualification.json)
+The [Edge.125 artifact](../../addon-edge/artifact.json) pins immutable source
+`b54b4feba60d2f439050553c75b444780c07fe6b`. The [candidate record](automation-task-sequences-qualification.json)
 identifies that source, the wheel digest and the compiled browser assets.
 
 Edge.119 through Edge.122 each exercised installed Home Assistant Ingress and
@@ -44,6 +44,14 @@ Edge.124 keeps the recurring task template priority menu open during a
 task-list refresh. The [Chromium regression](../../frontend/tests/task-template-component.test.ts)
 failed before the fix and passed afterward. The original Spanish touch journey
 also passed three times in each composition in the local source campaign.
-All 2,655 frontend tests passed with full statement, function, line and branch
-coverage. Exact-source CI, review and installed Edge.124 acceptance remain
-delivery gates.
+The initial Edge.124 ARM64 campaign passed 90 real-image and 146 packaged
+Chromium cases. The source-browser shopping rename assertion was stabilized
+by reading the real upstream reply before forwarding it to Chromium.
+
+Edge.125 shows the exact UTC offset and clock-change resolution for reviewed
+daily sequence times, including confirmation before enabling or adopting one.
+The [Chromium regression](../../frontend/tests/automation-sequences.test.ts)
+failed with indistinguishable repeated-hour values in English and Spanish
+before the fix. The updated 2,657-test Chromium campaign passed with full
+statement, function, line and branch coverage. Exact-source CI, review and
+installed Edge.125 acceptance remain delivery gates.

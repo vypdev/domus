@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.125
+
+- Show the UTC offset and repeated-time choice in daily sequence timing reviews and confirmations.
+- Explain when a clock change moves a sequence to the first valid time.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.124
 
 - Keep the recurring template priority menu open while the task list refreshes.
