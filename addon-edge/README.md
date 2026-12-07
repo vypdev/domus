@@ -3,6 +3,42 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.128 keeps daily sequences available to review and disable when the next
+time cannot be calculated at the supported date limit. It retains schema 42.
+
+Edge.127 clears the unavailable notice once the sequence information loads.
+It retains schema 42.
+
+Edge.126 uses the Domus text color for the sequence confirmation close icon
+in both themes. It retains schema 42.
+
+Edge.125 distinguishes the two occurrences of a repeated local time when
+reviewing or confirming a daily sequence schedule. It shows the UTC offset and
+explains when a clock change moves the next time. It retains schema 42.
+
+Edge.124 keeps the recurring task template priority menu open during task-list
+refreshes. It retains schema 42.
+
+Edge.123 keeps local edits when a sequence draft changes elsewhere. Review the
+new saved plan and choose to keep your edits before saving the next revision.
+It retains schema 42.
+
+Edge.122 adds grouped stock conditions and shows the enabled revision's next
+time before adopting a household timing change. Run details show task links
+according to current access. It retains schema 42.
+
+Edge.121 shows permission to run the enabled Manual sequence, distinguishes blocked
+execution in history and clears stale condition previews. It retains schema 42.
+
+Edge.120 counts condition nodes in the sequence editor and validates failed wait
+states when checking a snapshot. It retains schema 42.
+
+Edge.119 adds sequences under **Household**. Add task and wait steps, preview
+their condition, save a revision and enable it when ready. Each run keeps its
+wait deadline across restart. Use **Run history** to inspect settled work and
+stop pending steps. Keep the Edge.118 app with its schema-41 checkpoint for
+rollback from the schema-42 upgrade.
+
 Edge.115 includes named shared shopping lists. Use **Shopping view** to browse the
 aggregate or a list and **Add a request to** to choose where an extra belongs.
 Each draft keeps its request destination. General starts as the default list

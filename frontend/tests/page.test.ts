@@ -1676,6 +1676,34 @@ test('Overview summary dispatches an authorized detail read through the Tasks wo
   expect(f.navigation).toEqual(['#tasks']);
 });
 
+test('Sequence intents belong to the verified Household workspace', async () => {
+  const f = fixture(); f.phase('active');
+  const {app} = await f.open();
+  const navigate = (fragment: string) => {
+    f.page.location.href = f.page.location.href.split('#')[0] + fragment;
+    f.events.dispatchEvent(new Event('hashchange'));
+  };
+  const original = f.fetch.getMockImplementation()!;
+  f.fetch.mockImplementation(async (path, init) => {
+    if (!path.includes('/automation/sequences')) return original(path, init);
+    const reply = new Response(JSON.stringify({drafts: [], next_cursor: null}),
+      {headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});
+    Object.defineProperty(reply, 'url', {value: corpus.standalone.endpoint.origin + path});
+    return reply;
+  });
+  navigate('#household');
+  await vi.waitFor(() => expect(app.automationSequences).not.toBeNull());
+  const action = () => new CustomEvent('domus-automation-sequence-intent',
+    {detail: {type: 'drafts'}, bubbles: true, composed: true});
+  const unrelated = document.createElement('div'); app.append(unrelated);
+  unrelated.dispatchEvent(action());
+  expect(f.fetch.mock.calls.filter(([path]) => path.includes('/automation/sequences'))).toHaveLength(0);
+  app.shadowRoot!.querySelector('domus-automation-sequences')!.dispatchEvent(action());
+  await vi.waitFor(() => expect(app.automationSequences?.drafts).toEqual({items: [], next: null}));
+  navigate('#tasks');
+  await vi.waitFor(() => expect(app.automationSequences).toBeNull());
+});
+
 test('Household automation binds the verified member and retires requests outside its workspace', async () => {
   const f = fixture(); f.phase('active');
   const {app} = await f.open();

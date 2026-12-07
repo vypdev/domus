@@ -386,9 +386,9 @@ def test_new_runtime_sources_require_an_explicit_coverage_scope() -> None:
 def test_product_frontend_has_its_own_required_chromium_coverage_gate() -> None:
     jobs = workflow()["jobs"]
     job = jobs["frontend"]
-    # Both locks and browser limits consume 43m; leave 12m for setup, checks,
+    # Both locks and browser limits consume 48m; leave 12m for setup, checks,
     # builds, packaging, evidence and cleanup after those permitted waits.
-    assert int(job["timeout-minutes"]) >= 55
+    assert int(job["timeout-minutes"]) >= 60
     assert "continue-on-error" not in job
     assert all("continue-on-error" not in step for step in job["steps"])
     commands = [step["run"] for step in job["steps"] if "run" in step]
@@ -548,7 +548,9 @@ def test_installed_copilot_resources_match_reviewed_snapshots(relative: str, exp
 
 
 def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
-    steps = workflow()["jobs"]["containers"]["steps"]
+    job = workflow()["jobs"]["containers"]
+    assert int(job["timeout-minutes"]) >= 100
+    steps = job["steps"]
     actual = next(
         step
         for step in steps
@@ -566,7 +568,7 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
         " tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/shopping-free-units.spec.ts"
         " tests/e2e/sign-in-recovery.spec.ts"
         " tests/e2e/product-metadata.spec.ts tests/e2e/named-shopping-lists.spec.ts"
-        in actual["run"]
+        " tests/e2e/automation-sequences.spec.ts" in actual["run"]
     )
     assert actual["run"].startswith(
         'lockf -k -t 600 "${HOME:?}/.cache/domus-ci/entry-browser.lock" '
@@ -579,10 +581,10 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
     audit = next(
         step
         for step in steps
-        if step.get("name") == "Require all 142 actual-image household journeys"
+        if step.get("name") == "Require all 146 actual-image household journeys"
     )
     assert all(field in audit["run"] for field in ["expected", "unexpected", "skipped", "flaky"])
-    assert "expected']==142" in audit["run"]
+    assert "expected']==146" in audit["run"]
     cleanup = next(
         step for step in steps if step.get("name") == "Require no surviving image browser fixtures"
     )

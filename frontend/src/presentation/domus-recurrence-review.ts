@@ -11,6 +11,7 @@ import {reviewMessage} from './recurrence-messages';
 import type {ReviewMessage} from './recurrence-messages';
 import type {Language} from './messages';
 import {styles} from './styles';
+import {formatUtcOffset} from './utc-offset';
 
 export type ReviewIntent = Readonly<{type: 'open' | 'close' | 'apply'}>
   | Readonly<{type: 'preview'; draft: ReviewDraft}>
@@ -142,12 +143,6 @@ export class DomusRecurrenceReview extends LitElement {
   private dates(label: ReviewMessage, dates: readonly string[]) {
     return dates.length ? html`<ul aria-label=${this.text(label)}>${dates.map(date => html`<li>${date}</li>`)}</ul>` : nothing;
   }
-  private offset(seconds: number): string {
-    const value = Math.abs(seconds);
-    const parts = [Math.floor(value / 3600), Math.floor(value % 3600 / 60)];
-    if (value % 60) parts.push(value % 60);
-    return 'UTC' + (seconds < 0 ? '−' : '+') + parts.map(part => String(part).padStart(2, '0')).join(':');
-  }
   private result(value: NonNullable<ReviewView['result']>, disabled: boolean) {
     const {record, receipt} = value, plan = receipt.preview;
     const selection = record.command.selection;
@@ -160,7 +155,7 @@ export class DomusRecurrenceReview extends LitElement {
         ${'interval_days' in body ? html`<p>${this.text('interval')} ${body.interval_days} · ${this.text(body.visibility)}</p>` : nothing}
         ${plan.repeatedTime === undefined ? nothing : html`<p>${this.text('fold')} · ${this.text(plan.repeatedTime)}</p>`}
         ${plan.repeatedSlots === undefined ? nothing : html`<ul aria-label=${this.text('fold')}>
-          ${plan.repeatedSlots.map(slot => html`<li>${slot.local} · ${this.text(slot.fold)} · ${this.offset(slot.offset)}</li>`)}
+          ${plan.repeatedSlots.map(slot => html`<li>${slot.local} · ${this.text(slot.fold)} · ${formatUtcOffset(slot.offset)}</li>`)}
         </ul>`}
         ${'missed_occurrence_policy' in body ? html`<p>${this.text(body.missed_occurrence_policy)}</p>
           <p>${this.text('missedPolicyHelp')}</p>` : nothing}

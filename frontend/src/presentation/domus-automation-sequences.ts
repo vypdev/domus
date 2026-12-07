@@ -1,0 +1,497 @@
+import {LitElement, css, html, nothing} from 'lit';
+import type {PropertyValues, TemplateResult} from 'lit';
+import {registerButton} from '@vypdev/ha-ui/button';
+import {buttonState} from '@vypdev/ha-ui/button-contracts';
+import {registerCard} from '@vypdev/ha-ui/card';
+import {cardState} from '@vypdev/ha-ui/card-contracts';
+import {registerDialog} from '@vypdev/ha-ui/dialog';
+import type {DialogRequestEvent} from '@vypdev/ha-ui/dialog';
+import {dialogState} from '@vypdev/ha-ui/dialog-contracts';
+import {registerField} from '@vypdev/ha-ui/field';
+import type {FieldValueEvent} from '@vypdev/ha-ui/field';
+import {textFieldState} from '@vypdev/ha-ui/field-contracts';
+import {registerFeedback} from '@vypdev/ha-ui/feedback';
+import {feedbackState} from '@vypdev/ha-ui/feedback-contracts';
+import {registerSelect} from '@vypdev/ha-ui/select';
+import type {SelectValueEvent} from '@vypdev/ha-ui/select';
+import {selectState} from '@vypdev/ha-ui/select-contracts';
+import type {DraftCondition} from '../application/automation-drafts';
+import type {ReviewedDailyTime} from '../application/automation-daily';
+import {sequenceControlBody} from '../application/automation-sequences';
+import type {SequenceAction, SequenceDraft, SequenceIntent, SequencePlan, SequenceRule, SequenceRunDetail, SequenceView} from '../application/automation-sequences';
+import {taskText} from '../domain/tasks';
+import type {Language} from './messages';
+import {formatUtcOffset} from './utc-offset';
+
+const COPY = {
+  en: {
+    name: 'Automation sequences', addTask: 'Add task', addWait: 'Add wait', new: 'New sequence',
+    duration: 'Wait in seconds', title: 'Task title', movesUp: 'Move up', movesDown: 'Move down', remove: 'Remove',
+    trigger: 'Trigger', manual: 'Manual', daily: 'Daily', dailyTime: 'Daily time (HH:MM)',
+    condition: 'Condition', product: 'Product ID for stock below minimum', all: 'All conditions',
+    any: 'Any condition', not: 'Negated condition', save: 'Save draft', preview: 'Preview',
+    wrapCondition: 'Group or negate this condition', addCondition: 'Add stock condition',
+    useAll: 'Require all conditions', useAny: 'Require any condition', removeNegation: 'Remove negation',
+    matched: 'The condition is met now.', unmatched: 'The condition is not met now.',
+    open: 'Open sequence', drafts: 'Refresh sequences', show: 'Show sequences', more: 'Next page', history: 'Run history',
+    inspect: 'Open run', refresh: 'Refresh run', empty: 'No runs yet.', allWait: 'Wait-only sequence',
+    enable: 'Enable revision', disable: 'Disable', adopt: 'Adopt new timing', admit: 'Run sequence',
+    stop: 'Stop run', retry: 'Retry step', confirm: 'Confirm', cancel: 'Cancel',
+    grant: 'This household rule can create the tasks shown in the saved plan.',
+    enableWait: 'Enable the saved sequence for this household?',
+    runPermission: 'You need permission to create tasks to run this enabled revision.',
+    replace: 'Enable this revision and stop pending work from the previous revision? Tasks already created will remain.',
+    stopHelp: 'Stop pending work? Tasks already created will remain.',
+    adoptHelp: 'Use the reviewed timing for future runs. Already admitted runs keep their original timing.',
+    retryHelp: 'Retry the pending step. Earlier steps keep their recorded results.',
+    latest: 'Saved revision', enabled: 'Enabled revision', approved: 'Approved next time',
+    proposed: 'Proposed next time for the draft', adoption: 'Next time after adoption for the enabled revision',
+    first_instant: 'First occurrence if the time repeats', second_instant: 'Second occurrence if the time repeats',
+    fold_first: 'First occurrence of the repeated time', fold_second: 'Second occurrence of the repeated time',
+    gap_first_valid: 'Moved to the first valid time after the clock change',
+    operation: 'Operation ID', task: 'Open task',
+    timingUnavailable: 'The current household timing could not be calculated. Refresh before enabling or adopting it.',
+    recover: 'Check original request', resend: 'Retry the original request', busy: 'Checking sequences…',
+    accessDenied: 'Your current permissions do not allow access to these sequences.',
+    unavailable: 'Could not load the requested sequence information. Try again.',
+    uncertain: 'The request result is unknown. Check the original request before making another change.',
+    missing: 'The original request was not found. You can resend it with the same details.',
+    conflict: 'The state changed. Review the current revision before retrying.',
+    refreshConflict: 'Read the latest draft',
+    keepEdits: 'Keep my edits for the next revision',
+    reviewConflict: 'Compare the latest saved plan with your edits below before saving a new revision.',
+    noCondition: 'No condition',
+    rejected: 'The change was rejected. Check the plan and the current state.',
+    legacy: 'Resolve the pending automation request above before submitting a sequence change.',
+    historical: 'This operation was processed before restoration.',
+    saved: 'Change saved.',
+    invalid: 'Check the title, condition and duration of each step.',
+    queued: 'Queued', running: 'Running', waiting: 'Waiting until the saved deadline',
+    completed: 'Completed', no_action: 'No action', cancelled: 'Stopped', denied: 'Execution blocked', failed: 'Failed',
+    kept: 'The tasks already created are still available.', archived: 'Task result retained from before restoration or unavailable with current access.',
+  },
+  es: {
+    name: 'Secuencias de automatización', addTask: 'Añadir tarea', addWait: 'Añadir espera', new: 'Nueva secuencia',
+    duration: 'Espera en segundos', title: 'Título de la tarea', movesUp: 'Subir', movesDown: 'Bajar', remove: 'Quitar',
+    trigger: 'Activador', manual: 'Manual', daily: 'Diario', dailyTime: 'Hora diaria (HH:MM)',
+    condition: 'Condición', product: 'ID del producto con existencias bajo el mínimo', all: 'Todas las condiciones',
+    any: 'Alguna condición', not: 'Negación de la condición', save: 'Guardar borrador', preview: 'Previsualizar',
+    wrapCondition: 'Agrupar o negar esta condición', addCondition: 'Añadir condición de existencias',
+    useAll: 'Exigir todas las condiciones', useAny: 'Exigir alguna condición', removeNegation: 'Quitar negación',
+    matched: 'La condición se cumple ahora.', unmatched: 'La condición no se cumple ahora.',
+    open: 'Abrir secuencia', drafts: 'Actualizar secuencias', show: 'Mostrar secuencias', more: 'Siguiente página', history: 'Historial de ejecuciones',
+    inspect: 'Abrir ejecución', refresh: 'Actualizar ejecución', empty: 'Aún no hay ejecuciones.', allWait: 'Secuencia de esperas',
+    enable: 'Activar revisión', disable: 'Desactivar', adopt: 'Adoptar nuevo horario', admit: 'Ejecutar secuencia',
+    stop: 'Detener ejecución', retry: 'Reintentar paso', confirm: 'Confirmar', cancel: 'Cancelar',
+    grant: 'Esta regla del hogar puede crear las tareas que se muestran en el plan guardado.',
+    enableWait: '¿Activar la secuencia guardada para este hogar?',
+    runPermission: 'Necesitas permiso para crear tareas para ejecutar esta revisión activa.',
+    replace: '¿Activar esta revisión y detener el trabajo pendiente de la anterior? Las tareas ya creadas se conservarán.',
+    stopHelp: '¿Detener el trabajo pendiente? Las tareas ya creadas se conservarán.',
+    adoptHelp: 'Aplicar el horario revisado a las ejecuciones futuras. Las ya admitidas conservan su horario original.',
+    retryHelp: 'Reintentar el paso pendiente. Los pasos anteriores conservan sus resultados.',
+    latest: 'Revisión guardada', enabled: 'Revisión activa', approved: 'Próxima hora aprobada',
+    proposed: 'Próxima hora propuesta para el borrador', adoption: 'Próxima hora tras adoptar el horario para la revisión activa',
+    first_instant: 'Primera aparición si la hora se repite', second_instant: 'Segunda aparición si la hora se repite',
+    fold_first: 'Primera aparición de la hora repetida', fold_second: 'Segunda aparición de la hora repetida',
+    gap_first_valid: 'Se ajustó a la primera hora válida tras el cambio de hora',
+    operation: 'Identificador de operación', task: 'Abrir tarea',
+    timingUnavailable: 'No se pudo calcular el horario actual del hogar. Actualízalo antes de activar la revisión o adoptar el horario.',
+    recover: 'Consultar solicitud original', resend: 'Reenviar la solicitud original', busy: 'Consultando secuencias…',
+    accessDenied: 'Tus permisos actuales no permiten acceder a estas secuencias.',
+    unavailable: 'No se pudo cargar la información de la secuencia. Vuelve a intentarlo.',
+    uncertain: 'No se conoce el resultado. Consulta la solicitud original antes de hacer otro cambio.',
+    missing: 'No se encontró la solicitud original. Puedes reenviarla con los mismos datos.',
+    conflict: 'El estado cambió. Revisa la revisión actual antes de reintentar.',
+    refreshConflict: 'Leer el borrador más reciente',
+    keepEdits: 'Conservar mis cambios para la siguiente revisión',
+    reviewConflict: 'Compara el último plan guardado con tus cambios antes de guardar una revisión nueva.',
+    noCondition: 'Sin condición',
+    rejected: 'Se rechazó el cambio. Comprueba el plan y el estado actual.',
+    legacy: 'Resuelve primero la solicitud de automatización pendiente que aparece arriba.',
+    historical: 'Esta operación se procesó antes de la restauración.',
+    saved: 'Cambio guardado.',
+    invalid: 'Revisa el título, la condición y la duración de cada paso.',
+    queued: 'En cola', running: 'En ejecución', waiting: 'En espera hasta la hora guardada',
+    completed: 'Completada', no_action: 'Sin acción', cancelled: 'Detenida', denied: 'Ejecución bloqueada', failed: 'Fallida',
+    kept: 'Las tareas ya creadas siguen disponibles.', archived: 'Resultado anterior a la restauración o tarea no disponible con el acceso actual.',
+  },
+} as const;
+type Copy = keyof typeof COPY.en;
+type Edit = Readonly<{kind: 'task.create' | 'wait'; value: string}>;
+type Write = Extract<SequenceIntent, {type: 'write'}>;
+type ReplaceCondition = (value: DraftCondition, sameMeaning?: boolean) => void;
+const MAX_PLAN_NODES = 64;
+const MAX_CONDITION_DEPTH = 8;
+const EMPTY_CONDITION = {kind: 'stock_below_minimum', product_id: ''} as const;
+
+function conditionChildren(value: DraftCondition): readonly DraftCondition[] {
+  if (value.kind === 'stock_below_minimum') return [];
+  return value.kind === 'not' ? [value.child] : value.children;
+}
+
+function conditionSize(value: DraftCondition): number {
+  return 1 + conditionChildren(value).reduce((size, child) => size + conditionSize(child), 0);
+}
+
+function conditionDepth(value: DraftCondition): number {
+  return 1 + conditionChildren(value).reduce((depth, child) => Math.max(depth, conditionDepth(child)), 0);
+}
+
+function isEmptyCondition(value: DraftCondition): boolean {
+  return value.kind === 'stock_below_minimum' && value.product_id.trim() === '';
+}
+
+function normalizeCondition(value: DraftCondition): DraftCondition {
+  if (value.kind === 'stock_below_minimum') {
+    const productId = value.product_id.trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u.test(productId)) throw new Error('invalid_sequence_condition');
+    return {kind: value.kind, product_id: productId};
+  }
+  if (value.kind === 'not') return {kind: value.kind, child: normalizeCondition(value.child)};
+  return {kind: value.kind, children: value.children.map(normalizeCondition)};
+}
+
+export class DomusAutomationSequences extends LitElement {
+  static properties = {view: {attribute: false}, language: {attribute: false}};
+  static styles = css`
+    :host {display:block;--vyp-ha-surface:var(--surface);--vyp-ha-text:var(--text);--vyp-ha-text-secondary:var(--muted);
+      --vyp-ha-border:var(--line);--vyp-ha-primary:var(--accent);--vyp-ha-on-accent:var(--surface);
+      --vyp-ha-focus-ring:3px solid var(--accent)}
+    vyp-ha-card {margin-block-end:16px}
+    vyp-ha-dialog {--primary-text-color:var(--text)}
+    .content,.editor,ol,li,.condition-node {display:grid;min-width:0;gap:8px}
+    ol {padding-inline-start:0;list-style:none}
+    li {border-block-start:1px solid var(--line);padding-block:8px}
+    fieldset {min-inline-size:0;margin:0;padding:4px 8px 8px;border:1px solid var(--line);border-radius:8px}
+    fieldset > .condition-node + .condition-node {margin-block-start:8px}
+    .actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    p,ol {margin:0;overflow-wrap:anywhere}
+    a {color:var(--accent)}
+  `;
+  declare view: SequenceView | null;
+  declare language: Language;
+  private edits: readonly Edit[] = [{kind: 'task.create', value: ''}];
+  private trigger: 'manual' | 'daily' = 'manual';
+  private time = '08:00';
+  private conditionDraft: DraftCondition = EMPTY_CONDITION;
+  private draft: SequenceDraft | null = null;
+  private invalid = false;
+  private previewCurrent = false;
+  private confirmation: Readonly<{intent: Write; description: Copy; timing: ReviewedDailyTime | null}> | null = null;
+
+  constructor() {super(); this.view = null; this.language = 'en';}
+
+  protected willUpdate(changes: PropertyValues<this>): void {
+    if (!changes.has('view')) return;
+    const previous = changes.get('view') as SequenceView | null | undefined;
+    if (previous?.editRevision !== this.view?.editRevision) {
+      this.reset(this.view?.rule ?? null);
+    }
+  }
+
+  private reset(rule: SequenceRule | null = null): void {
+    const plan = rule?.plan;
+    this.draft = rule?.draft ?? null;
+    this.edits = plan?.steps.map(step => ({kind: step.kind, value: step.kind === 'wait'
+      ? String(step.seconds) : step.title})) ?? [{kind: 'task.create', value: ''}];
+    this.trigger = plan?.trigger.kind ?? 'manual';
+    this.time = plan?.trigger.kind === 'daily' ? plan.trigger.time : '08:00';
+    this.conditionDraft = plan?.condition ?? EMPTY_CONDITION;
+    this.confirmation = null;
+    this.invalid = false;
+    this.previewCurrent = false;
+    this.requestUpdate();
+  }
+
+  private copy(key: Copy): string {return COPY[this.language][key];}
+  private intent(detail: SequenceIntent): void {
+    this.dispatchEvent(new CustomEvent('domus-automation-sequence-intent', {detail, bubbles: true, composed: true}));
+  }
+  private button(key: Copy, action: () => void, disabled = false, label = this.copy(key), id?: string) {
+    return html`<vyp-ha-button id=${id ?? nothing} .state=${buttonState({label, variant: key === 'save' ? 'primary' : 'outlined'})}
+      ?disabled=${disabled} @ha-press-request=${action}></vyp-ha-button>`;
+  }
+  private field(id: string, label: string, value: string, edit: (value: string) => void, disabled: boolean, maximum: number) {
+    return html`<vyp-ha-field id=${id} .state=${textFieldState({label, maxLength: maximum})} .value=${value}
+      ?disabled=${disabled} @ha-value-request=${(event: FieldValueEvent) => {edit(event.detail.value); this.requestUpdate();}}></vyp-ha-field>`;
+  }
+  private focusControl(id: string): void {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('#' + id)?.focus());
+  }
+  private change(index: number, position: number | null): void {
+    const rows = [...this.edits];
+    const [current] = rows.splice(index, 1);
+    if (position !== null) rows.splice(position, 0, current);
+    this.edits = rows; this.requestUpdate();
+    this.focusControl(rows.length ? 'step-' + Math.min(position ?? index, rows.length - 1) : 'add-task');
+  }
+  private add(kind: Edit['kind']): void {
+    this.edits = [...this.edits, {kind, value: kind === 'wait' ? '0' : ''}];
+    this.requestUpdate(); this.focusControl('step-' + (this.edits.length - 1));
+  }
+  private get stepLimit(): number {
+    const conditionNodes = isEmptyCondition(this.conditionDraft) ? 0 : conditionSize(this.conditionDraft);
+    return MAX_PLAN_NODES - 1 - conditionNodes;
+  }
+  private getPlan(): SequencePlan {
+    if (!this.edits.length || this.edits.length > this.stepLimit
+        || this.trigger === 'daily' && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(this.time)) throw new Error('invalid_sequence');
+    return {version: 3, trigger: this.trigger === 'daily' ? {kind: 'daily', time: this.time} : {kind: 'manual'},
+      condition: isEmptyCondition(this.conditionDraft) ? null : normalizeCondition(this.conditionDraft),
+      steps: this.edits.map(step => {
+        if (step.kind === 'task.create') return {kind: step.kind, title: taskText(step.value, 160, true)};
+        const seconds = Number(step.value);
+        if (!/^[0-9]+$/u.test(step.value) || !Number.isSafeInteger(seconds) || seconds > 2_592_000)
+          throw new Error('invalid_wait');
+        return {kind: step.kind, seconds};
+      })};
+  }
+  private submit(preview: boolean): void {
+    try {
+      const plan = this.getPlan();
+      this.invalid = false;
+      const draft = this.draft;
+      if (preview) {
+        this.previewCurrent = true;
+        this.intent({type: 'preview', plan});
+      }
+      else this.intent({type: 'write', action: 'save', target: draft?.id ?? null,
+        body: JSON.stringify({...plan, rule_id: draft?.id ?? null, expected_revision: draft?.revision ?? '0'})});
+    } catch {this.invalid = true; this.requestUpdate();}
+  }
+  private updateCondition: ReplaceCondition = (value, sameMeaning = false) => {
+    this.conditionDraft = value;
+    if (!sameMeaning) this.previewCurrent = false;
+    this.requestUpdate();
+  };
+  private conditionEditor(value: DraftCondition, id: string, depth: number, blocked: boolean,
+    change: ReplaceCondition, remove?: () => void): TemplateResult {
+    const room = 1 + this.edits.length + conditionSize(this.conditionDraft) < MAX_PLAN_NODES;
+    const wrapId = 'wrap-condition-' + id;
+    const kind = value.kind;
+    return html`<div class="condition-node">
+      ${kind === 'stock_below_minimum'
+        ? this.field(id === 'root' ? 'stock-product' : 'stock-product-' + id, this.copy('product'), value.product_id,
+          productId => change({...value, product_id: productId}, productId.trim() === value.product_id.trim()),
+          blocked, 128)
+        : html`<fieldset>
+          <legend>${this.copy(kind)}</legend>
+          ${kind === 'not'
+            ? this.conditionEditor(value.child, id + '-0', depth + 1, blocked,
+              (child, sameMeaning) => change({...value, child}, sameMeaning))
+            : value.children.map((child, index) =>
+              this.conditionEditor(child, id + '-' + index, depth + 1, blocked,
+                (next, sameMeaning) => change({...value, children: value.children.map((item, position) =>
+                  position === index ? next : item)}, sameMeaning),
+                value.children.length === 1 ? undefined : () => {
+                  change({...value, children: value.children.filter((_, position) => position !== index)});
+                  this.focusControl('add-condition-' + id);
+                }))}
+          <div class="actions">
+            ${kind === 'not' ? this.button('removeNegation', () => {
+              change(value.child);
+              this.focusControl(wrapId);
+            }, blocked) : html`
+              ${this.button('addCondition', () => {
+                change({...value, children: [...value.children, EMPTY_CONDITION]});
+                this.focusControl('stock-product-' + id + '-' + value.children.length);
+              }, blocked || !room || depth >= MAX_CONDITION_DEPTH, this.copy('addCondition'), 'add-condition-' + id)}
+              ${this.button(kind === 'all' ? 'useAny' : 'useAll',
+                () => change({...value, kind: kind === 'all' ? 'any' : 'all'}), blocked)}`}
+          </div>
+        </fieldset>`}
+      <div class="actions">
+        <vyp-ha-select id=${wrapId} .value=${null} .state=${selectState({
+          label: this.copy('wrapCondition'), clearable: false, options: [
+            {value: 'all', label: this.copy('all')}, {value: 'any', label: this.copy('any')},
+            {value: 'not', label: this.copy('not')},
+          ],
+        })} ?disabled=${blocked || !room || depth + conditionDepth(value) > MAX_CONDITION_DEPTH}
+          @ha-select-request=${(event: SelectValueEvent) => {
+            const wrapper = event.detail.value;
+            if (wrapper === 'not') change({kind: wrapper, child: value});
+            else if (wrapper === 'all' || wrapper === 'any') change({kind: wrapper, children: [value]});
+          }}></vyp-ha-select>
+        ${remove ? this.button('remove', remove, blocked, this.copy('remove') + ' · ' + this.copy('condition'),
+          'remove-condition-' + id) : nothing}
+      </div>
+    </div>`;
+  }
+  private conditionSummary(value: DraftCondition): TemplateResult {
+    if (value.kind === 'stock_below_minimum') return html`<span>${this.copy('product')} · ${value.product_id}</span>`;
+    return html`<span>${this.copy(value.kind)}</span>
+      <ul>${conditionChildren(value).map(child => html`<li>${this.conditionSummary(child)}</li>`)}</ul>`;
+  }
+
+  private reviewConflict(rule: SequenceRule | null, revision: SequenceDraft['revision'], blocked: boolean) {
+    if (rule === null || rule.draft.revision === revision) {
+      return this.button('refreshConflict', () => this.intent({type: 'refresh-conflict'}), blocked);
+    }
+    const plan = rule.plan;
+    return html`<section aria-labelledby="latest-conflict-draft">
+      <h3 id="latest-conflict-draft">${this.copy('latest')} ${rule.draft.revision}</h3>
+      <p>${this.copy('reviewConflict')}</p>
+      <p>${plan.trigger.kind === 'daily' ? this.copy('daily') + ' · ' + plan.trigger.time : this.copy('manual')}</p>
+      ${plan.condition === null ? html`<p>${this.copy('noCondition')}</p>` : this.conditionSummary(plan.condition)}
+      <ol>${plan.steps.map((step, index) => html`<li>${index + 1}. ${step.kind === 'wait'
+        ? this.copy('duration') + ' · ' + step.seconds : step.title}</li>`)}</ol>
+      ${this.button('keepEdits', () => {
+        this.draft = rule.draft;
+        this.requestUpdate();
+        this.focusControl('save-sequence');
+      }, blocked)}
+    </section>`;
+  }
+
+  private edit(blocked: boolean, canPreview: boolean, conflicted: boolean) {
+    const full = this.edits.length >= this.stepLimit;
+    return html`<div class="editor">
+      <vyp-ha-select .value=${this.trigger} .state=${selectState({label: this.copy('trigger'), clearable: false, options: [
+        {value: 'manual', label: this.copy('manual')}, {value: 'daily', label: this.copy('daily')},
+      ]})} ?disabled=${blocked} @ha-select-request=${(event: SelectValueEvent) => {
+        this.trigger = event.detail.value === 'daily' ? 'daily' : 'manual'; this.requestUpdate();
+      }}></vyp-ha-select>
+      ${this.trigger === 'daily' ? this.field('daily-time', this.copy('dailyTime'), this.time, value => {this.time = value;}, blocked, 5) : nothing}
+      ${this.conditionEditor(this.conditionDraft, 'root', 1, blocked, this.updateCondition,
+        this.conditionDraft.kind === 'stock_below_minimum' ? undefined : () => {
+          this.updateCondition(EMPTY_CONDITION);
+          this.focusControl('stock-product');
+        })}
+      <ol>${this.edits.map((step, index) => {
+        const label = (index + 1) + '. ' + this.copy(step.kind === 'wait' ? 'duration' : 'title');
+        return html`<li>${this.field('step-' + index, label, step.value, value => {
+          this.edits = this.edits.map((item, position) => position === index ? {...item, value} : item);
+        }, blocked, step.kind === 'wait' ? 7 : 320)}
+        <div class="actions">
+          ${this.button('movesUp', () => this.change(index, index - 1), blocked || index === 0, this.copy('movesUp') + ' · ' + label)}
+          ${this.button('movesDown', () => this.change(index, index + 1), blocked || index === this.edits.length - 1, this.copy('movesDown') + ' · ' + label)}
+          ${this.button('remove', () => this.change(index, null), blocked, this.copy('remove') + ' · ' + label)}
+        </div></li>`;
+      })}</ol>
+      <div class="actions">
+        ${this.button('addTask', () => this.add('task.create'), blocked || full || this.edits.filter(step => step.kind === 'task.create').length >= 32, this.copy('addTask'), 'add-task')}
+        ${this.button('addWait', () => this.add('wait'), blocked || full)}
+        ${this.button('preview', () => this.submit(true), !canPreview)}
+        ${this.button('save', () => this.submit(false), blocked || conflicted, this.copy('save'), 'save-sequence')}
+      </div>
+      ${this.invalid ? html`<p role="alert">${this.copy('invalid')}</p>` : nothing}
+    </div>`;
+  }
+  private timeAt(value: number, timeZone?: string): string {
+    return new Intl.DateTimeFormat(this.language, {dateStyle: 'medium', timeStyle: 'short', timeZone}).format(value);
+  }
+  private reviewedTiming(value: ReviewedDailyTime): string {
+    const local = this.timeAt(Date.parse(value.resolvedLocal + 'Z'), 'UTC');
+    const timing = `${local} · ${value.policy.zone} (${formatUtcOffset(value.offsetSeconds)})`;
+    const resolution = value.resolution;
+    if (resolution === 'fold_first' || resolution === 'fold_second') return `${timing} · ${this.copy(resolution)}`;
+    const policy = this.copy(value.policy.repeatedTime);
+    return resolution === 'gap_first_valid' ? `${timing} · ${this.copy(resolution)} · ${policy}` : `${timing} · ${policy}`;
+  }
+  private confirm(intent: Write, description: Copy, timing: ReviewedDailyTime | null = null): void {
+    this.confirmation = {intent, description, timing}; this.requestUpdate();
+  }
+  private ruleDetails(view: SequenceView, blocked: boolean) {
+    const rule = view.rule;
+    if (rule === null || this.draft === null) return nothing;
+    const write = (action: SequenceAction): Write => ({type: 'write', action, target: rule.draft.id,
+      body: sequenceControlBody(rule, action)});
+    const enabled = rule.control?.enabled === true;
+    const manual = enabled && rule.active === 'manual';
+    const createsTasks = rule.plan.steps.some(step => step.kind === 'task.create');
+    const changedTiming = rule.approved !== null && rule.adoption !== null
+      && (rule.approved.policy.zone !== rule.adoption.policy.zone || rule.approved.policy.repeatedTime !== rule.adoption.policy.repeatedTime
+        || rule.approved.policy.dataIdentity !== rule.adoption.policy.dataIdentity);
+    return html`<p>${this.copy('latest')} ${rule.draft.revision}${enabled ? html` · ${this.copy('enabled')} ${rule.control?.ruleRevision}` : nothing}</p>
+      ${rule.approved ? html`<p>${this.copy('approved')} · ${this.reviewedTiming(rule.approved)}</p>` : nothing}
+      ${rule.proposed ? html`<p>${this.copy('proposed')} · ${this.reviewedTiming(rule.proposed)}</p>` : nothing}
+      ${changedTiming ? html`<p>${this.copy('adoption')} · ${this.reviewedTiming(rule.adoption)}</p>` : nothing}
+      ${rule.plan.trigger.kind === 'daily' && rule.proposed === null || rule.active === 'daily' && rule.adoption === null
+        ? html`<p role="status">${this.copy('timingUnavailable')}</p>` : nothing}
+      ${manual && !rule.mayAdmitManual ? html`<p>${this.copy('runPermission')}</p>` : nothing}
+      <div class="actions">
+        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : createsTasks ? 'grant' : 'enableWait', rule.proposed),
+          blocked || enabled && rule.control?.ruleRevision === rule.draft.revision
+          || rule.plan.trigger.kind === 'daily' && rule.proposed === null
+          || !rule.mayGrantTasks && createsTasks)}
+        ${enabled ? this.button('disable', () => this.confirm(write('disable'), 'stopHelp'), blocked) : nothing}
+        ${manual ? this.button('admit', () => this.intent(write('admit')), blocked || !rule.mayAdmitManual) : nothing}
+        ${enabled && changedTiming ? this.button('adopt', () => this.confirm(write('adopt'), 'adoptHelp', rule.adoption), blocked) : nothing}
+        ${this.button('history', () => this.intent({type: 'history', id: rule.draft.id}), view.busy)}
+      </div>`;
+  }
+  private runDetails(view: SequenceView, run: SequenceRunDetail, blocked: boolean) {
+    const write = (action: 'stop' | 'retry') => this.confirm({type: 'write', action, target: run.id,
+      body: JSON.stringify({revision: run.revision})}, action === 'stop' ? 'stopHelp' : 'retryHelp');
+    const pending = run.status === 'waiting' || run.status === 'running' || run.status === 'queued';
+    return html`<p>${this.copy(run.status)}${run.deadline === null ? nothing : html` · ${this.timeAt(run.deadline)}`}</p>
+      ${run.matched !== null ? html`<p>${this.copy(run.matched ? 'matched' : 'unmatched')}</p>` : nothing}
+      ${run.status === 'cancelled' && run.availableTasks.length ? html`<p>${this.copy('kept')}</p>` : nothing}
+      <ol>${run.plan.steps.map((step, index) => {
+        const result = run.results[index];
+        return html`<li><p>${index + 1}. ${step.kind === 'wait'
+          ? this.copy('duration') + ' · ' + step.seconds : step.title}
+          ${result ? html` · ${this.timeAt(result.completedAt)}` : nothing}</p>
+          ${result?.taskOperationId ? !result.taskOccurrenceId || !run.availableTasks.includes(result.taskOccurrenceId)
+            ? html`<p>${this.copy('archived')}</p>` : html`<a href="#tasks" @click=${(event: MouseEvent) => {
+            event.preventDefault();
+            this.dispatchEvent(new CustomEvent('domus-automation-task-intent', {
+              detail: {type: 'select', occurrenceId: result.taskOccurrenceId}, bubbles: true, composed: true,
+            }));
+          }}>${this.copy('task')}</a>` : nothing}</li>`;
+      })}</ol>
+      <div class="actions">
+        ${this.button('refresh', () => this.intent({type: 'run', id: run.id}), view.busy)}
+        ${pending ? this.button('stop', () => write('stop'), blocked) : nothing}
+        ${run.status === 'failed' ? this.button('retry', () => write('retry'), blocked) : nothing}
+      </div>`;
+  }
+  protected render() {
+    const view = this.view;
+    if (view === null) return nothing;
+    const blocked = view.busy || view.pending || view.readOnly || view.notice === 'denied';
+    const confirm = this.confirmation;
+    const conflict = view.editConflict !== undefined && this.draft?.id === view.editConflict.id
+      && this.draft.revision === view.editConflict.revision ? view.editConflict : null;
+    return html`<vyp-ha-card .state=${cardState({title: this.copy('name'), headingLevel: 2})}>
+      <div class="content" aria-busy=${view.busy}>
+        ${view.notice ? html`<vyp-ha-feedback .state=${feedbackState({kind: 'notice', tone: view.notice === 'saved' ? 'success' : 'warning',
+          message: this.copy(view.notice === 'denied' ? 'accessDenied' : view.notice)})}></vyp-ha-feedback>` : nothing}
+        ${view.busy ? html`<p role="status">${this.copy('busy')}</p>` : nothing}
+        ${view.operationId ? html`<small>${this.copy('operation')} · <code>${view.operationId}</code></small>` : nothing}
+        <div class="actions">
+          ${this.button(view.drafts === null ? 'show' : 'drafts', () => this.intent({type: 'drafts'}), view.busy)}
+          ${view.drafts !== null ? this.button('new', () => this.reset(), blocked) : nothing}
+          ${view.pending ? this.button('recover', () => this.intent({type: 'recover'}), view.busy) : nothing}
+          ${view.pending && view.notice === 'missing' ? this.button('resend', () => this.intent({type: 'resend'}), blocked && (view.busy || view.readOnly)) : nothing}
+        </div>
+        ${view.drafts ? html`<ol>${view.drafts.items.map(draft => html`<li>${this.button('open',
+          () => this.intent({type: 'open', id: draft.id}), view.busy, this.copy('open') + ' · ' + (draft.title ?? this.copy('allWait')))}</li>`)}</ol>
+          ${view.drafts.next ? this.button('more', () => this.intent({type: 'more-drafts'}), view.busy) : nothing}` : nothing}
+        ${conflict === null ? nothing : this.reviewConflict(view.rule, conflict.revision, blocked)}
+        ${view.drafts === null ? nothing : this.edit(blocked, !view.busy, conflict !== null)}
+        ${!this.previewCurrent || view.preview === null ? nothing : html`<p role="status">${this.copy(view.preview ? 'matched' : 'unmatched')}</p>`}
+        ${this.ruleDetails(view, blocked)}
+        ${view.history ? html`<ol>${view.history.items.map(run => html`<li>${this.button('inspect',
+          () => this.intent({type: 'run', id: run.id}), view.busy,
+          this.copy(run.status) + ' · ' + this.timeAt(run.admittedAt) + ' · ' + run.settled + '/' + run.total)}</li>`)}</ol>
+          ${view.history.items.length ? nothing : html`<p>${this.copy('empty')}</p>`}
+          ${view.history.next ? this.button('more', () => this.intent({type: 'more-runs'}), view.busy) : nothing}` : nothing}
+        ${view.run === null ? nothing : this.runDetails(view, view.run, blocked)}
+      </div>
+      <vyp-ha-dialog .open=${confirm !== null} .state=${dialogState({title: this.copy('confirm'),
+        description: confirm === null ? '' : this.copy(confirm.description)
+          + (confirm.timing === null ? '' : ' ' + this.reviewedTiming(confirm.timing)), confirmLabel: this.copy('confirm'),
+        cancelLabel: this.copy('cancel'), closeLabel: this.copy('cancel')})}
+        @ha-dialog-request=${(event: DialogRequestEvent) => {
+          this.confirmation = null; this.requestUpdate();
+          if (confirm !== null && event.detail.action === 'confirm') this.intent(confirm.intent);
+        }}></vyp-ha-dialog>
+    </vyp-ha-card>`;
+  }
+}
+
+registerButton(); registerCard(); registerDialog(); registerField(); registerFeedback(); registerSelect();
+customElements.define('domus-automation-sequences', DomusAutomationSequences);
+declare global {interface HTMLElementTagNameMap {'domus-automation-sequences': DomusAutomationSequences;}}

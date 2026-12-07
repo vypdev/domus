@@ -68,8 +68,8 @@ def test_real_previous_and20_migration_preserves_each_original_column_and_fact(t
     before = facts(store.path)
     store.initialize(require_existing=True)
     with store._connection() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 41
-        assert storage._schema(connection) == storage._expected_schema(41)
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 42
+        assert storage._schema(connection) == storage._expected_schema(42)
         assert tuple(connection.execute("PRAGMA integrity_check").fetchone()) == ("ok",)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, prior in before.items():

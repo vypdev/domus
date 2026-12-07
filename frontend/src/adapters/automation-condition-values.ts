@@ -1,8 +1,8 @@
 import type {DraftCondition} from '../application/automation-drafts';
 import {check, choice, fields, identifier} from './json-values';
 
-export function draftCondition(value: unknown): DraftCondition | null {
-  let nodes = 2; // Trigger and task are also part of the closed rule's 64-node limit.
+export function draftCondition(value: unknown, executableNodes = 2): DraftCondition | null {
+  let nodes = executableNodes;
   const read = (input: unknown, depth: number): DraftCondition => {
     check(depth <= 8 && ++nodes <= 64);
     const row = fields(input, ['kind'], ['child', 'children', 'product_id']);

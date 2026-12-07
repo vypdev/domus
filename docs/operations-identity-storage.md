@@ -72,6 +72,21 @@ accepted [A30](decisions.md) policy for retaining later processed history. Real-
 packaged-image evidence is separate from unexecuted live owner restore acceptance.
 No automatic backup schedule/retention is approved.
 
+### Task sequence storage
+
+Schema 42 adds the sequence activation records and the run queue. It retains
+the existing Manual and Daily definition and receipt formats. Take a cold
+checkpoint before upgrading an installation from schema 41. Inspect the new
+checkpoint after the upgrade and keep the predecessor image with its matching
+checkpoint for rollback.
+
+The automation worker stores an absolute deadline when a sequence enters a
+wait. Admitted runs can resume after the process restarts. A Daily time missed
+before admission is skipped. When a restoration rolls back a cursor, the
+worker reads any retained terminal receipt before attempting another step.
+Use [restoration](restoration.md) to prepare and inspect the candidate before
+activation.
+
 The [native persistent runtime](native-household-api.md) clears only its local bindings on shutdown;
 Supervisor owns its upstream cookie and transport grant. Reopening through HA freshly proves the
 human, while the matching SQLite records and receipts survive. Its fixed-origin configuration and

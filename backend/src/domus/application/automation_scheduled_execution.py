@@ -6,6 +6,7 @@ from datetime import timedelta
 from typing import cast
 
 from domus.application.automation_preview import evaluate_scheduled_rule
+from domus.application.automation_queue_limits import automation_queue_full
 from domus.application.automation_scheduled_authority import (
     ADMIT_SCHEDULED_AUTOMATION,
     RUN_SCHEDULED_AUTOMATION,
@@ -143,10 +144,7 @@ class ScheduledAutomationExecution:
             if schedule.next_time.instant_ms > self.clock.now():
                 return ScheduledAutomationStep("future", rule_id)
             home = self.scope.household_id
-            if (
-                unit.scheduled_automations.pending_count(home, rule_id=rule_id, limit=100) >= 100
-                or unit.scheduled_automations.pending_count(home, limit=1000) >= 1000
-            ):
+            if automation_queue_full(unit, home, rule_id):
                 return ScheduledAutomationStep("queue_full", rule_id)
             run = ScheduledAutomationRun(
                 schedule.grant, schedule.control_revision, schedule.next_time, self.clock.now()

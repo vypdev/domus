@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.0.0-edge.128
+
+- Keep daily sequences available to review and disable when the next time falls outside the supported range.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.127
+
+- Clear the unavailable notice when a sequence read succeeds on retry.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.126
+
+- Keep the sequence confirmation close icon legible in light and dark themes.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.125
+
+- Show the UTC offset and repeated-time choice in daily sequence timing reviews and confirmations.
+- Explain when a clock change moves a sequence to the first valid time.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.124
+
+- Keep the recurring template priority menu open while the task list refreshes.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.123
+
+- Keep local sequence edits when another member saves the same draft first.
+- Show the newer saved plan before retrying against its revision.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.122
+
+- Create and edit groups of stock conditions, including negation.
+- Show the next time under the proposed schedule for the enabled revision.
+- Keep task results visible when current access hides their task links.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.121
+
+- Show whether the current member can run the enabled Manual sequence.
+- Distinguish blocked execution from the viewer's access to the run.
+- Clear the condition preview when the author changes the condition or opens another draft.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.120
+
+- Count condition nodes with executable steps when editing a sequence.
+- Reject restored sequence failure states that cannot come from failed wait entry.
+- Retain schema 42 and existing sequence records.
+
+## 0.0.0-edge.119
+
+- Create Manual and Daily automation sequences with ordered task creation and
+  durable waits. Review the saved and enabled revisions before granting execution.
+- Inspect the saved deadline and each settled step. Stopping a sequence retains
+  tasks already created. Recover an uncertain submission using its original request.
+- Upgrade to schema 42 and retain existing Manual and Daily automation records.
+  Keep the previous app and its matching cold checkpoint for rollback.
+
 ## 0.0.0-edge.118
 
 - Disable both Shopping list selectors while they are loading. Restore focus

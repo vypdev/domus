@@ -2,6 +2,10 @@ import {HttpTaskServer} from '../adapters/task-http';
 import {OverviewReadController} from '../application/overview-read';
 import type {TaskOverview} from '../application/task-overview';
 import {HttpAutomationPreview} from '../adapters/automation-preview-http';
+import {HttpAutomationSequences} from '../adapters/automation-sequence-http';
+import {AutomationSequenceJournal, legacyAutomationStorage} from '../adapters/automation-sequence-journal';
+import {AutomationSequenceController} from '../application/automation-sequences';
+import type {SequenceIntent} from '../application/automation-sequences';
 import {AutomationPreviewController} from '../application/automation-preview';
 import type {AutomationPreviewIntent} from '../application/automation-preview';
 import {HttpAutomationDrafts} from '../adapters/automation-draft-http';
@@ -290,6 +294,7 @@ export function mountEntry(page: EntryPage): PageMount {
   let automationSchedulePreview: AutomationSchedulePreviewController | null = null;
   let automationDaily: DailyAutomationController | null = null;
   let automationDailyHistory: AutomationRunHistoryController<ScheduledAutomationRun> | null = null;
+  let automationSequences: AutomationSequenceController | null = null;
   let stockAttention: OverviewReadController<StockAttention> | null = null;
   let shoppingAttention: OverviewReadController<ShoppingAttention> | null = null;
   let familyOverview: OverviewReadController<FamilyWeek> | null = null;
@@ -299,7 +304,7 @@ export function mountEntry(page: EntryPage): PageMount {
   let localeOwner:string|null=null,preferenceIdentity:string|null=null,hadPreference=false,temporaryLanguage=false,temporaryContext:string|null=null;
   const dispose = () => {
     if (stopped) return;
-    stopped = true; widget.abort(); lifetime.abort(); runtime?.dispose(); calendar?.bind(null); family?.bind(null); rewards?.bind(null); inventory?.bind(null); allocation?.bind(null); calendarPreference?.bind(null); review?.bind(null); taskOverview?.bind(null); automationPreview?.bind(null); automationDrafts?.bind(null); automationExecution?.bind(null, null); automationRunHistory?.bind(null, null, null); automationSchedulePreview?.bind(null); automationDaily?.bind(null, null); automationDailyHistory?.bind(null, null, null); error?.remove();
+    stopped = true; widget.abort(); lifetime.abort(); runtime?.dispose(); calendar?.bind(null); family?.bind(null); rewards?.bind(null); inventory?.bind(null); allocation?.bind(null); calendarPreference?.bind(null); review?.bind(null); taskOverview?.bind(null); automationPreview?.bind(null); automationDrafts?.bind(null); automationExecution?.bind(null, null); automationRunHistory?.bind(null, null, null); automationSchedulePreview?.bind(null); automationDaily?.bind(null, null); automationDailyHistory?.bind(null, null, null); automationSequences?.bind(null); error?.remove();
     stockAttention?.bind(null); shoppingAttention?.bind(null); familyOverview?.bind(null);
     if (mounts.get(doc) === dispose) mounts.delete(doc);
   };
@@ -309,7 +314,7 @@ export function mountEntry(page: EntryPage): PageMount {
   }, {signal: lifetime.signal});
   const fail = () => {
     if (stopped || error !== null) return;
-    widget.abort(); runtime?.dispose(); calendar?.bind(null); family?.bind(null); rewards?.bind(null); inventory?.bind(null); allocation?.bind(null); calendarPreference?.bind(null); review?.bind(null); taskOverview?.bind(null); automationPreview?.bind(null); automationDrafts?.bind(null); automationExecution?.bind(null, null); automationRunHistory?.bind(null, null, null); automationSchedulePreview?.bind(null); automationDaily?.bind(null, null); automationDailyHistory?.bind(null, null, null); app?.remove();
+    widget.abort(); runtime?.dispose(); calendar?.bind(null); family?.bind(null); rewards?.bind(null); inventory?.bind(null); allocation?.bind(null); calendarPreference?.bind(null); review?.bind(null); taskOverview?.bind(null); automationPreview?.bind(null); automationDrafts?.bind(null); automationExecution?.bind(null, null); automationRunHistory?.bind(null, null, null); automationSchedulePreview?.bind(null); automationDaily?.bind(null, null); automationDailyHistory?.bind(null, null, null); automationSequences?.bind(null); app?.remove();
     stockAttention?.bind(null); shoppingAttention?.bind(null); familyOverview?.bind(null);
     const locale = language(null, page.navigator.language); doc.documentElement.lang = locale;
     error = doc.createElement('main'); error.id = 'domus-entry-error';
@@ -653,18 +658,24 @@ export function mountEntry(page: EntryPage): PageMount {
     const automation = new AutomationPreviewController(new HttpAutomationPreview(source.target, browser.transport),
       inventoryServer, view => {element.automationPreview = view;});
     automationPreview = automation;
+    const automationStorage = {getItem: (key: string) => browser.storage().getItem(key),
+      setItem: (key: string, value: string) => browser.storage().setItem(key, value),
+      removeItem: (key: string) => browser.storage().removeItem(key)};
+    const priorStorage = legacyAutomationStorage(automationStorage);
+    const sequences = new AutomationSequenceController(new HttpAutomationSequences(source.target, browser.transport),
+      new AutomationSequenceJournal(automationStorage), new BrowserEntropy(browser.random),
+      view => {element.automationSequences = view;});
+    automationSequences = sequences;
     let syncDaily: () => void, syncManual: () => void;
     const execution = new AutomationExecutionController(new HttpAutomationExecution(source.target, browser.transport),
-      new AutomationExecutionSessionJournal({getItem:key => browser.storage().getItem(key),
-        setItem:(key,value) => browser.storage().setItem(key,value), removeItem:key => browser.storage().removeItem(key)}),
+      new AutomationExecutionSessionJournal(priorStorage),
       new BrowserEntropy(browser.random), view => {element.automationExecution = view; syncDaily();});
     automationExecution = execution;
     const runHistory = new AutomationRunHistoryController(new HttpAutomationRunHistory(source.target, browser.transport),
       view => {element.automationRunHistory = view;});
     automationRunHistory = runHistory;
     const daily = new DailyAutomationController(new HttpDailyAutomation(source.target, browser.transport),
-      new DailyAutomationSessionJournal({getItem: key => browser.storage().getItem(key),
-        setItem: (key, value) => browser.storage().setItem(key, value), removeItem: key => browser.storage().removeItem(key)}),
+      new DailyAutomationSessionJournal(priorStorage),
       new BrowserEntropy(browser.random), view => {element.automationDaily = view; syncManual();},
       () => {void execution.handle('reload');});
     automationDaily = daily;
@@ -700,8 +711,7 @@ export function mountEntry(page: EntryPage): PageMount {
       dailyHistory.bind(historyScope, selected?.id ?? null, element.view?.household?.timeZone ?? null);
     };
     const drafts = new AutomationDraftController(new HttpAutomationDrafts(source.target, browser.transport),
-      new AutomationDraftSessionJournal({getItem:key => browser.storage().getItem(key),
-        setItem:(key,value) => browser.storage().setItem(key,value), removeItem:key => browser.storage().removeItem(key)}),
+      new AutomationDraftSessionJournal(priorStorage),
       new BrowserEntropy(browser.random), rule => {
         automation.replaceDraft(rule);
         void dailyPreview.handle({type: 'time', value: rule.dailyTime ?? ''});
@@ -727,15 +737,20 @@ export function mountEntry(page: EntryPage): PageMount {
         } : null);
         automation.bind({key, context, householdId, readOnly, authorization}, visible);
         drafts.bind(draftScope, visible);
+        sequences.bind(visible ? draftScope : null);
         syncExecution(element.automationDrafts);
       } else {
         executionScope = null; historyScope = null; dailyScope = null; dailyPreview.bind(null);
-        automation.bind(null); drafts.bind(null); syncExecution(null);
+        automation.bind(null); drafts.bind(null); sequences.bind(null); syncExecution(null);
       }
     };
     element.addEventListener('domus-automation-preview-intent', event => {
       if (event.target !== element) return;
       void automation.handle((event as CustomEvent<AutomationPreviewIntent>).detail);
+    }, {signal: widget.signal});
+    element.addEventListener('domus-automation-sequence-intent', event => {
+      if (event.target !== element) return;
+      void sequences.handle((event as CustomEvent<SequenceIntent>).detail);
     }, {signal: widget.signal});
     element.addEventListener('domus-automation-draft-intent', event => {
       if (event.target !== element) return;

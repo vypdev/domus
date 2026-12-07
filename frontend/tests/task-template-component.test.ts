@@ -59,6 +59,29 @@ test.each(['en', 'es'] as const)('C18/C19 %s published controls open current con
     expected_revision: '5', title: 'New title', description: 'New\ntext', priority: 'urgent', tags: ['Kept'], state: 'active'}}}]);
   await f.press('templateCancel'); expect(f.root.querySelector('form')).toBeNull(); expect(f.intents).toHaveLength(1);
 });
+test('a task-list refresh leaves the open template priority picker available', async () => {
+  const f = await mount('es');
+  await f.press('templateEdit');
+  const select = f.root.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#template-priority')!;
+  await select.updateComplete;
+  const trigger = select.shadowRoot!.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+  trigger.click();
+  await select.updateComplete;
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+  f.element.view = view({page: {items: [detail], nextCursor: 'next-page'}});
+  await f.element.updateComplete;
+  await select.updateComplete;
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  const urgent = [...select.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')]
+    .find(option => option.textContent === f.text('priority_urgent'))!;
+  urgent.click();
+  await f.element.updateComplete;
+  await f.submit();
+  expect(f.intents).toMatchObject([{type: 'updateTemplate', command: {payload: {priority: 'urgent'}}}]);
+});
+
 test.each(['title', 'description'] as const)('C20 invalid %s remains visible, has an accessible error and focuses that field', async field => {
   const f = await mount(); await f.press('templateEdit'); await f.change('#template-' + field, field === 'title' ? '' : '🧹'.repeat(4001));
   await f.submit(); const control = f.root.querySelector<HaTextField | HaTextArea>('#template-' + field)!;

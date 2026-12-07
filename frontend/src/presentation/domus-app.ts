@@ -13,6 +13,8 @@ import type {TaskOverviewView} from '../application/task-overview';
 import './domus-automation-preview';
 import type {AutomationPreviewView} from '../application/automation-preview';
 import './domus-automation-drafts';
+import './domus-automation-sequences';
+import type {SequenceView} from '../application/automation-sequences';
 import './domus-automation-execution';
 import './domus-automation-run-history';
 import './domus-automation-daily';
@@ -65,7 +67,7 @@ export type EntryIntent = Readonly<{type: 'refresh' | 'request_membership' | 'lo
 /** Owned rendering only; intents cross a semantic boundary and never grant command authority. */
 export class DomusApp extends LitElement {
   static properties = {inventory: {attribute:false}, rewards: {attribute:false}, allocation: {attribute:false}, family: {attribute:false}, familyScopeKey: {attribute:false}, familyToday: {attribute:false}, recurrenceReview: {attribute:false}, calendar: {attribute:false}, calendarPreference: {attribute:false}, calendarScopeKey: {attribute:false}, calendarToday: {attribute:false}, tasks: {attribute: false}, view: {attribute: false}, administration: {attribute:false}, deployment: {attribute: false}, language: {attribute: false},
-    taskOverview: {attribute: false}, automationPreview: {attribute: false}, automationDrafts: {attribute: false}, automationExecution: {attribute: false}, automationRunHistory: {attribute: false}, automationSchedulePreview: {attribute: false}, automationDaily: {attribute: false}, automationDailyHistory: {attribute: false}, stockAttention: {attribute: false}, shoppingAttention: {attribute: false}, familyOverview: {attribute: false},
+    taskOverview: {attribute: false}, automationPreview: {attribute: false}, automationDrafts: {attribute: false}, automationExecution: {attribute: false}, automationRunHistory: {attribute: false}, automationSchedulePreview: {attribute: false}, automationDaily: {attribute: false}, automationDailyHistory: {attribute: false}, automationSequences: {attribute: false}, stockAttention: {attribute: false}, shoppingAttention: {attribute: false}, familyOverview: {attribute: false},
     scheduleReadPending: {attribute: false}, signInRecovery: {attribute: false}, workspaceDestination: {attribute: false}, nameDraft: {state: true}, zoneDraft: {state: true}};
   static styles = styles;
   declare view: EntryView | null;
@@ -79,6 +81,7 @@ export class DomusApp extends LitElement {
   declare automationSchedulePreview: SchedulePreviewView | null;
   declare automationDaily: DailyView | null;
   declare automationDailyHistory: DailyHistoryView | null;
+  declare automationSequences: SequenceView | null;
   declare stockAttention: StockAttentionView | null;
   declare shoppingAttention: ShoppingAttentionView | null;
   declare familyOverview: FamilyOverviewView | null;
@@ -112,6 +115,7 @@ export class DomusApp extends LitElement {
     this.workspaceDestination = null; this.taskOverview = null; this.automationPreview = null; this.nameDraft = ''; this.zoneDraft = '';
     this.automationDrafts = null; this.automationExecution = null; this.automationRunHistory = null; this.automationSchedulePreview = null;
     this.automationDaily = null; this.automationDailyHistory = null;
+    this.automationSequences = null;
     this.stockAttention = null; this.shoppingAttention = null; this.familyOverview = null;
   }
   disconnectedCallback(): void {super.disconnectedCallback(); this.dispatchEvent(new Event('domus-detached'));}
@@ -344,6 +348,7 @@ export class DomusApp extends LitElement {
         <domus-automation-execution .view=${this.automationExecution} .language=${this.language}></domus-automation-execution>
         <domus-automation-daily-history .view=${this.automationDailyHistory} .language=${this.language}></domus-automation-daily-history>
         <domus-automation-run-history .view=${this.automationRunHistory} .language=${this.language}></domus-automation-run-history>
+        <domus-automation-sequences .view=${this.automationSequences} .language=${this.language}></domus-automation-sequences>
         <domus-administration .view=${this.administration} .language=${this.language}
           .pending=${view?.busy===true&&(decision?.state==='active'||this.administration!==null)}
           .retired=${closed||view?.notice==='context_changed'||(view?.phase==='ready'&&decision?.state!=='active')}></domus-administration>

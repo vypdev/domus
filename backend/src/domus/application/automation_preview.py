@@ -11,6 +11,7 @@ from domus.application.task_authorization import TaskAccess
 from domus.domain.automation import (
     AutomationConditionResult,
     AutomationRule,
+    AutomationSequence,
     AutomationSimulation,
     DailyTrigger,
     evaluate_conditions,
@@ -84,6 +85,12 @@ def evaluate_scheduled_rule(
     if not isinstance(rule.trigger, DailyTrigger):
         raise InvalidInput("automation_requires_daily_trigger")
     return evaluate_conditions(rule.condition, _stock_condition(unit, home))
+
+
+def evaluate_sequence(
+    unit: UnitOfWork, home: str, plan: AutomationSequence
+) -> AutomationConditionResult:
+    return evaluate_conditions(plan.condition, _stock_condition(unit, home))
 
 
 @dataclass(frozen=True, slots=True)

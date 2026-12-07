@@ -11,6 +11,7 @@ from domus.application.automation_schedule_preview import AutomationSchedulePrev
 from domus.application.automation_scheduled_control import DailyAutomationControl
 from domus.application.automation_scheduled_history import ScheduledAutomationHistory
 from domus.application.automation_scheduled_planning import DailyAutomationPlanner
+from domus.application.automation_sequences import AutomationSequences
 from domus.application.calendar_commands import CalendarCommands
 from domus.application.calendar_queries import CalendarQueries
 from domus.application.family_queries import FamilyQueries
@@ -129,6 +130,16 @@ def task_contexts(
                 DailyAutomationPlanner(planner.times),
             ),
             ScheduledAutomationHistory(store, scope, actor.read, cursors),
+            AutomationSequences(
+                store,
+                scope,
+                actor,
+                actor.read,
+                clock,
+                identifiers,
+                DailyAutomationPlanner(planner.times),
+                cursors,
+            ),
         )
 
     return context

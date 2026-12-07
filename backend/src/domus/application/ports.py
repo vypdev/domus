@@ -4,6 +4,7 @@ from contextlib import AbstractContextManager
 from typing import Protocol
 
 from domus.application.automation_scheduled_ports import ScheduledAutomationRecords
+from domus.application.automation_sequence_ports import SequenceRecords
 from domus.application.inventory_ports import InventoryRecords
 from domus.application.member_profile_ports import MemberPreferencesRepository, MemberPresentations
 from domus.application.point_allocation_ports import PointAllocations
@@ -13,7 +14,12 @@ from domus.application.reward_ports import RewardsRepository
 from domus.application.shopping_ports import ShoppingListRecords, ShoppingRecords
 from domus.application.task_material_ports import TaskMaterialRepository
 from domus.application.task_ports import TaskRepository
-from domus.domain.automation import AutomationControl, AutomationDraft
+from domus.domain.automation import (
+    AutomationControl,
+    AutomationDraft,
+    AutomationRule,
+    AutomationSequence,
+)
 from domus.domain.calendar_values import (
     CalendarCandidate,
     CalendarFilters,
@@ -126,7 +132,18 @@ class AutomationDraftRecords(Protocol):
         self, household_id: str, rule_id: str, revision: int
     ) -> AutomationDraft | None: ...
     def page(self, household_id: str, after: str, limit: int) -> tuple[AutomationDraft, ...]: ...
-    def append(self, household_id: str, draft: AutomationDraft) -> None: ...
+    def sequence_latest(
+        self, household_id: str, rule_id: str
+    ) -> AutomationDraft[AutomationSequence] | None: ...
+    def sequence_revision(
+        self, household_id: str, rule_id: str, revision: int
+    ) -> AutomationDraft[AutomationSequence] | None: ...
+    def sequence_page(
+        self, household_id: str, after: str, limit: int
+    ) -> tuple[AutomationDraft[AutomationSequence], ...]: ...
+    def append(
+        self, household_id: str, draft: AutomationDraft[AutomationRule | AutomationSequence]
+    ) -> None: ...
 
 
 class AutomationControls(Protocol):
@@ -137,6 +154,9 @@ class AutomationControls(Protocol):
 
 
 class UnitOfWork(Protocol):
+    @property
+    def automation_sequences(self) -> SequenceRecords: ...
+
     @property
     def scheduled_automations(self) -> ScheduledAutomationRecords: ...
 

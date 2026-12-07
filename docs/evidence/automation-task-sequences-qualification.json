@@ -1,0 +1,21 @@
+{
+  "candidate": {
+    "compiledUI": {
+      ".vite/manifest.json": "3d124f9c0df8faeba342e8b3d74fcf55ebdd7f91a7454075a680501a7bdc9497",
+      "assets/index-9llvVFCq.js": "f7f8a08fe33ee1bf51d513bd0a15e4a2108d5eefa731b1f1bdab23131699d580",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "index.html": "ed0ef5168d0a631aebbc57b5cc13741a7be0e06764208b58bef769a6fb23daca"
+    },
+    "sourceArchiveSHA256": "b8038189a3200e120d7d625fcbec7e34945dc86e6fdfb2c1fdcb5a0acca65c07",
+    "sourceCommit": "90d8d1343828b8139e26a9803d631d6bfcfa84b4",
+    "storageSchema": 42,
+    "version": "0.0.0-edge.128",
+    "wheelSHA256": "324f235379e1cf241feeac4aadf7229269374109cd2d0082c49fd37ada542ac2"
+  },
+  "predecessor": {
+    "fixtureSHA256": "e286ef2cb8a62d0c88d2e06f99a99ae44a9b26576d2290b8a5b1516c69f65dc3",
+    "sourceCommit": "e7db0cd7d6ec184aa4756eb50abc3e75d8de406d",
+    "storageSchema": 41,
+    "version": "0.0.0-edge.118"
+  }
+}

@@ -5,6 +5,8 @@ from collections.abc import Callable
 from domus.application.automation_scheduled_execution import ScheduledAutomationExecution
 from domus.application.automation_scheduled_planning import DailyAutomationPlanner
 from domus.application.automation_scheduled_runner import DailyAutomationRunner, DailyAutomationTick
+from domus.application.automation_sequence_execution import SequenceExecution
+from domus.application.automation_sequence_runner import SequenceRunner
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.ports import Transactions
 from domus.domain.errors import Forbidden
@@ -21,9 +23,10 @@ def automation_worker(
     planner = DailyAutomationPlanner(PinnedRecurrenceTime())
     startup_ms = clock.now()
     runner: DailyAutomationRunner | None = None
+    sequences: SequenceRunner | None = None
 
     def tick(should_continue: Callable[[], bool]) -> DailyAutomationTick:
-        nonlocal runner
+        nonlocal runner, sequences
         if not should_continue():
             return DailyAutomationTick("stopped")
         with store.read() as unit:
@@ -32,17 +35,19 @@ def automation_worker(
             home = unit.households.current()
         if home is None:
             return DailyAutomationTick("unconfigured")
-        if runner is None:
+        if runner is None or sequences is None:
+            scope = MaintenanceScope(installation, home.household_id)
             runner = DailyAutomationRunner(
-                ScheduledAutomationExecution(
-                    store,
-                    MaintenanceScope(installation, home.household_id),
-                    clock,
-                    identifiers,
-                    planner,
-                    startup_ms,
-                )
+                ScheduledAutomationExecution(store, scope, clock, identifiers, planner, startup_ms)
             )
-        return runner.tick(should_continue)
+            sequences = SequenceRunner(
+                SequenceExecution(store, scope, clock, identifiers, planner, startup_ms)
+            )
+        legacy = runner.tick(should_continue)
+        current = sequences.tick(should_continue)
+        steps = legacy.steps + current.steps
+        if current.status == "stopped":
+            return DailyAutomationTick("stopped", steps)
+        return DailyAutomationTick("processed" if steps else "idle", steps)
 
     return MaintenanceWorker(tick, "automation")

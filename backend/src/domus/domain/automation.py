@@ -3,7 +3,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Self
 
 from domus.domain.errors import InvalidInput
 from domus.domain.identity import validate_revision
@@ -12,8 +12,12 @@ from domus.domain.task_values import TaskContent
 
 AUTOMATION_RULE_VERSION = 1
 DAILY_AUTOMATION_RULE_VERSION = 2
+SEQUENCE_AUTOMATION_RULE_VERSION = 3
 MAX_RULE_NODES = 64
 MAX_CONDITION_DEPTH = 8
+MAX_SEQUENCE_STEPS = MAX_RULE_NODES - 1
+MAX_SEQUENCE_TASKS = 32
+MAX_SEQUENCE_WAIT_SECONDS = 2_592_000
 DAILY_TIME_PATTERN = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
 
@@ -41,6 +45,12 @@ def _read_trigger(value: JsonValue) -> AutomationTrigger:
             return DailyTrigger(local_time)
         case _:
             raise InvalidInput("invalid_automation_rule")
+
+
+def _trigger_value(trigger: AutomationTrigger) -> JsonObject:
+    if trigger == "manual":
+        return {"kind": "manual"}
+    return {"kind": "daily", "time": trigger.time}
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +117,31 @@ def _read_condition(value: JsonValue) -> Condition:
             raise InvalidInput("invalid_automation_condition")
 
 
+def _require_node_budget(condition: Condition | None, initial_nodes: int) -> None:
+    pending = [] if condition is None else [(condition, 1)]
+    size = initial_nodes
+    while pending:
+        current, depth = pending.pop()
+        if depth > MAX_CONDITION_DEPTH:
+            raise InvalidInput("automation_condition_depth")
+        size += 1
+        children = _children(current)
+        if size + len(pending) + len(children) > MAX_RULE_NODES:
+            raise InvalidInput("automation_rule_node_limit")
+        pending.extend((child, depth + 1) for child in reversed(children))
+
+
+def _stock_products(condition: Condition | None) -> tuple[str, ...]:
+    pending = [] if condition is None else [condition]
+    products: dict[str, None] = {}
+    while pending:
+        current = pending.pop()
+        if isinstance(current, StockCondition):
+            products[current.product_id] = None
+        pending.extend(reversed(_children(current)))
+    return tuple(products)
+
+
 @dataclass(frozen=True, slots=True)
 class AutomationRule:
     version: int
@@ -128,48 +163,26 @@ class AutomationRule:
             or not isinstance(self.task, TaskContent)
         ):
             raise InvalidInput("invalid_automation_rule")
-        pending = [] if self.condition is None else [(self.condition, 1)]
-        size = 2  # The trigger and the proposed action.
-        while pending:
-            condition, depth = pending.pop()
-            if depth > MAX_CONDITION_DEPTH:
-                raise InvalidInput("automation_condition_depth")
-            size += 1
-            children = _children(condition)
-            if size + len(pending) + len(children) > MAX_RULE_NODES:
-                raise InvalidInput("automation_rule_node_limit")
-            pending.extend((child, depth + 1) for child in reversed(children))
+        _require_node_budget(self.condition, 2)
 
     def document(self) -> JsonDocument:
         """Persist the closed definition of the proposed task."""
         if self.task != TaskContent(self.task.title):
             raise InvalidInput("invalid_automation_rule")
-        trigger = (
-            {"kind": "manual"}
-            if self.trigger == "manual"
-            else {"kind": "daily", "time": self.trigger.time}
-        )
         return JsonDocument.from_value(
             {
                 "version": self.version,
-                "trigger": trigger,
+                "trigger": _trigger_value(self.trigger),
                 "action": {"kind": "task.create", "title": self.task.title},
                 "condition": None if self.condition is None else _condition_value(self.condition),
             }
         )
 
     def stock_products(self) -> tuple[str, ...]:
-        pending = [] if self.condition is None else [self.condition]
-        products: dict[str, None] = {}
-        while pending:
-            condition = pending.pop()
-            if isinstance(condition, StockCondition):
-                products[condition.product_id] = None
-            pending.extend(reversed(_children(condition)))
-        return tuple(products)
+        return _stock_products(self.condition)
 
     @classmethod
-    def from_document(cls, document: JsonDocument) -> AutomationRule:
+    def from_document(cls, document: JsonDocument) -> Self:
         match document.decode():
             case {
                 "version": int() as version,
@@ -189,10 +202,108 @@ class AutomationRule:
 
 
 @dataclass(frozen=True, slots=True)
-class AutomationDraft:
+class TaskStep:
+    title: str
+
+    def __post_init__(self) -> None:
+        TaskContent(self.title)
+
+    @property
+    def task(self) -> TaskContent:
+        return TaskContent(self.title)
+
+
+@dataclass(frozen=True, slots=True)
+class WaitStep:
+    seconds: int
+
+    def __post_init__(self) -> None:
+        if type(self.seconds) is not int or not 0 <= self.seconds <= MAX_SEQUENCE_WAIT_SECONDS:
+            raise InvalidInput("invalid_automation_wait")
+
+
+type SequenceStep = TaskStep | WaitStep
+
+
+def _step_value(step: SequenceStep) -> JsonObject:
+    if isinstance(step, TaskStep):
+        return {"kind": "task.create", "title": step.title}
+    return {"kind": "wait", "seconds": step.seconds}
+
+
+def _read_step(value: JsonValue) -> SequenceStep:
+    match value:
+        case {"kind": "task.create", "title": str() as title, **extra} if not extra:
+            return TaskStep(title)
+        case {"kind": "wait", "seconds": int() as seconds, **extra} if not extra:
+            return WaitStep(seconds)
+        case _:
+            raise InvalidInput("invalid_automation_step")
+
+
+@dataclass(frozen=True, slots=True)
+class AutomationSequence:
+    """A closed v3 plan shared by the Manual and Daily sequence entrypoints."""
+
+    trigger: AutomationTrigger
+    condition: Condition | None
+    steps: tuple[SequenceStep, ...]
+
+    def __post_init__(self) -> None:
+        if self.trigger != "manual" and not isinstance(self.trigger, DailyTrigger):
+            raise InvalidInput("invalid_automation_rule")
+        if type(self.steps) is not tuple or not 1 <= len(self.steps) <= MAX_SEQUENCE_STEPS:
+            raise InvalidInput("invalid_automation_steps")
+        if not all(isinstance(step, (TaskStep, WaitStep)) for step in self.steps):
+            raise InvalidInput("invalid_automation_step")
+        if sum(isinstance(step, TaskStep) for step in self.steps) > MAX_SEQUENCE_TASKS:
+            raise InvalidInput("automation_task_limit")
+        _require_node_budget(self.condition, 1 + len(self.steps))
+
+    @property
+    def creates_tasks(self) -> bool:
+        return any(isinstance(step, TaskStep) for step in self.steps)
+
+    def document(self) -> JsonDocument:
+        return JsonDocument.from_value(
+            {
+                "version": SEQUENCE_AUTOMATION_RULE_VERSION,
+                "trigger": _trigger_value(self.trigger),
+                "condition": None if self.condition is None else _condition_value(self.condition),
+                "steps": [_step_value(step) for step in self.steps],
+            }
+        )
+
+    def stock_products(self) -> tuple[str, ...]:
+        return _stock_products(self.condition)
+
+    @classmethod
+    def from_document(cls, document: JsonDocument) -> Self:
+        match document.decode():
+            case {
+                "version": int() as version,
+                "trigger": trigger,
+                "condition": condition,
+                "steps": list() as steps,
+                **extra,
+            } if version == SEQUENCE_AUTOMATION_RULE_VERSION and not extra:
+                # Check the step bound before interpreting individual fields.
+                if not 1 <= len(steps) <= MAX_SEQUENCE_STEPS:
+                    raise InvalidInput("invalid_automation_steps")
+                return cls(
+                    _read_trigger(trigger),
+                    None if condition is None else _read_condition(condition),
+                    tuple(_read_step(step) for step in steps),
+                )
+            case _:
+                raise InvalidInput("invalid_automation_rule")
+
+
+@dataclass(frozen=True, slots=True)
+class AutomationDraft[Definition: AutomationRule | AutomationSequence = AutomationRule]:
     rule_id: str
     revision: int
-    rule: AutomationRule
+    rule: Definition
 
     def __post_init__(self) -> None:
         validate_identifier(self.rule_id)
