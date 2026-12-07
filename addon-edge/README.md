@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.124 keeps the recurring task template priority menu open during task-list
+refreshes. It retains schema 42.
+
 Edge.123 keeps local edits when a sequence draft changes elsewhere. Review the
 new saved plan and choose to keep your edits before saving the next revision.
 It retains schema 42.

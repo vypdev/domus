@@ -331,10 +331,10 @@ jobs:
       DOMUS_IMAGE_PREFIX: domus-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
       # Platform manifests from the immutable Core 2026.10.4 index.
       DOMUS_HA_CORE_IMAGE: ghcr.io/home-assistant/home-assistant@${{ matrix.core_digest }}
-    # Emulated amd64 needs ~33m for image builds and 80 container checks, then
-    # the complete 146-journey browser inventory, its host lock and cleanup.
-    # Keep every per-test deadline and zero retries unchanged.
-    timeout-minutes: 75
+    # Edge.123 reached the browser step after 55m of emulated amd64 setup,
+    # image builds and container checks. Allow up to 10m for the host lock,
+    # 30m for all 146 browser journeys and 5m for evidence and cleanup.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7.0.1
         with:

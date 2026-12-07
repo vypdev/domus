@@ -27,8 +27,8 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.123 artifact](../../addon-edge/artifact.json) pins immutable source
-`443d6fe0e0ccdd87b287da1ff05e4d876ff6131e`. The [candidate record](automation-task-sequences-qualification.json)
+The [Edge.124 artifact](../../addon-edge/artifact.json) pins immutable source
+`de2b603868449d214d8f0d2d1ef94b9738c64793`. The [candidate record](automation-task-sequences-qualification.json)
 identifies that source, the wheel digest and the compiled browser assets.
 
 Edge.119 through Edge.122 each exercised installed Home Assistant Ingress and
@@ -36,7 +36,14 @@ standalone with Home Assistant authentication. After a Domus restart, each run
 used its original wait deadline and created its two tasks once. Edge.122 also
 saved and reopened a draft with a nested stock condition in Ingress.
 
-Edge.123 preserves local edits after a competing save and requires the member
-to review the latest saved plan before retrying. All 2,654 frontend tests passed
-with full statement, function, line and branch coverage. Exact-source CI,
-review and installed Edge.123 acceptance remain delivery gates.
+Edge.123 preserved local edits after a competing save in installed Ingress.
+A new run kept its saved deadline across restart and showed three settled steps
+and two task links.
+
+Edge.124 keeps the recurring task template priority menu open during a
+task-list refresh. The [Chromium regression](../../frontend/tests/task-template-component.test.ts)
+failed before the fix and passed afterward. The original Spanish touch journey
+also passed three times in each composition in the local source campaign.
+All 2,655 frontend tests passed with full statement, function, line and branch
+coverage. Exact-source CI, review and installed Edge.124 acceptance remain
+delivery gates.

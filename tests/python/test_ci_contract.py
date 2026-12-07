@@ -548,7 +548,9 @@ def test_installed_copilot_resources_match_reviewed_snapshots(relative: str, exp
 
 
 def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
-    steps = workflow()["jobs"]["containers"]["steps"]
+    job = workflow()["jobs"]["containers"]
+    assert int(job["timeout-minutes"]) >= 100
+    steps = job["steps"]
     actual = next(
         step
         for step in steps

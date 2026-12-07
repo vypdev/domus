@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0-edge.124
+
+- Keep the recurring template priority menu open while the task list refreshes.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.123
 
 - Keep local sequence edits when another member saves the same draft first.
