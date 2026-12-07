@@ -155,13 +155,16 @@ for (const mode of ['native','standalone'] as const) {
         await expect(retry).toBeEnabled();
         await expect(cancel).toBeDisabled();
         expect(writes).toBe(2);
-        const rejected = page.waitForResponse(response => response.url() === commands && response.request().method() === 'POST');
-        await activate(retry);
-        const rejection = await rejected;
-        expect(rejection.status()).toBe(409);
-        expect(await rejection.json()).toMatchObject({code:'shopping_list_duplicate'});
         expect(renameKey).toBeTruthy();
-        expect((await rejection.request().allHeaders())['idempotency-key']).toBe(renameKey);
+        await page.route(commands, async route => {
+          expect((await route.request().allHeaders())['idempotency-key']).toBe(renameKey);
+          // Check the real reply before Chromium can discard its response body.
+          const response = await route.fetch({maxRetries:0,maxRedirects:0});
+          expect(response.status()).toBe(409);
+          expect(await response.json()).toMatchObject({code:'shopping_list_duplicate'});
+          await route.fulfill({response});
+        }, {times:1});
+        await activate(retry);
         await expect(listName).toBeEnabled();
         await expect(listName).toHaveValue('General');
         await expect(cancel).toBeEnabled();
