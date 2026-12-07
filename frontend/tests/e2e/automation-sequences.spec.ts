@@ -62,12 +62,24 @@ for (const mode of ['native', 'standalone'] as const) {
         await expect(deadlineInput).toHaveValue('12');
         await activate(button('Preview', 'Previsualizar'));
         await expect(workspace.getByText(label('The condition is met now.', 'La condición se cumple ahora.'))).toBeVisible();
+        let ruleId = '';
+        let contextAssertion = '';
+        // Keep the upstream receipt before Chromium can discard its body during a navigation.
+        await page.route(api, async route => {
+          if (route.request().method() !== 'POST') return route.continue();
+          const response = await route.fetch({maxRetries: 0, maxRedirects: 0});
+          expect(response.status()).toBe(200);
+          ruleId = (await response.json()).result.rule_id as string;
+          contextAssertion = (await route.request().allHeaders())['x-domus-context'];
+          await route.fulfill({response});
+        });
         const saving = page.waitForResponse(response => response.url() === api && response.request().method() === 'POST');
         await activate(button('Save draft', 'Guardar borrador'));
-        const saved = await saving;
-        expect(saved.status()).toBe(200);
-        const ruleId = (await saved.json()).result.rule_id as string;
-        const assertion = {'X-Domus-Context': (await saved.request().allHeaders())['x-domus-context']};
+        expect((await saving).status()).toBe(200);
+        await page.unroute(api);
+        expect(ruleId).toMatch(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u);
+        expect(contextAssertion).toBeTruthy();
+        const assertion = {'X-Domus-Context': contextAssertion};
         await activate(button('Enable revision', 'Activar revisión'));
         await expect(workspace.getByText(label('This household rule can create the tasks shown in the saved plan.',
           'Esta regla del hogar puede crear las tareas que se muestran en el plan guardado.'))).toBeVisible();
