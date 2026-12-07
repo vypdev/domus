@@ -27,7 +27,7 @@
     "domus/application/automation_sequence_ports.py": "83a67af94bd5acf8f16703ee259c12a31d876d17b99e53c41cf0b1ae9ef7c1c2",
     "domus/application/automation_sequence_runner.py": "8719c7f3e662a0d51ea2485c7f455d28dd390d4cff650ebddc7e70588382255c",
     "domus/application/automation_sequence_terminal.py": "fdc66a0a4fdb6250abfaef3919b988e842c8a776a6c7f7f72dd463d3be2b8f16",
-    "domus/application/automation_sequences.py": "f9f1ba9b38ddb771d2f74ae58b49839ea9fa128341ec7b995a962553f54b0baf",
+    "domus/application/automation_sequences.py": "015aeee2d0806ee6b53fbd8cc5155057cffed6a73aa1ab2d2a3cd29f4d57b920",
     "domus/application/calendar_commands.py": "bec257c2b7ba07166e69b1dd7ed0016541cd30ab6cb26f18f4fc4dce11017001",
     "domus/application/calendar_queries.py": "37b9b8f1d43d9a21cc73c2533a908570783116ff7e5b6db47d6591dfbe2393d9",
     "domus/application/commands.py": "b41069d5db23e594f135bc742f2479e25fce537dc0966052546d95409dc7bc05",
@@ -266,8 +266,8 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "8a3b1ffa7fee1ba131de69c677c03179bb91e6695e4b4f06ca33f74796fcdba8",
-  "sourceCommit": "9b5caf6273541cb5a5a631d10817b52a5a2671bc",
+  "sourceArchiveSHA256": "b8038189a3200e120d7d625fcbec7e34945dc86e6fdfb2c1fdcb5a0acca65c07",
+  "sourceCommit": "90d8d1343828b8139e26a9803d631d6bfcfa84b4",
   "storageSchema": 42,
   "uiFiles": {
     ".vite/manifest.json": "3d124f9c0df8faeba342e8b3d74fcf55ebdd7f91a7454075a680501a7bdc9497",
@@ -275,6 +275,6 @@
     "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
     "index.html": "ed0ef5168d0a631aebbc57b5cc13741a7be0e06764208b58bef769a6fb23daca"
   },
-  "version": "0.0.0-edge.127",
-  "wheelSHA256": "8284cbe6b9a2c6d5e38661f9f20cad70eb8a1bbbec1112fe88687e9d000b3ab3"
+  "version": "0.0.0-edge.128",
+  "wheelSHA256": "324f235379e1cf241feeac4aadf7229269374109cd2d0082c49fd37ada542ac2"
 }

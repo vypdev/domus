@@ -27,8 +27,8 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.127 artifact](../../addon-edge/artifact.json) pins immutable source
-`9b5caf6273541cb5a5a631d10817b52a5a2671bc`. The [candidate record](automation-task-sequences-qualification.json)
+The [Edge.128 artifact](../../addon-edge/artifact.json) pins immutable source
+`90d8d1343828b8139e26a9803d631d6bfcfa84b4`. The [candidate record](automation-task-sequences-qualification.json)
 identifies that source, the wheel digest and the compiled browser assets.
 
 Edge.119 through Edge.122 each exercised installed Home Assistant Ingress and
@@ -77,4 +77,13 @@ wait survived a runtime restart. Each run retained its original deadline and
 first operation, cleared the notice after a successful read retry, and showed
 both tasks exactly once after refreshing the task list. The four clock-change
 journeys also passed against this wheel.
-Exact-source CI, review and installed Edge.127 acceptance remain delivery gates.
+In four additional Edge.127 Chromium journeys, restoring a snapshot from
+during the wait preserved the deadline and terminal receipts. The first task
+remained current and the later task stayed in history without being recreated.
+Five installed-wheel backend cases also passed restore and rollback checks.
+
+Edge.128 keeps a daily sequence readable and allows disablement at the latest
+supported instant. Proposed and adoption times are unavailable at that boundary.
+The regression exercised the real planner and confirmed that the approved state
+remains readable before disablement. Exact-source CI, review and installed
+Edge.128 acceptance remain delivery gates.

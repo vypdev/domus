@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0-edge.128
+
+- Keep daily sequences available to review and disable when the next time falls outside the supported range.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.127
 
 - Clear the unavailable notice when a sequence read succeeds on retry.
