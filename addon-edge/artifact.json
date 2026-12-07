@@ -27,7 +27,7 @@
     "domus/application/automation_sequence_ports.py": "83a67af94bd5acf8f16703ee259c12a31d876d17b99e53c41cf0b1ae9ef7c1c2",
     "domus/application/automation_sequence_runner.py": "8719c7f3e662a0d51ea2485c7f455d28dd390d4cff650ebddc7e70588382255c",
     "domus/application/automation_sequence_terminal.py": "fdc66a0a4fdb6250abfaef3919b988e842c8a776a6c7f7f72dd463d3be2b8f16",
-    "domus/application/automation_sequences.py": "c983ed84c569afbfe55d0c82fe711e525998efc0e7452e7b9e414fea8785a2c3",
+    "domus/application/automation_sequences.py": "eddbbd37dbe8df9b70709d5626d11d2c84c27d997a23a74bd9a69ab243e6bf42",
     "domus/application/calendar_commands.py": "bec257c2b7ba07166e69b1dd7ed0016541cd30ab6cb26f18f4fc4dce11017001",
     "domus/application/calendar_queries.py": "37b9b8f1d43d9a21cc73c2533a908570783116ff7e5b6db47d6591dfbe2393d9",
     "domus/application/commands.py": "b41069d5db23e594f135bc742f2479e25fce537dc0966052546d95409dc7bc05",
@@ -121,7 +121,7 @@
     "domus/composition/tasks.py": "64a53020147599f63ecf800b307e1b93bd471cb6188789de82dcdb51908aef4f",
     "domus/domain/__init__.py": "0aac8a2ba41471d7a174ef7baca6073c95009a9db96df3e032392aa4f80bd079",
     "domus/domain/activation.py": "fcb2e47e939127d5e254e2136fb7f1459b40fa8c8561100579fced49666ad0fe",
-    "domus/domain/automation.py": "ff6040c072bebfd73e718f1bc496aee610fff1951c4201bbd60de3882d81f831",
+    "domus/domain/automation.py": "b10c20e14e0d8f609ff6e9436d0ad8abea785bfc6ffca295c406a5d544c623aa",
     "domus/domain/automation_scheduling.py": "fa6d1d5c1b812b4a18f6b1e0c3d13cda2e31eee0f87a54d3a5847984d04efac7",
     "domus/domain/automation_sequence_progress.py": "388a69a16e30b0d50e40df69381c0e689383f610cb8c8a3ca9111919cf285dc3",
     "domus/domain/calendar_values.py": "5a0f3821391f10fbab05c00f775133683203e7f4b7c5861718bef1f98dedc219",
@@ -169,7 +169,7 @@
     "domus/entrypoints/administration_http.py": "9ab62ee9759a4b31c5e994354562b48b947bd3428a5866dd9faeb0545ae37afe",
     "domus/entrypoints/automation_http.py": "ce0d1c76b172664bafa6e51f8187e11fab587f4cd5548bc52ef4a0771eee1aa3",
     "domus/entrypoints/automation_scheduled_http.py": "7e90665629e8f5816edfc832e978951c35a205580a90c9000ba3934498e2c838",
-    "domus/entrypoints/automation_sequence_http.py": "cd39b939fe32fc52976d382c616cdd768bb27ba004fa73522bc542a74550ff14",
+    "domus/entrypoints/automation_sequence_http.py": "c35684a2488ca58055b73d4d8e3057c3440fddf49e3d84d8260dfc8acb6012ca",
     "domus/entrypoints/bounded_http.py": "d8047746eddb7193f1aa9f16007958c79cc6ae7ac1c30ab93909883e3aa97b54",
     "domus/entrypoints/calendar_http.py": "5a7359ac2a876296a13bfe4bc63ac69bd36aec48e55c536a20470a789a6fef13",
     "domus/entrypoints/console_recovery.py": "854a3f8d7a2e74f301ac5bd4b54682e409e2669a3bb7e05546e479c113c09026",
@@ -266,15 +266,15 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "697ea2857b3e50bae9e9a015406533a2c69246f5e292a02ef7733f4a9e52c83f",
-  "sourceCommit": "d60c54f562b0871ccc53535fc648b1e5141859d6",
+  "sourceArchiveSHA256": "f499bb09bc37dc11196285b83d73493a2b541eb83ce4cefc8c7d0ef17bd39a28",
+  "sourceCommit": "0aa95fa4ba912e5c16d4932d4d62c0c3cd54fbee",
   "storageSchema": 42,
   "uiFiles": {
-    ".vite/manifest.json": "2baf67cf0aa0b45cdf81ec97f492c324f45e6c961c126549b6c6f3ace5976cf3",
+    ".vite/manifest.json": "e6620c104a0b53032a678e6879f0e52269075f9a6b6c9904a42920e838ea9bd2",
+    "assets/index-C3rs24wd.js": "60690f0e95e4f293d6f75b4aaf634974d174ca85f4d826855148f3f46016a039",
     "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-    "assets/index-Da2eyHJ9.js": "75e305de24e99ec1f14b3ed7913b06de50f29ca322bf823099f4d33e6641d84a",
-    "index.html": "54880636c0a2c4a2961cdfd902a67a73411ea87c9f944ab04ea246b1649a01d1"
+    "index.html": "766cb05018f14c928482135cf9e23e46b332bcc0bbc02c60fef5005eb33ff986"
   },
-  "version": "0.0.0-edge.120",
-  "wheelSHA256": "09e85be2902cfd96edd3fe4037c689f46cc3ff1cbad4e06d17d6ff1603f2abf1"
+  "version": "0.0.0-edge.121",
+  "wheelSHA256": "cb4f9bfa3884e119ff9b98676af6c75e950f1c6518eb75172aaa804fab624a47"
 }

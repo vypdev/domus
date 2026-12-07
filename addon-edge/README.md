@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.121 shows permission to run the enabled Manual sequence, distinguishes blocked
+execution in history and clears stale condition previews. It retains schema 42.
+
 Edge.120 counts condition nodes in the sequence editor and validates failed wait
 states when checking a snapshot. It retains schema 42.
 

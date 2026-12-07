@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.121
+
+- Show whether the current member can run the enabled Manual sequence.
+- Distinguish blocked execution from the viewer's access to the run.
+- Clear the condition preview when the author changes the condition or opens another draft.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.120
 
 - Count condition nodes with executable steps when editing a sequence.
