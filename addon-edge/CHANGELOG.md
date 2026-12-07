@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.0-edge.130
+
+- Include all notices from the published `@vypdev/ha-ui` package.
+- Retain schema 42 and existing household data.
+
+## 0.0.0-edge.129
+
+- Update the shared interface components to `@vypdev/ha-ui` `0.1.0-next.6`.
+- Retain schema 42 and existing household data.
+
 ## 0.0.0-edge.128
 
 - Keep daily sequences available to review and disable when the next time falls outside the supported range.

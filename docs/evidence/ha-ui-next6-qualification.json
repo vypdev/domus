@@ -1,0 +1,41 @@
+{
+  "candidate": {
+    "archiveFiles": 1152,
+    "compiledUI": {
+      ".vite/manifest.json": "2987e0a808da0d99e219492dd6c1612ce7873e3744e1150c0e5c7c12581d32ac",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "assets/index-DN5l0b-w.js": "fa63a4b86a55480b7cee74042fb4e03651721632f2a941232954ee675276d621",
+      "index.html": "218df103633957fac5736839c41375535595039d8e7eebadbcdaae22bf52ef11"
+    },
+    "pythonFilesIdenticalToEdge128": 264,
+    "sha256": "532998cf1e7b10b0cef6f0b124793a21b049323c7c02a5c9cecb5e4a81bba7bd",
+    "sourceCommit": "48ae368e1499513ccdde43f4d1784cfeb9a5ad8a",
+    "sourceTree": "6b87a3403acfb6acae266a7bbef5984a85940ab1",
+    "storageSchema": 42,
+    "version": "0.0.0-edge.130",
+    "wheelSHA256": "2c16e9c83b47723bbc55a08d82825a13f15e6add02cfb242ebd9e14bf2b77e4a"
+  },
+  "dependency": {
+    "integrity": "sha512-/s+YgoxRsBA/nn85yg3n99ltvZhLaezRod2EL65IdbsLesmKFBlfzBMmtL7KvSHQXyRLbsYjTjTRkm3ck2fh5A==",
+    "name": "@vypdev/ha-ui",
+    "version": "0.1.0-next.6"
+  },
+  "edge129RuntimeMatchesExceptNotices": true,
+  "issue": 196,
+  "localChecks": {
+    "catalogBrowserCases": 85,
+    "frontendCoveragePercent": 100,
+    "frontendUnitTests": 2659,
+    "sourceBrowserCases": 201
+  },
+  "packageNotices": [
+    "LICENSE",
+    "NOTICE",
+    "Font-Awesome-Free-7.0.0.txt",
+    "Home-Assistant-Apache-2.0.txt",
+    "Material-Design-Icons-7.4.47.txt",
+    "Noto-Sans-Arabic-OFL-1.1.txt",
+    "Roboto-Apache-2.0.txt",
+    "Web-Awesome-3.14.0-ha.2-MIT.txt"
+  ]
+}
