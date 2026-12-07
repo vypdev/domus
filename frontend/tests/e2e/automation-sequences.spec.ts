@@ -88,13 +88,24 @@ for (const mode of ['native', 'standalone'] as const) {
         await activate(button('Check original request', 'Consultar solicitud original'));
         expect(runId).toMatch(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u);
         const runURL = api + '/runs/' + runId;
-        const read = async () => {
-          const response = await page.request.get(runURL, {headers: assertion});
-          expect(response.ok()).toBe(true);
-          return await response.json() as {status: string; wait_until_ms: number | null; results: {deadline_ms: number | null; task_operation_id: string | null}[]};
+        type Run = {status: string; wait_until_ms: number | null;
+          results: {deadline_ms: number | null; task_operation_id: string | null}[]};
+        const waitForStatus = async (status: 'waiting' | 'completed', timeout: number) => {
+          let run: Run | undefined;
+          await expect.poll(async () => {
+            const response = await page.request.get(runURL, {headers: assertion});
+            if (response.status() === 503) {
+              // The real worker can hold the SQLite write lock while the test reads.
+              expect(await response.json()).toMatchObject({state: 'blocked', code: 'storage_busy'});
+              return null;
+            }
+            expect(response.ok()).toBe(true);
+            run = await response.json() as Run;
+            return run.status;
+          }, {timeout}).toBe(status);
+          return run!;
         };
-        await expect.poll(async () => (await read()).status, {timeout: 24_000}).toBe('waiting');
-        const waiting = await read();
+        const waiting = await waitForStatus('waiting', 24_000);
         expect(waiting.wait_until_ms).toBeGreaterThan(0);
         expect(waiting.results[0].task_operation_id).toBeTruthy();
         await page.reload();
@@ -104,8 +115,7 @@ for (const mode of ['native', 'standalone'] as const) {
         await activate(button('Show sequences', 'Mostrar secuencias'));
         await activate(button('Open sequence · ' + first, 'Abrir secuencia · ' + first));
         await activate(button('Run history', 'Historial de ejecuciones'));
-        await expect.poll(async () => (await read()).status, {timeout: 32_000}).toBe('completed');
-        const result = await read();
+        const result = await waitForStatus('completed', 32_000);
         expect(result.results[0].task_operation_id).toBe(waiting.results[0].task_operation_id);
         expect(result.results[1].deadline_ms).toBe(waiting.wait_until_ms);
         expect(result.results[2].task_operation_id).toBeTruthy();
