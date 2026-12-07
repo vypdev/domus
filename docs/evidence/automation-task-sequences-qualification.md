@@ -27,9 +27,12 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.119 artifact](../../addon-edge/artifact.json) pins immutable source
-`c307138e7c6a2c1180bbc74d7b078d46012591bb`. The [candidate record](automation-task-sequences-qualification.json)
-identifies that source, the wheel digest and the compiled browser assets. The
-development browser journeys passed in Ingress and standalone, with English
-keyboard and Spanish touch input. The verified frontend suite reached full
-statement, function, line and branch coverage across all authored files.
+The [Edge.120 artifact](../../addon-edge/artifact.json) pins immutable source
+`d60c54f562b0871ccc53535fc648b1e5141859d6`. The [candidate record](automation-task-sequences-qualification.json)
+identifies that source, the wheel digest and the compiled browser assets.
+Edge.119 exercised real Home Assistant Ingress and a standalone installation
+with Home Assistant authentication. In each test a worker restart retained the
+admitted wait and produced the two tasks once. Edge.120 incorporates review
+changes to the editor's node budget and snapshot verification. Its frontend
+suite passed 2,650 tests with full statement, function, line and branch coverage
+across all authored files. Its own installed tests remain a delivery gate.

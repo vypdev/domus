@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.120
+
+- Count condition nodes with executable steps when editing a sequence.
+- Reject restored sequence failure states that cannot come from failed wait entry.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.119
 
 - Create Manual and Daily automation sequences with ordered task creation and

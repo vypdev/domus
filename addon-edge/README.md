@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.120 counts condition nodes in the sequence editor and validates failed wait
+states when checking a snapshot. It retains schema 42.
+
 Edge.119 adds sequences under **Household**. Add task and wait steps, preview
 their condition, save a revision and enable it when ready. Each run keeps its
 wait deadline across restart. Use **Run history** to inspect settled work and

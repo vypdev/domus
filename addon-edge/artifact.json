@@ -226,7 +226,7 @@
     "domus/infrastructure/sqlite_automation_schedule_integrity.py": "8d684914189f97a523ab676caca4662ca04379eb1522e95104b3346d0540c49b",
     "domus/infrastructure/sqlite_automation_schedule_schema.py": "6d8689bb73297c7edbca61fc104e488e19eeff8e242e1a3a36297e8f415f3cc4",
     "domus/infrastructure/sqlite_automation_schedules.py": "5fc93cb2f2a936d65a182050ed46c945615d58f3e03863758f8c9313c21505b2",
-    "domus/infrastructure/sqlite_automation_sequences.py": "ef3c57d5af4f7b0039991c7901d3e60be3fecd8281c9d9cc1c54b5e03d9577a4",
+    "domus/infrastructure/sqlite_automation_sequences.py": "2d9fbc64a2b0cc784436cd07003da178309c2c021771f928cec22fcb65e5d963",
     "domus/infrastructure/sqlite_calendar.py": "ad71b0ee9398131664662531b262da00ec6be312e068a97ef9c3a92172c7c80e",
     "domus/infrastructure/sqlite_calendar_preferences.py": "0e10804e9571a885518868b5bcbb69ad4eb1d006cafc33bf8b563e7067e69a4e",
     "domus/infrastructure/sqlite_history.py": "e7f8d4f2b79aed851a4056364f67d1c7806c52d011b46c597968bea86dd1d144",
@@ -266,15 +266,15 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "68491065350ccf0ce1996a2e39062606bf12b5f3201c92df50629a8b9f6e1a92",
-  "sourceCommit": "c307138e7c6a2c1180bbc74d7b078d46012591bb",
+  "sourceArchiveSHA256": "697ea2857b3e50bae9e9a015406533a2c69246f5e292a02ef7733f4a9e52c83f",
+  "sourceCommit": "d60c54f562b0871ccc53535fc648b1e5141859d6",
   "storageSchema": 42,
   "uiFiles": {
-    ".vite/manifest.json": "017d6af26505358cf0262c25acc9e6521e3d0903b8c3078265ab20100d6bd864",
-    "assets/index-1F562HQu.js": "055864b1ee3291727f86a92c40ce85dd4f72364ded5952a83b9fe7628ec916a2",
+    ".vite/manifest.json": "2baf67cf0aa0b45cdf81ec97f492c324f45e6c961c126549b6c6f3ace5976cf3",
     "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-    "index.html": "c8eadba4663e2c23ee51bebefb261bb47581f22311cee8448a05f9aa507de8ef"
+    "assets/index-Da2eyHJ9.js": "75e305de24e99ec1f14b3ed7913b06de50f29ca322bf823099f4d33e6641d84a",
+    "index.html": "54880636c0a2c4a2961cdfd902a67a73411ea87c9f944ab04ea246b1649a01d1"
   },
-  "version": "0.0.0-edge.119",
-  "wheelSHA256": "9110abd653384e93c592e9a71ff0b20f85ce77b5458280b8187f9663b426ccb0"
+  "version": "0.0.0-edge.120",
+  "wheelSHA256": "09e85be2902cfd96edd3fe4037c689f46cc3ff1cbad4e06d17d6ff1603f2abf1"
 }
