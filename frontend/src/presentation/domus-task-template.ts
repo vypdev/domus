@@ -1,4 +1,5 @@
 import {LitElement, css, html, nothing} from 'lit';
+import {guard} from 'lit/directives/guard.js';
 import type {PropertyValues} from 'lit';
 import {registerButton} from '@vypdev/ha-ui/button';
 import {buttonState} from '@vypdev/ha-ui/button-contracts';
@@ -102,8 +103,8 @@ export class DomusTaskTemplate extends LitElement {
             description: this.text('templateDescriptionHelp'), error: draft.error === 'description' ? this.text('templateInvalidDescription') : ''})}
           @ha-value-request=${(event: CustomEvent<unknown>) => this.change('description', event, owner)}></vyp-ha-textarea>
         <vyp-ha-select id="template-priority" .value=${draft.priority} ?disabled=${blocked || !this.drafts.editable}
-          .state=${selectState({label: this.text('priority'), clearable: false,
-            options: TASK_PRIORITIES.map(value => ({value, label: this.text('priority_' + value as TaskMessageKey)}))})}
+          .state=${guard([this.language], () => selectState({label: this.text('priority'), clearable: false,
+            options: TASK_PRIORITIES.map(value => ({value, label: this.text('priority_' + value as TaskMessageKey)}))}))}
           @ha-select-request=${(event: CustomEvent<unknown>) => this.change('priority', event, owner)}></vyp-ha-select>
         ${!this.drafts.dirty ? html`<p>${this.text('templateUnchanged')}</p>` : nothing}
         <div class="actions"><vyp-ha-button id="template-save" type="submit"
