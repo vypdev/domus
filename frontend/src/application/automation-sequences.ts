@@ -121,6 +121,7 @@ export class AutomationSequenceController {
       const value = await request.result;
       if (this.owned !== request) return;
       this.owned = null;
+      if (!writing && this.notice === 'unavailable') this.notice = null;
       await accept(value);
     } catch (error) {
       if (this.owned === request) this.owned = null;

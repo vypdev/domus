@@ -349,6 +349,28 @@ test('controller preserves old bytes through journal errors and retains a succes
   expect(f.last()?.notice).toBe('uncertain');
 });
 
+test('a successful sequence read clears a stale unavailable notice and preserves write outcomes', async () => {
+  const f = fixture(), controller = f.owner();
+  controller.bind(scope);
+  const open = {type: 'open', id: rule.draft.id} as const;
+  f.server.rule.mockReturnValueOnce(failed());
+  await controller.handle(open);
+  expect(f.last()).toMatchObject({rule: null, notice: 'unavailable'});
+  await controller.handle(open);
+  expect(f.last()).toMatchObject({rule, notice: null});
+
+  const history = {type: 'history', id: rule.draft.id} as const;
+  f.server.history.mockReturnValueOnce(failed());
+  await controller.handle(history);
+  expect(f.last()?.notice).toBe('unavailable');
+  await controller.handle(history);
+  expect(f.last()).toMatchObject({history: empty, notice: null});
+
+  await controller.handle(save);
+  await controller.handle({type: 'preview', plan});
+  expect(f.last()).toMatchObject({preview: true, notice: 'saved', operationId: 'original'});
+});
+
 test('a late read or returned original cannot repaint a retired member context', async () => {
   const f = fixture(), controller = f.owner();
   await controller.handle({type: 'drafts'});
