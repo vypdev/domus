@@ -32,7 +32,6 @@ from domus.domain.automation import (
     AutomationDraft,
     AutomationSequence,
     DailyTrigger,
-    TaskStep,
 )
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
@@ -109,6 +108,15 @@ class SequenceView:
     adoption: ResolvedTime | None
     may_grant_tasks: bool
 
+    @property
+    def may_admit_manual(self) -> bool:
+        active = self.active
+        return (
+            active is not None
+            and active.plan.trigger == "manual"
+            and (self.may_grant_tasks or not active.plan.creates_tasks)
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class SequenceDraftPage:
@@ -151,7 +159,7 @@ class SequenceHumanAuthority:
                 TaskAccess(self.human).require(unit, command.household_id, Permission.TASKS_CREATE)
 
     def effect_permission(self, unit: UnitOfWork, plan: AutomationSequence) -> bool:
-        has_tasks = any(isinstance(step, TaskStep) for step in plan.steps)
+        has_tasks = plan.creates_tasks
         if has_tasks:
             TaskAccess(self.human).require(unit, self.command.household_id, Permission.TASKS_CREATE)
         return has_tasks

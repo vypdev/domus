@@ -10144,6 +10144,10 @@
           "draft": {
             "$ref": "#/components/schemas/SequenceDraftDetail"
           },
+          "may_admit_manual": {
+            "title": "May Admit Manual",
+            "type": "boolean"
+          },
           "may_grant_tasks": {
             "title": "May Grant Tasks",
             "type": "boolean"
@@ -10166,7 +10170,8 @@
           "approved_next",
           "proposed_next",
           "adoption_next",
-          "may_grant_tasks"
+          "may_grant_tasks",
+          "may_admit_manual"
         ],
         "title": "SequenceViewDetail",
         "type": "object"

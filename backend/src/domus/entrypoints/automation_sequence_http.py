@@ -155,6 +155,7 @@ class SequenceViewDetail(StrictModel):
     proposed_next: DailyTimeBody | None
     adoption_next: DailyTimeBody | None
     may_grant_tasks: bool
+    may_admit_manual: bool
 
 
 class SequenceRunSummary(StrictModel):
@@ -286,6 +287,7 @@ def create_automation_sequence_router(
             proposed_next=None if value.proposed is None else DailyTimeBody.of(value.proposed),
             adoption_next=None if value.adoption is None else DailyTimeBody.of(value.adoption),
             may_grant_tasks=value.may_grant_tasks,
+            may_admit_manual=value.may_admit_manual,
         )
 
     @router.post(

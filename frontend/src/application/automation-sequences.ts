@@ -11,7 +11,7 @@ export type SequenceDraft = Readonly<{id: string; revision: Revision; title: str
 export type SequenceRule = Readonly<{draft: SequenceDraft; plan: SequencePlan; active: 'manual' | 'daily' | null;
   control: Readonly<{revision: Revision; ruleRevision: Revision; enabled: boolean}> | null;
   approved: ReviewedDailyTime | null; proposed: ReviewedDailyTime | null;
-  adoption: ReviewedDailyTime | null; mayGrantTasks: boolean}>;
+  adoption: ReviewedDailyTime | null; mayGrantTasks: boolean; mayAdmitManual: boolean}>;
 export const SEQUENCE_STATUSES = ['queued', 'running', 'waiting', 'completed', 'no_action', 'cancelled', 'denied', 'failed'] as const;
 export type SequenceStatus = typeof SEQUENCE_STATUSES[number];
 export type SequenceRun = Readonly<{id: string; ruleId: string; ruleRevision: Revision; revision: Revision;

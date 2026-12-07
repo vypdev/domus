@@ -33,9 +33,11 @@ def test_sequence_writes_and_bounded_reads_through_the_composed_server(api):
     view = read(api, route).json()
     assert json.loads(view["draft"]["plan"]) == plan
     assert view["control"] is None
+    assert view["may_admit_manual"] is False
     assert read(api, BASE, params={"limit": "1"}).json()["drafts"][0]["steps"] == 2
     request = {"revision": "1", "expected_control_revision": "0"}
     assert post(route + "/commands/enable", "enable", request).status_code == 200
+    assert read(api, route).json()["may_admit_manual"] is True
     response = post(
         route + "/commands/admit", "admit", request | {"expected_control_revision": "1"}
     )

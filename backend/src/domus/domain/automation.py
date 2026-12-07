@@ -260,6 +260,10 @@ class AutomationSequence:
             raise InvalidInput("automation_task_limit")
         _require_node_budget(self.condition, 1 + len(self.steps))
 
+    @property
+    def creates_tasks(self) -> bool:
+        return any(isinstance(step, TaskStep) for step in self.steps)
+
     def document(self) -> JsonDocument:
         return JsonDocument.from_value(
             {

@@ -11,7 +11,7 @@ import '../src/presentation/domus-automation-sequences';
 const plan: SequencePlan = {version: 3, trigger: {kind: 'manual'}, condition: null,
   steps: [{kind: 'task.create', title: 'First task'}, {kind: 'wait', seconds: 5}, {kind: 'task.create', title: 'Follow-up'}]};
 const rule: SequenceRule = {draft: {id: 'sequence', revision: two, title: 'First task', stepCount: 3}, plan,
-  active: null, approved: null, proposed: null, adoption: null, control: null, mayGrantTasks: true};
+  active: null, approved: null, proposed: null, adoption: null, control: null, mayGrantTasks: true, mayAdmitManual: false};
 const empty = {items: [], next: null};
 const save = {type: 'write', action: 'save', target: null,
   body: JSON.stringify({...plan, rule_id: null, expected_revision: '0'})} as const;
@@ -89,7 +89,7 @@ test('HTTP distinguishes an original absence and validates the bounded flat save
     if (route.includes('/requests/')) return response(route, wireError('operation_missing'), 404);
     if (route.endsWith('/sequence')) return response(route, {draft: {...wireDraft, plan: JSON.stringify(plan)},
       control: null, active_trigger: null, approved_next: null, proposed_next: null,
-      adoption_next: null, may_grant_tasks: true});
+      adoption_next: null, may_grant_tasks: true, may_admit_manual: false});
     return response(route, {drafts: [wireDraft], next_cursor: null});
   });
   const http = new HttpAutomationSequences(target, transport);
@@ -241,7 +241,8 @@ test('daily pages and protected failures keep timing and access values separate'
   const saved = {rule_id: 'sequence', revision: two, title: null, steps: 1, plan: JSON.stringify(daily)};
   const clock = wireTime();
   const dailyView = {draft: saved, control: {rule_revision: two, control_revision: two, enabled: true},
-    active_trigger: 'daily', approved_next: clock, proposed_next: clock, adoption_next: clock, may_grant_tasks: false};
+    active_trigger: 'daily', approved_next: clock, proposed_next: clock, adoption_next: clock,
+    may_grant_tasks: false, may_admit_manual: false};
   const run = {...detail(), plan: JSON.stringify(daily), status: 'queued', settled_steps: 0,
     total_steps: 1, results: [], available_tasks: [], condition_matched: null, planned: clock};
   const transport = vi.fn(async (route: string) => {
@@ -397,9 +398,9 @@ test('narrow Spanish editor reorders steps, retains focus and reviews replacemen
 test('history distinguishes waiting and retained task links from unavailable effects', async () => {
   const component = document.createElement('domus-automation-sequences');
   const waiting = {...completed, status: 'waiting' as const, settled: 1, deadline: 15_000, results: completed.results.slice(0, 1)};
-  const initial: SequenceView = {drafts: {items: [rule.draft], next: 'more'}, rule: {...rule, active: 'manual',
+  const initial: SequenceView = {drafts: {items: [rule.draft], next: 'more'}, rule: {...rule, active: 'manual', mayAdmitManual: true,
     control: {revision: two, ruleRevision: two, enabled: true}}, run: waiting, history: {items: [waiting], next: 'prior'},
-    preview: false, editRevision: 1, busy: false, pending: false, readOnly: false, notice: 'saved', operationId: 'proof'};
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: 'saved', operationId: 'proof'};
   component.view = initial;
   const intents = vi.fn(), task = vi.fn();
   component.addEventListener('domus-automation-sequence-intent', intents);
@@ -412,7 +413,6 @@ test('history distinguishes waiting and retained task links from unavailable eff
     buttons.find(button => button.state.label.startsWith(label))!.dispatchEvent(new CustomEvent('ha-press-request'));
   };
   expect(root.textContent).toContain('Waiting until the saved deadline');
-  expect(root.textContent).toContain('The condition is not met now.');
   press('Refresh sequences');
   expect(intents.mock.lastCall?.[0].detail.type).toBe('drafts');
   press('Waiting until the saved deadline ·');
@@ -448,7 +448,7 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
     adoption: {...point(24), policy: {...point().policy, zone: 'UTC'}}};
   const failedRun = {...completed, status: 'failed' as const, matched: false};
   const initial: SequenceView = {drafts: {items: [{...rule.draft, title: null}], next: null}, rule: daily, run: failedRun,
-    history: {items: [failedRun], next: 'older'}, preview: true,
+    history: {items: [failedRun], next: 'older'}, preview: null,
     editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
   component.view = initial;
   const intents = vi.fn();
@@ -475,6 +475,9 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   expect(root.textContent).toContain('Negated condition');
   expect(root.textContent).toContain('Any condition');
   expect(root.textContent).toContain('Approved next time');
+  await press('Preview');
+  component.view = {...initial, preview: true};
+  await component.updateComplete;
   expect(root.textContent).toContain('The condition is met now.');
   await press('Adopt new timing');
   expect(dialog.state.description).toContain('Already admitted runs');
@@ -487,6 +490,7 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   await press('Next page');
   expect(intents.mock.lastCall?.[0].detail.type).toBe('more-runs');
   await press('Remove · Condition');
+  expect(root.textContent).not.toContain('The condition is met now.');
   await input('stock-product', 'soap');
   await input('daily-time', '09:45');
   await input('step-1', '120');
@@ -583,4 +587,71 @@ test('the editor shares its node budget between the trigger, conditions and step
   expect(control('Add wait').disabled).toBe(true);
   await press('Save draft');
   expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject({condition: stock, steps: waits(62)});
+});
+
+test('manual execution follows enabled-revision permission and distinguishes a blocked run', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const deniedRun = {...completed, status: 'denied' as const};
+  const manual: SequenceRule = {...rule, active: 'manual', control: {revision: two, ruleRevision: one, enabled: true},
+    mayGrantTasks: false, mayAdmitManual: false};
+  const initial: SequenceView = {drafts: {items: [], next: null}, rule: manual, run: deniedRun,
+    history: {items: [deniedRun], next: null}, preview: null, editRevision: 1, busy: false, pending: false,
+    readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const buttons = () => Array.from(root.querySelectorAll('vyp-ha-button'));
+  const run = () => buttons().find(button => button.state.label === 'Run sequence')!;
+  expect(run().disabled).toBe(true);
+  expect(root.textContent).toContain('You need permission to create tasks to run this enabled revision.');
+  expect(root.textContent).toContain('Execution blocked');
+  expect(buttons().some(button => button.state.label.startsWith('Execution blocked ·'))).toBe(true);
+  expect(root.querySelector('vyp-ha-feedback')).toBeNull();
+
+  component.view = {...initial, rule: {...manual, mayAdmitManual: true}};
+  await component.updateComplete;
+  expect(run().disabled).toBe(false);
+  expect(buttons().find(button => button.state.label === 'Enable revision')?.disabled).toBe(true);
+
+  component.view = {...initial, rule: null, run: null, history: null, notice: 'denied'};
+  await component.updateComplete;
+  expect(root.querySelector('vyp-ha-feedback')?.state?.message).toBe('Your current permissions do not allow access to these sequences.');
+  expect(root.textContent).not.toContain('Execution blocked');
+});
+
+test('condition previews disappear when the authored condition changes or a draft is reset', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const stock = {kind: 'stock_below_minimum', product_id: 'milk'} as const;
+  const waits: SequenceRule = {...rule, plan: {...plan, condition: stock, steps: [{kind: 'wait', seconds: 5}]}};
+  const initial: SequenceView = {drafts: {items: [], next: null}, rule: waits, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const press = async (label: string) => {
+    Array.from(root.querySelectorAll('vyp-ha-button')).find(button => button.state.label === label)!
+      .dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  await press('Enable revision');
+  expect(root.querySelector('vyp-ha-dialog')?.state.description).toBe('Enable the saved sequence for this household?');
+  await press('Preview');
+  component.view = {...initial, preview: false};
+  await component.updateComplete;
+  expect(root.textContent).toContain('The condition is not met now.');
+  const product = root.querySelector('#stock-product')!;
+  product.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: ' milk ', reason: 'input'}}));
+  await component.updateComplete;
+  expect(root.textContent).toContain('The condition is not met now.');
+  product.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: 'tea', reason: 'input'}}));
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('The condition is not met now.');
+  await press('Preview');
+  component.view = {...initial, preview: true};
+  await component.updateComplete;
+  expect(root.textContent).toContain('The condition is met now.');
+  await press('New sequence');
+  expect(root.textContent).not.toContain('The condition is met now.');
 });

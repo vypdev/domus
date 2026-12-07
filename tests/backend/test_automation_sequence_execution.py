@@ -497,6 +497,7 @@ def test_revoking_member_task_creation_prevents_new_grants_but_allows_disabling(
         )
         unit.members.save(changed, who.revision)
     assert not service.view(rule).may_grant_tasks
+    assert not service.view(rule).may_admit_manual
     with pytest.raises(Forbidden):
         service.admit("denied", request)
     with pytest.raises(Forbidden):
@@ -508,11 +509,37 @@ def test_revoking_member_task_creation_prevents_new_grants_but_allows_disabling(
         )
 
 
+def test_manual_admission_permission_uses_the_enabled_revision_instead_of_the_latest_draft(ready):
+    service, _, store, _ = ready
+    tasks = AutomationSequence("manual", None, (TaskStep("First"),))
+    waits = AutomationSequence("manual", None, (WaitStep(1),))
+    task_rule, task_request = enabled(service, tasks, "tasks")
+    wait_rule, wait_request = enabled(service, waits, "waits")
+    service.save("save-new-wait-draft", task_rule, 1, waits)
+    service.save("save-new-task-draft", wait_rule, 1, tasks)
+    with store.write() as unit:
+        who = unit.members.by_user("home", service.read_actor().ha_user_id)
+        unit.members.save(
+            replace(
+                who,
+                revision=who.revision + 1,
+                exceptions=(PermissionRule(Permission.TASKS_CREATE, False),),
+            ),
+            who.revision,
+        )
+    assert not service.view(task_rule).may_admit_manual
+    assert service.view(wait_rule).may_admit_manual
+    with pytest.raises(Forbidden, match="permission_denied"):
+        service.admit("deny-task-run", task_request)
+    assert service.admit("allow-wait-run", wait_request).result.decode()["run_id"]
+
+
 def test_daily_adoption_keeps_admitted_timing_even_with_newer_manual_draft(ready):
     service, engine, store, clock = ready
     daily = AutomationSequence(DailyTrigger("07:15"), None, (WaitStep(0),))
     rule, request = enabled(service, daily)
     approved = service.view(rule).active
+    assert not service.view(rule).may_admit_manual
     clock.now.return_value = approved.next_time.instant_ms
     admitted = engine.admit_daily(rule, should_continue=lambda: True)
     service.save("different-trigger", rule, 1, replace(daily, trigger="manual"))

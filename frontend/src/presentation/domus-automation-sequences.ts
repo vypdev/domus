@@ -35,6 +35,8 @@ const COPY = {
     enable: 'Enable revision', disable: 'Disable', adopt: 'Adopt new timing', admit: 'Run sequence',
     stop: 'Stop run', retry: 'Retry step', confirm: 'Confirm', cancel: 'Cancel',
     grant: 'This household rule can create the tasks shown in the saved plan.',
+    enableWait: 'Enable the saved sequence for this household?',
+    runPermission: 'You need permission to create tasks to run this enabled revision.',
     replace: 'Enable this revision and stop pending work from the previous revision? Tasks already created will remain.',
     stopHelp: 'Stop pending work? Tasks already created will remain.',
     adoptHelp: 'Use the reviewed timing for future runs. Already admitted runs keep their original timing.',
@@ -43,7 +45,7 @@ const COPY = {
     proposed: 'Proposed next time', operation: 'Operation ID', task: 'Open task',
     timingUnavailable: 'The current household timing could not be calculated. Refresh before enabling or adopting it.',
     recover: 'Check original request', resend: 'Retry the original request', busy: 'Checking sequences…',
-    denied: 'Your current permissions do not allow access to these sequences.',
+    accessDenied: 'Your current permissions do not allow access to these sequences.',
     unavailable: 'Could not load the requested sequence information. Try again.',
     uncertain: 'The request result is unknown. Check the original request before making another change.',
     missing: 'The original request was not found. You can resend it with the same details.',
@@ -54,7 +56,7 @@ const COPY = {
     saved: 'Change saved.',
     invalid: 'Check the title, condition and duration of each step.',
     queued: 'Queued', running: 'Running', waiting: 'Waiting until the saved deadline',
-    completed: 'Completed', no_action: 'No action', cancelled: 'Stopped', failed: 'Failed',
+    completed: 'Completed', no_action: 'No action', cancelled: 'Stopped', denied: 'Execution blocked', failed: 'Failed',
     kept: 'The tasks already created are still available.', archived: 'Task result retained from before restoration or unavailable with current access.',
   },
   es: {
@@ -69,6 +71,8 @@ const COPY = {
     enable: 'Activar revisión', disable: 'Desactivar', adopt: 'Adoptar nuevo horario', admit: 'Ejecutar secuencia',
     stop: 'Detener ejecución', retry: 'Reintentar paso', confirm: 'Confirmar', cancel: 'Cancelar',
     grant: 'Esta regla del hogar puede crear las tareas que se muestran en el plan guardado.',
+    enableWait: '¿Activar la secuencia guardada para este hogar?',
+    runPermission: 'Necesitas permiso para crear tareas para ejecutar esta revisión activa.',
     replace: '¿Activar esta revisión y detener el trabajo pendiente de la anterior? Las tareas ya creadas se conservarán.',
     stopHelp: '¿Detener el trabajo pendiente? Las tareas ya creadas se conservarán.',
     adoptHelp: 'Aplicar el horario revisado a las ejecuciones futuras. Las ya admitidas conservan su horario original.',
@@ -77,7 +81,7 @@ const COPY = {
     proposed: 'Próxima hora propuesta', operation: 'Identificador de operación', task: 'Abrir tarea',
     timingUnavailable: 'No se pudo calcular el horario actual del hogar. Actualízalo antes de activar la revisión o adoptar el horario.',
     recover: 'Consultar solicitud original', resend: 'Reenviar la solicitud original', busy: 'Consultando secuencias…',
-    denied: 'Tus permisos actuales no permiten acceder a estas secuencias.',
+    accessDenied: 'Tus permisos actuales no permiten acceder a estas secuencias.',
     unavailable: 'No se pudo cargar la información de la secuencia. Vuelve a intentarlo.',
     uncertain: 'No se conoce el resultado. Consulta la solicitud original antes de hacer otro cambio.',
     missing: 'No se encontró la solicitud original. Puedes reenviarla con los mismos datos.',
@@ -88,7 +92,7 @@ const COPY = {
     saved: 'Cambio guardado.',
     invalid: 'Revisa el título, la condición y la duración de cada paso.',
     queued: 'En cola', running: 'En ejecución', waiting: 'En espera hasta la hora guardada',
-    completed: 'Completada', no_action: 'Sin acción', cancelled: 'Detenida', failed: 'Fallida',
+    completed: 'Completada', no_action: 'Sin acción', cancelled: 'Detenida', denied: 'Ejecución bloqueada', failed: 'Fallida',
     kept: 'Las tareas ya creadas siguen disponibles.', archived: 'Resultado anterior a la restauración o tarea no disponible con el acceso actual.',
   },
 } as const;
@@ -128,6 +132,7 @@ export class DomusAutomationSequences extends LitElement {
   private grouped: DraftCondition | null = null;
   private draft: SequenceDraft | null = null;
   private invalid = false;
+  private previewCurrent = false;
   private confirmation: Readonly<{intent: Write; description: Copy}> | null = null;
 
   constructor() {super(); this.view = null; this.language = 'en';}
@@ -151,6 +156,7 @@ export class DomusAutomationSequences extends LitElement {
     this.grouped = plan?.condition?.kind === 'stock_below_minimum' ? null : plan?.condition ?? null;
     this.confirmation = null;
     this.invalid = false;
+    this.previewCurrent = false;
     this.requestUpdate();
   }
 
@@ -203,7 +209,10 @@ export class DomusAutomationSequences extends LitElement {
       const plan = this.getPlan();
       this.invalid = false;
       const draft = this.draft;
-      if (preview) this.intent({type: 'preview', plan});
+      if (preview) {
+        this.previewCurrent = true;
+        this.intent({type: 'preview', plan});
+      }
       else this.intent({type: 'write', action: 'save', target: draft?.id ?? null,
         body: JSON.stringify({...plan, rule_id: draft?.id ?? null, expected_revision: draft?.revision ?? '0'})});
     } catch {this.invalid = true; this.requestUpdate();}
@@ -223,8 +232,13 @@ export class DomusAutomationSequences extends LitElement {
       }}></vyp-ha-select>
       ${this.trigger === 'daily' ? this.field('daily-time', this.copy('dailyTime'), this.time, value => {this.time = value;}, blocked, 5) : nothing}
       ${this.grouped === null ? this.field('stock-product', this.copy('product'), this.product,
-        value => {this.product = value;}, blocked, 128)
-        : html`<div>${this.condition(this.grouped)}${this.button('remove', () => {this.grouped = null; this.requestUpdate();}, blocked, this.copy('remove') + ' · ' + this.copy('condition'))}</div>`}
+        value => {
+          if (value.trim() !== this.product.trim()) this.previewCurrent = false;
+          this.product = value;
+        }, blocked, 128)
+        : html`<div>${this.condition(this.grouped)}${this.button('remove', () => {
+          this.grouped = null; this.previewCurrent = false; this.requestUpdate();
+        }, blocked, this.copy('remove') + ' · ' + this.copy('condition'))}</div>`}
       <ol>${this.edits.map((step, index) => {
         const label = (index + 1) + '. ' + this.copy(step.kind === 'wait' ? 'duration' : 'title');
         return html`<li>${this.field('step-' + index, label, step.value, value => {
@@ -260,6 +274,8 @@ export class DomusAutomationSequences extends LitElement {
     const write = (action: SequenceAction): Write => ({type: 'write', action, target: rule.draft.id,
       body: sequenceControlBody(rule, action)});
     const enabled = rule.control?.enabled === true;
+    const manual = enabled && rule.active === 'manual';
+    const createsTasks = rule.plan.steps.some(step => step.kind === 'task.create');
     const changedTiming = rule.approved !== null && rule.adoption !== null
       && (rule.approved.policy.zone !== rule.adoption.policy.zone || rule.approved.policy.repeatedTime !== rule.adoption.policy.repeatedTime
         || rule.approved.policy.dataIdentity !== rule.adoption.policy.dataIdentity);
@@ -268,13 +284,14 @@ export class DomusAutomationSequences extends LitElement {
       ${rule.proposed ? html`<p>${this.copy('proposed')} · ${this.approvedTime(rule.proposed)}</p>` : nothing}
       ${rule.plan.trigger.kind === 'daily' && rule.proposed === null || rule.active === 'daily' && rule.adoption === null
         ? html`<p role="status">${this.copy('timingUnavailable')}</p>` : nothing}
+      ${manual && !rule.mayAdmitManual ? html`<p>${this.copy('runPermission')}</p>` : nothing}
       <div class="actions">
-        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : 'grant'),
+        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : createsTasks ? 'grant' : 'enableWait'),
           blocked || enabled && rule.control?.ruleRevision === rule.draft.revision
           || rule.plan.trigger.kind === 'daily' && rule.proposed === null
-          || !rule.mayGrantTasks && rule.plan.steps.some(step => step.kind === 'task.create'))}
+          || !rule.mayGrantTasks && createsTasks)}
         ${enabled ? this.button('disable', () => this.confirm(write('disable'), 'stopHelp'), blocked) : nothing}
-        ${enabled && rule.active === 'manual' ? this.button('admit', () => this.intent(write('admit')), blocked) : nothing}
+        ${manual ? this.button('admit', () => this.intent(write('admit')), blocked || !rule.mayAdmitManual) : nothing}
         ${enabled && changedTiming ? this.button('adopt', () => this.confirm(write('adopt'), 'adoptHelp'), blocked) : nothing}
         ${this.button('history', () => this.intent({type: 'history', id: rule.draft.id}), view.busy)}
       </div>`;
@@ -313,7 +330,7 @@ export class DomusAutomationSequences extends LitElement {
     return html`<vyp-ha-card .state=${cardState({title: this.copy('name'), headingLevel: 2})}>
       <div class="content" aria-busy=${view.busy}>
         ${view.notice ? html`<vyp-ha-feedback .state=${feedbackState({kind: 'notice', tone: view.notice === 'saved' ? 'success' : 'warning',
-          message: this.copy(view.notice)})}></vyp-ha-feedback>` : nothing}
+          message: this.copy(view.notice === 'denied' ? 'accessDenied' : view.notice)})}></vyp-ha-feedback>` : nothing}
         ${view.busy ? html`<p role="status">${this.copy('busy')}</p>` : nothing}
         ${view.operationId ? html`<small>${this.copy('operation')} · <code>${view.operationId}</code></small>` : nothing}
         <div class="actions">
@@ -326,7 +343,7 @@ export class DomusAutomationSequences extends LitElement {
           () => this.intent({type: 'open', id: draft.id}), view.busy, this.copy('open') + ' · ' + (draft.title ?? this.copy('allWait')))}</li>`)}</ol>
           ${view.drafts.next ? this.button('more', () => this.intent({type: 'more-drafts'}), view.busy) : nothing}` : nothing}
         ${view.drafts === null ? nothing : this.edit(blocked, !view.busy)}
-        ${view.preview === null ? nothing : html`<p role="status">${this.copy(view.preview ? 'matched' : 'unmatched')}</p>`}
+        ${!this.previewCurrent || view.preview === null ? nothing : html`<p role="status">${this.copy(view.preview ? 'matched' : 'unmatched')}</p>`}
         ${this.ruleDetails(view, blocked)}
         ${view.history ? html`<ol>${view.history.items.map(run => html`<li>${this.button('inspect',
           () => this.intent({type: 'run', id: run.id}), view.busy,

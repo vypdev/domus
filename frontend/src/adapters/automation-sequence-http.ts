@@ -45,7 +45,7 @@ function draft(value: unknown): SequenceDraft {
 
 function rule(value: unknown, id: string): SequenceRule {
   const row = fields(value, ['draft', 'control', 'active_trigger', 'approved_next', 'proposed_next',
-    'adoption_next', 'may_grant_tasks'], []);
+    'adoption_next', 'may_grant_tasks', 'may_admit_manual'], []);
   const saved = draft(row.draft);
   check(saved.id === id);
   const plan = sequencePlan(wireJSON(text(fields(row.draft, ['rule_id', 'revision', 'title', 'steps', 'plan'], []).plan, 65_536)));
@@ -59,6 +59,7 @@ function rule(value: unknown, id: string): SequenceRule {
     && (proposed === null || plan.trigger.kind === 'daily'));
   check((active !== null) === (control?.enabled === true));
   return {draft: saved, plan, active, approved: next, proposed, adoption, mayGrantTasks: boolean(row.may_grant_tasks),
+    mayAdmitManual: boolean(row.may_admit_manual),
     control: control === null ? null : {revision: revisionValue(control.control_revision),
       ruleRevision: revisionValue(control.rule_revision), enabled: boolean(control.enabled)}};
 }
