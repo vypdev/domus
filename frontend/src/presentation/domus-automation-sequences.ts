@@ -159,6 +159,7 @@ export class DomusAutomationSequences extends LitElement {
       --vyp-ha-border:var(--line);--vyp-ha-primary:var(--accent);--vyp-ha-on-accent:var(--surface);
       --vyp-ha-focus-ring:3px solid var(--accent)}
     vyp-ha-card {margin-block-end:16px}
+    vyp-ha-dialog {--primary-text-color:var(--text)}
     .content,.editor,ol,li,.condition-node {display:grid;min-width:0;gap:8px}
     ol {padding-inline-start:0;list-style:none}
     li {border-block-start:1px solid var(--line);padding-block:8px}

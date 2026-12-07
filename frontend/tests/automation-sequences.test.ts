@@ -731,6 +731,7 @@ test.each(['en', 'es'] as const)('daily timing review distinguishes both occurre
   const view: SequenceView = {drafts: {items: [], next: null}, rule: daily, history: null, run: null,
     editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null, preview: null};
   component.language = language;
+  component.style.setProperty('--text', '#edf4fa');
   component.view = view;
   document.body.append(component);
   await component.updateComplete;
@@ -759,6 +760,10 @@ test.each(['en', 'es'] as const)('daily timing review distinguishes both occurre
   await press(copy.use);
   const dialog = root.querySelector('vyp-ha-dialog')!;
   expect(dialog.state.description).toContain('Europe/Madrid (UTC+01:00) · ' + copy.second);
+  await dialog.updateComplete;
+  const close = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap['vyp-ha-button']>('[part="close"]')!;
+  await close.updateComplete;
+  expect(getComputedStyle(close.querySelector('svg')!).fill).toBe('rgb(237, 244, 250)');
   dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
   expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).reviewed_time).toEqual(wireTime(second));
 
