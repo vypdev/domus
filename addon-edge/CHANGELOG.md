@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.123
+
+- Keep local sequence edits when another member saves the same draft first.
+- Show the newer saved plan before retrying against its revision.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.122
 
 - Create and edit groups of stock conditions, including negation.

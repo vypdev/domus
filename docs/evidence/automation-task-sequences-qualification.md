@@ -27,18 +27,16 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.122 artifact](../../addon-edge/artifact.json) pins immutable source
-`0e04ae7d218d70323b22100cbfba0b805eb6371e`. The [candidate record](automation-task-sequences-qualification.json)
+The [Edge.123 artifact](../../addon-edge/artifact.json) pins immutable source
+`443d6fe0e0ccdd87b287da1ff05e4d876ff6131e`. The [candidate record](automation-task-sequences-qualification.json)
 identifies that source, the wheel digest and the compiled browser assets.
 
-Edge.119 through Edge.121 each exercised installed Home Assistant Ingress and
+Edge.119 through Edge.122 each exercised installed Home Assistant Ingress and
 standalone with Home Assistant authentication. After a Domus restart, each run
-used its original wait deadline and created its two tasks once.
+used its original wait deadline and created its two tasks once. Edge.122 also
+saved and reopened a draft with a nested stock condition in Ingress.
 
-Edge.122 adds grouped condition editing, shows the proposed adoption time of the
-enabled revision and limits task occurrence links to the viewer's current
-access. All 2,653 frontend tests passed with full statement, function, line and
-branch coverage. The 108 focused backend and HTTP tests passed with complete
-line and branch coverage of the changed runtime modules and the worker
-composition. Exact-source CI, review and installed Edge.122 acceptance remain
-delivery gates.
+Edge.123 preserves local edits after a competing save and requires the member
+to review the latest saved plan before retrying. All 2,654 frontend tests passed
+with full statement, function, line and branch coverage. Exact-source CI,
+review and installed Edge.123 acceptance remain delivery gates.
