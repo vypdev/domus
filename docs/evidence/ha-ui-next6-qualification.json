@@ -1,0 +1,30 @@
+{
+  "candidate": {
+    "archiveFiles": 1151,
+    "compiledUI": {
+      ".vite/manifest.json": "9717e054f38b288af5264f82fe560d0801a10547c80a7d0a2e2c3d9f68d179b7",
+      "assets/index-1vO01x-o.js": "531b8fcb8960229ce9f98edd09ed600d962e04753978a2a75a35864b7022113a",
+      "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
+      "index.html": "0b218e81d407750e9684a7cbacba5e213c8dfb6939e98ec30d87226b690f75fa"
+    },
+    "pythonFilesIdenticalToEdge128": 264,
+    "sha256": "38c58415bc839320cc81f00b7cf7304591e4ddda62ee0cf74c5890a4dfe88875",
+    "sourceCommit": "4824d2af0bc59d9c0c6dd46e0004929a42e4ca80",
+    "sourceTree": "d0062ad8faca6851e4ab1f5ef3f2e42daafe6586",
+    "storageSchema": 42,
+    "version": "0.0.0-edge.129",
+    "wheelSHA256": "b7e55221f60f1edb3629c93e62929a6de5ea14725d9028b695ee6c0b42e8464b"
+  },
+  "dependency": {
+    "integrity": "sha512-/s+YgoxRsBA/nn85yg3n99ltvZhLaezRod2EL65IdbsLesmKFBlfzBMmtL7KvSHQXyRLbsYjTjTRkm3ck2fh5A==",
+    "name": "@vypdev/ha-ui",
+    "version": "0.1.0-next.6"
+  },
+  "issue": 196,
+  "localChecks": {
+    "catalogBrowserCases": 85,
+    "frontendCoveragePercent": 100,
+    "frontendUnitTests": 2659,
+    "sourceBrowserCases": 201
+  }
+}

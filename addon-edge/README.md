@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.129 brings in the updated Home Assistant UI components from ha-ui.
+It retains schema 42 and existing household data.
+
 Edge.128 keeps daily sequences available to review and disable when the next
 time cannot be calculated at the supported date limit. It retains schema 42.
 
