@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.126 uses the Domus text color for the sequence confirmation close icon
+in both themes. It retains schema 42.
+
 Edge.125 distinguishes the two occurrences of a repeated local time when
 reviewing or confirming a daily sequence schedule. It shows the UTC offset and
 explains when a clock change moves the next time. It retains schema 42.

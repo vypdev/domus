@@ -55,6 +55,37 @@ test('one application preserves a lost reply and resends only the confirmed miss
   expect(f.journal.open(scope.key)).toBeNull();
 });
 
+test('sequence recovery retains the original through proof loss and clears it for a different verified scope', async () => {
+  const f = fixture();
+  const controller = f.owner();
+  controller.bind(scope);
+  let settle!: (result: {kind: 'committed'; operationId: string; ruleId: string; runId: null}) => void;
+  const cancel = vi.fn();
+  f.server.send.mockReturnValueOnce({result: new Promise(done => {settle = done;}), cancel});
+  const sending = controller.handle(save);
+  const pending = f.journal.open(scope.key);
+  expect(pending?.body).toBe(save.body);
+
+  controller.bind(null);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(f.last()).toBeNull();
+  settle({kind: 'committed', operationId: 'stale-reply', ruleId: rule.draft.id, runId: null});
+  await sending;
+  const refreshed = {...scope, authorization: 'refreshed-proof'};
+  controller.bind(refreshed);
+  expect(f.last()).toMatchObject({pending: true, notice: 'uncertain', operationId: null});
+  await controller.handle({type: 'recover'});
+  expect(f.server.original).toHaveBeenCalledExactlyOnceWith(refreshed, pending);
+
+  controller.bind({...scope, key: 'other-verified-scope', memberId: 'other-member'});
+  expect(f.last()).toMatchObject({pending: false, notice: null, operationId: null});
+  await controller.handle({type: 'recover'});
+  expect(f.server.original).toHaveBeenCalledOnce();
+  controller.bind(scope);
+  expect(f.journal.open(scope.key)).toBeNull();
+  expect(f.server.send).toHaveBeenCalledOnce();
+});
+
 test('journals arbitrate both directions without rewriting a legacy record', async () => {
   const f = fixture(), controller = f.owner(); controller.bind(scope);
   const legacy = legacyAutomationStorage(f.storage);

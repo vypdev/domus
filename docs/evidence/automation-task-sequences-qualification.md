@@ -27,8 +27,8 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.125 artifact](../../addon-edge/artifact.json) pins immutable source
-`b54b4feba60d2f439050553c75b444780c07fe6b`. The [candidate record](automation-task-sequences-qualification.json)
+The [Edge.126 artifact](../../addon-edge/artifact.json) pins immutable source
+`4d37952b9a196790caab2d5440768278ada89a3c`. The [candidate record](automation-task-sequences-qualification.json)
 identifies that source, the wheel digest and the compiled browser assets.
 
 Edge.119 through Edge.122 each exercised installed Home Assistant Ingress and
@@ -53,5 +53,18 @@ daily sequence times, including confirmation before enabling or adopting one.
 The [Chromium regression](../../frontend/tests/automation-sequences.test.ts)
 failed with indistinguishable repeated-hour values in English and Spanish
 before the fix. The updated 2,657-test Chromium campaign passed with full
-statement, function, line and branch coverage. Exact-source CI, review and
-installed Edge.125 acceptance remain delivery gates.
+statement, function, line and branch coverage. Four further Chromium journeys
+used the exact wheel and a disposable clock-change household to adopt the
+second occurrence in both compositions and languages.
+
+Edge.126 uses the active theme's text color for the confirmation close icon.
+The exact wheel passed the four clock-change journeys with measured icon
+contrast of 14.6:1 in light mode and 14.2:1 in dark mode. The same journeys
+confirmed that the selected occurrence persisted after a reload.
+The 2,658-test frontend campaign covered both retention after temporary proof
+loss and retirement when another verified installation or subject takes over
+the tab, as required by the [entry journal contract](../../specs/household-entry-interface.md).
+The prior source-browser campaign reached case 197 of 201 before the 20-minute
+global cutoff. The source suite now has 25 minutes for its full inventory with
+the same individual deadlines and zero retries. Exact-source CI, review and
+installed Edge.126 acceptance remain delivery gates.
