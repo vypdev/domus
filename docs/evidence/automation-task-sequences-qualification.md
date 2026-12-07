@@ -27,8 +27,8 @@ in Ingress and standalone. Each run retained the stored deadline, created two
 tasks once each and joined its worker on shutdown. The local amd64 image ran
 under emulation. The CI and installed-candidate gates apply to the final source.
 
-The [Edge.126 artifact](../../addon-edge/artifact.json) pins immutable source
-`4d37952b9a196790caab2d5440768278ada89a3c`. The [candidate record](automation-task-sequences-qualification.json)
+The [Edge.127 artifact](../../addon-edge/artifact.json) pins immutable source
+`9b5caf6273541cb5a5a631d10817b52a5a2671bc`. The [candidate record](automation-task-sequences-qualification.json)
 identifies that source, the wheel digest and the compiled browser assets.
 
 Edge.119 through Edge.122 each exercised installed Home Assistant Ingress and
@@ -66,5 +66,15 @@ loss and retirement when another verified installation or subject takes over
 the tab, as required by the [entry journal contract](../../specs/household-entry-interface.md).
 The prior source-browser campaign reached case 197 of 201 before the 20-minute
 global cutoff. The source suite now has 25 minutes for its full inventory with
-the same individual deadlines and zero retries. Exact-source CI, review and
-installed Edge.126 acceptance remain delivery gates.
+the same individual deadlines and zero retries.
+
+Edge.127 clears the unavailable notice when a read succeeds and preserves the
+current write result. The regression failed before the fix. The updated 2,659
+frontend tests passed with full statement, function, line and branch coverage.
+In four Chromium journeys with the exact installed wheel and disposable Home
+Assistant fixtures, a lost admission response was recovered and the pending
+wait survived a runtime restart. Each run retained its original deadline and
+first operation, cleared the notice after a successful read retry, and showed
+both tasks exactly once after refreshing the task list. The four clock-change
+journeys also passed against this wheel.
+Exact-source CI, review and installed Edge.127 acceptance remain delivery gates.

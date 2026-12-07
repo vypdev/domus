@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0-edge.127
+
+- Clear the unavailable notice when a sequence read succeeds on retry.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.126
 
 - Keep the sequence confirmation close icon legible in light and dark themes.

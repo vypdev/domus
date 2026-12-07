@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.127 clears the unavailable notice once the sequence information loads.
+It retains schema 42.
+
 Edge.126 uses the Domus text color for the sequence confirmation close icon
 in both themes. It retains schema 42.
 
