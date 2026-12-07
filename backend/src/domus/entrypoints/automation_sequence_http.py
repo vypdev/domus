@@ -28,7 +28,6 @@ from domus.domain.automation import (
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceStatus,
-    SequenceStepResult,
 )
 from domus.entrypoints.automation_http import (
     _WRITE_HEADERS,
@@ -184,11 +183,19 @@ class SequenceRunSummary(StrictModel):
         }
 
 
+class SequenceStepDetail(StrictModel):
+    index: int
+    completed_at: int
+    task_operation_id: Identifier | None
+    task_occurrence_id: Identifier | None
+    deadline_ms: int | None
+
+
 class SequenceRunDetail(SequenceRunSummary):
     plan: str = Field(max_length=65_536, description="Canonical JSON of the pinned version 3 plan.")
     planned: DailyTimeBody | None
     condition_matched: bool | None
-    results: tuple[SequenceStepResult, ...]
+    results: tuple[SequenceStepDetail, ...]
     available_tasks: tuple[Identifier, ...]
 
 
@@ -330,7 +337,7 @@ def create_automation_sequence_router(
                 "plan": value.progress.plan.document().encoded,
                 "planned": None if value.planned is None else DailyTimeBody.of(value.planned),
                 "condition_matched": value.progress.condition_matched,
-                "results": value.results,
+                "results": view.results,
                 "available_tasks": view.available_tasks,
             }
         )

@@ -29,6 +29,8 @@ const COPY = {
     trigger: 'Trigger', manual: 'Manual', daily: 'Daily', dailyTime: 'Daily time (HH:MM)',
     condition: 'Condition', product: 'Product ID for stock below minimum', all: 'All conditions',
     any: 'Any condition', not: 'Negated condition', save: 'Save draft', preview: 'Preview',
+    wrapCondition: 'Group or negate this condition', addCondition: 'Add stock condition',
+    useAll: 'Require all conditions', useAny: 'Require any condition', removeNegation: 'Remove negation',
     matched: 'The condition is met now.', unmatched: 'The condition is not met now.',
     open: 'Open sequence', drafts: 'Refresh sequences', show: 'Show sequences', more: 'Next page', history: 'Run history',
     inspect: 'Open run', refresh: 'Refresh run', empty: 'No runs yet.', allWait: 'Wait-only sequence',
@@ -42,7 +44,8 @@ const COPY = {
     adoptHelp: 'Use the reviewed timing for future runs. Already admitted runs keep their original timing.',
     retryHelp: 'Retry the pending step. Earlier steps keep their recorded results.',
     latest: 'Saved revision', enabled: 'Enabled revision', approved: 'Approved next time',
-    proposed: 'Proposed next time', operation: 'Operation ID', task: 'Open task',
+    proposed: 'Proposed next time for the draft', adoption: 'Next time after adoption for the enabled revision',
+    operation: 'Operation ID', task: 'Open task',
     timingUnavailable: 'The current household timing could not be calculated. Refresh before enabling or adopting it.',
     recover: 'Check original request', resend: 'Retry the original request', busy: 'Checking sequences…',
     accessDenied: 'Your current permissions do not allow access to these sequences.',
@@ -65,6 +68,8 @@ const COPY = {
     trigger: 'Activador', manual: 'Manual', daily: 'Diario', dailyTime: 'Hora diaria (HH:MM)',
     condition: 'Condición', product: 'ID del producto con existencias bajo el mínimo', all: 'Todas las condiciones',
     any: 'Alguna condición', not: 'Negación de la condición', save: 'Guardar borrador', preview: 'Previsualizar',
+    wrapCondition: 'Agrupar o negar esta condición', addCondition: 'Añadir condición de existencias',
+    useAll: 'Exigir todas las condiciones', useAny: 'Exigir alguna condición', removeNegation: 'Quitar negación',
     matched: 'La condición se cumple ahora.', unmatched: 'La condición no se cumple ahora.',
     open: 'Abrir secuencia', drafts: 'Actualizar secuencias', show: 'Mostrar secuencias', more: 'Siguiente página', history: 'Historial de ejecuciones',
     inspect: 'Abrir ejecución', refresh: 'Actualizar ejecución', empty: 'Aún no hay ejecuciones.', allWait: 'Secuencia de esperas',
@@ -78,7 +83,8 @@ const COPY = {
     adoptHelp: 'Aplicar el horario revisado a las ejecuciones futuras. Las ya admitidas conservan su horario original.',
     retryHelp: 'Reintentar el paso pendiente. Los pasos anteriores conservan sus resultados.',
     latest: 'Revisión guardada', enabled: 'Revisión activa', approved: 'Próxima hora aprobada',
-    proposed: 'Próxima hora propuesta', operation: 'Identificador de operación', task: 'Abrir tarea',
+    proposed: 'Próxima hora propuesta para el borrador', adoption: 'Próxima hora tras adoptar el horario para la revisión activa',
+    operation: 'Identificador de operación', task: 'Abrir tarea',
     timingUnavailable: 'No se pudo calcular el horario actual del hogar. Actualízalo antes de activar la revisión o adoptar el horario.',
     recover: 'Consultar solicitud original', resend: 'Reenviar la solicitud original', busy: 'Consultando secuencias…',
     accessDenied: 'Tus permisos actuales no permiten acceder a estas secuencias.',
@@ -99,6 +105,10 @@ const COPY = {
 type Copy = keyof typeof COPY.en;
 type Edit = Readonly<{kind: 'task.create' | 'wait'; value: string}>;
 type Write = Extract<SequenceIntent, {type: 'write'}>;
+type ReplaceCondition = (value: DraftCondition, sameMeaning?: boolean) => void;
+const MAX_PLAN_NODES = 64;
+const MAX_CONDITION_DEPTH = 8;
+const EMPTY_CONDITION = {kind: 'stock_below_minimum', product_id: ''} as const;
 
 function conditionChildren(value: DraftCondition): readonly DraftCondition[] {
   if (value.kind === 'stock_below_minimum') return [];
@@ -109,6 +119,24 @@ function conditionSize(value: DraftCondition): number {
   return 1 + conditionChildren(value).reduce((size, child) => size + conditionSize(child), 0);
 }
 
+function conditionDepth(value: DraftCondition): number {
+  return 1 + conditionChildren(value).reduce((depth, child) => Math.max(depth, conditionDepth(child)), 0);
+}
+
+function isEmptyCondition(value: DraftCondition): boolean {
+  return value.kind === 'stock_below_minimum' && value.product_id.trim() === '';
+}
+
+function normalizeCondition(value: DraftCondition): DraftCondition {
+  if (value.kind === 'stock_below_minimum') {
+    const productId = value.product_id.trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u.test(productId)) throw new Error('invalid_sequence_condition');
+    return {kind: value.kind, product_id: productId};
+  }
+  if (value.kind === 'not') return {kind: value.kind, child: normalizeCondition(value.child)};
+  return {kind: value.kind, children: value.children.map(normalizeCondition)};
+}
+
 export class DomusAutomationSequences extends LitElement {
   static properties = {view: {attribute: false}, language: {attribute: false}};
   static styles = css`
@@ -116,9 +144,11 @@ export class DomusAutomationSequences extends LitElement {
       --vyp-ha-border:var(--line);--vyp-ha-primary:var(--accent);--vyp-ha-on-accent:var(--surface);
       --vyp-ha-focus-ring:3px solid var(--accent)}
     vyp-ha-card {margin-block-end:16px}
-    .content,.editor,ol,li {display:grid;min-width:0;gap:8px}
+    .content,.editor,ol,li,.condition-node {display:grid;min-width:0;gap:8px}
     ol {padding-inline-start:0;list-style:none}
     li {border-block-start:1px solid var(--line);padding-block:8px}
+    fieldset {min-inline-size:0;margin:0;padding:4px 8px 8px;border:1px solid var(--line);border-radius:8px}
+    fieldset > .condition-node + .condition-node {margin-block-start:8px}
     .actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     p,ol {margin:0;overflow-wrap:anywhere}
     a {color:var(--accent)}
@@ -128,8 +158,7 @@ export class DomusAutomationSequences extends LitElement {
   private edits: readonly Edit[] = [{kind: 'task.create', value: ''}];
   private trigger: 'manual' | 'daily' = 'manual';
   private time = '08:00';
-  private product = '';
-  private grouped: DraftCondition | null = null;
+  private conditionDraft: DraftCondition = EMPTY_CONDITION;
   private draft: SequenceDraft | null = null;
   private invalid = false;
   private previewCurrent = false;
@@ -152,8 +181,7 @@ export class DomusAutomationSequences extends LitElement {
       ? String(step.seconds) : step.title})) ?? [{kind: 'task.create', value: ''}];
     this.trigger = plan?.trigger.kind ?? 'manual';
     this.time = plan?.trigger.kind === 'daily' ? plan.trigger.time : '08:00';
-    this.product = plan?.condition?.kind === 'stock_below_minimum' ? plan.condition.product_id : '';
-    this.grouped = plan?.condition?.kind === 'stock_below_minimum' ? null : plan?.condition ?? null;
+    this.conditionDraft = plan?.condition ?? EMPTY_CONDITION;
     this.confirmation = null;
     this.invalid = false;
     this.previewCurrent = false;
@@ -187,15 +215,14 @@ export class DomusAutomationSequences extends LitElement {
     this.requestUpdate(); this.focusControl('step-' + (this.edits.length - 1));
   }
   private get stepLimit(): number {
-    const conditionNodes = this.grouped === null ? Number(this.product.trim() !== '') : conditionSize(this.grouped);
-    return 63 - conditionNodes;
+    const conditionNodes = isEmptyCondition(this.conditionDraft) ? 0 : conditionSize(this.conditionDraft);
+    return MAX_PLAN_NODES - 1 - conditionNodes;
   }
   private getPlan(): SequencePlan {
-    const product = this.product.trim();
-    if (!this.edits.length || this.edits.length > this.stepLimit || product && !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u.test(product)
+    if (!this.edits.length || this.edits.length > this.stepLimit
         || this.trigger === 'daily' && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(this.time)) throw new Error('invalid_sequence');
     return {version: 3, trigger: this.trigger === 'daily' ? {kind: 'daily', time: this.time} : {kind: 'manual'},
-      condition: this.grouped ?? (product ? {kind: 'stock_below_minimum', product_id: product} : null),
+      condition: isEmptyCondition(this.conditionDraft) ? null : normalizeCondition(this.conditionDraft),
       steps: this.edits.map(step => {
         if (step.kind === 'task.create') return {kind: step.kind, title: taskText(step.value, 160, true)};
         const seconds = Number(step.value);
@@ -217,10 +244,63 @@ export class DomusAutomationSequences extends LitElement {
         body: JSON.stringify({...plan, rule_id: draft?.id ?? null, expected_revision: draft?.revision ?? '0'})});
     } catch {this.invalid = true; this.requestUpdate();}
   }
-  private condition(value: DraftCondition): TemplateResult {
-    if (value.kind === 'stock_below_minimum') return html`<p>${this.copy('product')} · ${value.product_id}</p>`;
-    const children = conditionChildren(value);
-    return html`<p>${this.copy(value.kind)}</p><ul>${children.map(child => html`<li>${this.condition(child)}</li>`)}</ul>`;
+  private updateCondition: ReplaceCondition = (value, sameMeaning = false) => {
+    this.conditionDraft = value;
+    if (!sameMeaning) this.previewCurrent = false;
+    this.requestUpdate();
+  };
+  private conditionEditor(value: DraftCondition, id: string, depth: number, blocked: boolean,
+    change: ReplaceCondition, remove?: () => void): TemplateResult {
+    const room = 1 + this.edits.length + conditionSize(this.conditionDraft) < MAX_PLAN_NODES;
+    const wrapId = 'wrap-condition-' + id;
+    const kind = value.kind;
+    return html`<div class="condition-node">
+      ${kind === 'stock_below_minimum'
+        ? this.field(id === 'root' ? 'stock-product' : 'stock-product-' + id, this.copy('product'), value.product_id,
+          productId => change({...value, product_id: productId}, productId.trim() === value.product_id.trim()),
+          blocked, 128)
+        : html`<fieldset>
+          <legend>${this.copy(kind)}</legend>
+          ${kind === 'not'
+            ? this.conditionEditor(value.child, id + '-0', depth + 1, blocked,
+              (child, sameMeaning) => change({...value, child}, sameMeaning))
+            : value.children.map((child, index) =>
+              this.conditionEditor(child, id + '-' + index, depth + 1, blocked,
+                (next, sameMeaning) => change({...value, children: value.children.map((item, position) =>
+                  position === index ? next : item)}, sameMeaning),
+                value.children.length === 1 ? undefined : () => {
+                  change({...value, children: value.children.filter((_, position) => position !== index)});
+                  this.focusControl('add-condition-' + id);
+                }))}
+          <div class="actions">
+            ${kind === 'not' ? this.button('removeNegation', () => {
+              change(value.child);
+              this.focusControl(wrapId);
+            }, blocked) : html`
+              ${this.button('addCondition', () => {
+                change({...value, children: [...value.children, EMPTY_CONDITION]});
+                this.focusControl('stock-product-' + id + '-' + value.children.length);
+              }, blocked || !room || depth >= MAX_CONDITION_DEPTH, this.copy('addCondition'), 'add-condition-' + id)}
+              ${this.button(kind === 'all' ? 'useAny' : 'useAll',
+                () => change({...value, kind: kind === 'all' ? 'any' : 'all'}), blocked)}`}
+          </div>
+        </fieldset>`}
+      <div class="actions">
+        <vyp-ha-select id=${wrapId} .value=${null} .state=${selectState({
+          label: this.copy('wrapCondition'), clearable: false, options: [
+            {value: 'all', label: this.copy('all')}, {value: 'any', label: this.copy('any')},
+            {value: 'not', label: this.copy('not')},
+          ],
+        })} ?disabled=${blocked || !room || depth + conditionDepth(value) > MAX_CONDITION_DEPTH}
+          @ha-select-request=${(event: SelectValueEvent) => {
+            const wrapper = event.detail.value;
+            if (wrapper === 'not') change({kind: wrapper, child: value});
+            else if (wrapper === 'all' || wrapper === 'any') change({kind: wrapper, children: [value]});
+          }}></vyp-ha-select>
+        ${remove ? this.button('remove', remove, blocked, this.copy('remove') + ' · ' + this.copy('condition'),
+          'remove-condition-' + id) : nothing}
+      </div>
+    </div>`;
   }
   private edit(blocked: boolean, canPreview: boolean) {
     const full = this.edits.length >= this.stepLimit;
@@ -231,14 +311,11 @@ export class DomusAutomationSequences extends LitElement {
         this.trigger = event.detail.value === 'daily' ? 'daily' : 'manual'; this.requestUpdate();
       }}></vyp-ha-select>
       ${this.trigger === 'daily' ? this.field('daily-time', this.copy('dailyTime'), this.time, value => {this.time = value;}, blocked, 5) : nothing}
-      ${this.grouped === null ? this.field('stock-product', this.copy('product'), this.product,
-        value => {
-          if (value.trim() !== this.product.trim()) this.previewCurrent = false;
-          this.product = value;
-        }, blocked, 128)
-        : html`<div>${this.condition(this.grouped)}${this.button('remove', () => {
-          this.grouped = null; this.previewCurrent = false; this.requestUpdate();
-        }, blocked, this.copy('remove') + ' · ' + this.copy('condition'))}</div>`}
+      ${this.conditionEditor(this.conditionDraft, 'root', 1, blocked, this.updateCondition,
+        this.conditionDraft.kind === 'stock_below_minimum' ? undefined : () => {
+          this.updateCondition(EMPTY_CONDITION);
+          this.focusControl('stock-product');
+        })}
       <ol>${this.edits.map((step, index) => {
         const label = (index + 1) + '. ' + this.copy(step.kind === 'wait' ? 'duration' : 'title');
         return html`<li>${this.field('step-' + index, label, step.value, value => {
@@ -282,6 +359,7 @@ export class DomusAutomationSequences extends LitElement {
     return html`<p>${this.copy('latest')} ${rule.draft.revision}${enabled ? html` · ${this.copy('enabled')} ${rule.control?.ruleRevision}` : nothing}</p>
       ${rule.approved ? html`<p>${this.copy('approved')} · ${this.approvedTime(rule.approved)}</p>` : nothing}
       ${rule.proposed ? html`<p>${this.copy('proposed')} · ${this.approvedTime(rule.proposed)}</p>` : nothing}
+      ${changedTiming ? html`<p>${this.copy('adoption')} · ${this.approvedTime(rule.adoption)}</p>` : nothing}
       ${rule.plan.trigger.kind === 'daily' && rule.proposed === null || rule.active === 'daily' && rule.adoption === null
         ? html`<p role="status">${this.copy('timingUnavailable')}</p>` : nothing}
       ${manual && !rule.mayAdmitManual ? html`<p>${this.copy('runPermission')}</p>` : nothing}
@@ -308,7 +386,7 @@ export class DomusAutomationSequences extends LitElement {
         return html`<li><p>${index + 1}. ${step.kind === 'wait'
           ? this.copy('duration') + ' · ' + step.seconds : step.title}
           ${result ? html` · ${this.timeAt(result.completedAt)}` : nothing}</p>
-          ${result?.taskOccurrenceId ? !run.availableTasks.includes(result.taskOccurrenceId)
+          ${result?.taskOperationId ? !result.taskOccurrenceId || !run.availableTasks.includes(result.taskOccurrenceId)
             ? html`<p>${this.copy('archived')}</p>` : html`<a href="#tasks" @click=${(event: MouseEvent) => {
             event.preventDefault();
             this.dispatchEvent(new CustomEvent('domus-automation-task-intent', {

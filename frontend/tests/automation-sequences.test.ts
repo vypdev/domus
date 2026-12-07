@@ -144,6 +144,10 @@ test('HTTP qualifies protected preview, history and best-effort task links with 
   });
   const client = new HttpAutomationSequences(target, transport);
   expect(await client.run(scope, 'run').result).toEqual(completed);
+  const restricted = {...completed, availableTasks: [], results: completed.results.map(step =>
+    ({...step, taskOccurrenceId: null}))};
+  transport.mockImplementationOnce(async route => response(route, detail(restricted)));
+  expect(await client.run(scope, 'run').result).toEqual(restricted);
   expect(await client.history(scope, 'sequence', 'prior ?').result).toMatchObject({items: [{id: 'run', deadline: 15_000}], next: 'older'});
   expect(transport.mock.lastCall?.[0]).toContain('&cursor=prior%20%3F');
   expect(await client.preview(scope, plan).result).toBe(true);
@@ -436,6 +440,11 @@ test('history distinguishes waiting and retained task links from unavailable eff
   expect(root.querySelectorAll('a[href="#tasks"]')).toHaveLength(1);
   root.querySelector<HTMLAnchorElement>('a[href="#tasks"]')!.click();
   expect(task.mock.lastCall?.[0].detail.occurrenceId).toBe('now-present');
+  component.view = {...initial, run: {...completed, availableTasks: [], results: completed.results.map(step =>
+    ({...step, taskOccurrenceId: null}))}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Task result retained from before restoration or unavailable with current access.');
+  expect(root.querySelectorAll('a[href="#tasks"]')).toHaveLength(0);
 });
 
 test('daily authoring keeps grouped conditions, reviews timing and exposes pending controls', async () => {
@@ -475,6 +484,15 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   expect(root.textContent).toContain('Negated condition');
   expect(root.textContent).toContain('Any condition');
   expect(root.textContent).toContain('Approved next time');
+  const paragraphs = () => Array.from(root.querySelectorAll('p'), item => item.textContent);
+  expect(paragraphs()).toContain('Proposed next time for the draft · Nov 23, 2026, 7:30 AM · Europe/Madrid');
+  expect(paragraphs()).toContain('Next time after adoption for the enabled revision · Nov 24, 2026, 7:30 AM · UTC');
+  component.view = {...initial, rule: {...daily, proposed: null, plan: {...daily.plan, trigger: {kind: 'manual'}}}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Proposed next time for the draft');
+  expect(paragraphs()).toContain('Next time after adoption for the enabled revision · Nov 24, 2026, 7:30 AM · UTC');
+  component.view = initial;
+  await component.updateComplete;
   await press('Preview');
   component.view = {...initial, preview: true};
   await component.updateComplete;
@@ -483,13 +501,16 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   expect(dialog.state.description).toContain('Already admitted runs');
   await confirm();
   expect(intents.mock.lastCall?.[0].detail.action).toBe('adopt');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).reviewed_time).toEqual(wireTime(daily.adoption!));
   await press('Disable'); await confirm();
   expect(intents.mock.lastCall?.[0].detail.action).toBe('disable');
   await press('Retry step'); await confirm();
   expect(intents.mock.lastCall?.[0].detail.action).toBe('retry');
   await press('Next page');
   expect(intents.mock.lastCall?.[0].detail.type).toBe('more-runs');
-  await press('Remove · Condition');
+  root.querySelector('#remove-condition-root')!.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('stock-product'));
   expect(root.textContent).not.toContain('The condition is met now.');
   await input('stock-product', 'soap');
   await input('daily-time', '09:45');
@@ -546,6 +567,78 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
     await component.updateComplete;
     expect(Boolean(button('Adopt new timing'))).toBe(expected);
   }
+});
+
+test('grouped stock conditions can be created, edited and simplified through their controls', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: {items: [], next: null}, rule, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const select = (id: string) => root.querySelector<HTMLElementTagNameMap['vyp-ha-select']>('#wrap-condition-' + id)!;
+  const wrap = async (id: string, value: string | null) => {
+    select(id).dispatchEvent(new CustomEvent('ha-select-request', {detail: {value}}));
+    await component.updateComplete;
+  };
+  const button = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label === label || control.id === label)!;
+  const press = async (label: string) => {
+    button(label).dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  const input = async (id: string, value: string) => {
+    root.querySelector('#' + id)!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value, reason: 'input'}}));
+    await component.updateComplete;
+  };
+  await input('stock-product', 'milk');
+  await wrap('root', null);
+  expect(root.querySelector('fieldset')).toBeNull();
+  await wrap('root', 'all');
+  expect(root.querySelector('legend')?.textContent).toBe('All conditions');
+  await press('add-condition-root');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('stock-product-root-1'));
+  await press('Preview');
+  expect(intents).not.toHaveBeenCalled();
+  expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  await input('stock-product-root-1', 'tea');
+  await wrap('root-1', 'not');
+  await press('Preview');
+  const stock = (product_id: string) => ({kind: 'stock_below_minimum', product_id} as const);
+  expect(intents.mock.lastCall?.[0].detail.plan.condition).toEqual({
+    kind: 'all', children: [stock('milk'), {kind: 'not', child: stock('tea')}],
+  });
+  component.view = {...initial, preview: true};
+  await component.updateComplete;
+  await input('stock-product-root-1-0', ' tea ');
+  expect(root.textContent).toContain('The condition is met now.');
+  await input('stock-product-root-1-0', 'coffee');
+  expect(root.textContent).not.toContain('The condition is met now.');
+  const toggle = root.querySelector('fieldset > .actions vyp-ha-button:nth-child(2)')!;
+  toggle.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  expect(root.querySelector('legend')?.textContent).toBe('Any condition');
+  toggle.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  expect(root.querySelector('legend')?.textContent).toBe('All conditions');
+  const removeNegation = Array.from(root.querySelectorAll('fieldset vyp-ha-button'))
+    .find(control => /negation/i.test(control.state.label))!;
+  removeNegation.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  await press('remove-condition-root-0');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-condition-root'));
+  await press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).condition).toEqual({kind: 'all', children: [stock('coffee')]});
+
+  let deep: NonNullable<SequencePlan['condition']> = stock('milk');
+  for (let index = 0; index < 7; index++) deep = {kind: 'not', child: deep};
+  component.view = {...initial, editRevision: 2, rule: {...rule, plan: {...plan, condition: deep}}};
+  await component.updateComplete;
+  expect(select('root').disabled).toBe(true);
+  expect(select('root' + '-0'.repeat(7)).disabled).toBe(true);
 });
 
 test('the editor shares its node budget between the trigger, conditions and steps', async () => {

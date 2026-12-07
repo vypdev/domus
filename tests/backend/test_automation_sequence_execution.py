@@ -372,7 +372,9 @@ def test_original_receipt_and_task_links_follow_current_member_authority(ready):
     run_id = admitted.result.decode()["run_id"]
     advance(engine, run_id)
     advance(engine, run_id)
-    assert len(service.run_view(run_id).available_tasks) == 1
+    visible = service.run_view(run_id)
+    (task_id,) = visible.available_tasks
+    assert visible.results[0]["task_occurrence_id"] == task_id
     authority = SequenceHumanAuthority(service.scope, service.read_actor(), admitted.command)
     with store.read() as unit, pytest.raises(Forbidden, match="permission_denied"):
         authority.require(replace(admitted.command, key="other"), unit)
@@ -388,6 +390,8 @@ def test_original_receipt_and_task_links_follow_current_member_authority(ready):
         )
     view = service.run_view(run_id)
     assert len(view.run.results) == 1 and view.available_tasks == ()
+    assert view.results[0] == visible.results[0] | {"task_occurrence_id": None}
+    assert view.run.results[0].task_occurrence_id == task_id
     with closing(sqlite3.connect(store.path, autocommit=True)) as connection:
         connection.execute(
             "UPDATE receipts SET result=json_set(result,'$.member_id','other') "

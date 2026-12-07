@@ -1,10 +1,13 @@
 """Exercise the protected sequence transport and its independent request version."""
 
 import json
+from dataclasses import replace
 
 from test_automation_drafts import read
 from test_automation_preview import CONTEXT, USER
 from test_task_runtime import api as api
+
+from domus.domain.identity import Permission, PermissionRule
 
 BASE = "/api/v1/automation/sequences"
 
@@ -49,5 +52,25 @@ def test_sequence_writes_and_bounded_reads_through_the_composed_server(api):
     path = BASE + "/runs/" + run_id
     detail = read(api, path).json()
     assert detail["status"] == "queued" and json.loads(detail["plan"]) == plan
-    assert post(path + "/stop", "stop", {"revision": "1"}).status_code == 200
+    worker = api.runtime.automation_worker
+    worker._tick(lambda: True)
+    worker._tick(lambda: True)
+    detail = read(api, path).json()
+    (created,) = detail["results"]
+    assert created["task_operation_id"]
+    assert detail["available_tasks"] == [created["task_occurrence_id"]]
+    with api.store.write() as unit:
+        member = unit.members.by_user("home", USER)
+        unit.members.save(
+            replace(
+                member,
+                revision=member.revision + 1,
+                exceptions=(PermissionRule(Permission.TASKS_READ, False),),
+            ),
+            member.revision,
+        )
+    restricted = read(api, path).json()
+    assert restricted["available_tasks"] == []
+    assert restricted["results"] == [created | {"task_occurrence_id": None}]
+    assert post(path + "/stop", "stop", {"revision": detail["revision"]}).status_code == 200
     assert read(api, path).json()["status"] == "cancelled"

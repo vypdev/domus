@@ -108,6 +108,18 @@ def test_factory_is_inert_until_start_and_distinguishes_an_unconfigured_househol
     worker.close()
 
 
+def test_factory_stops_between_legacy_and_sequence_processing(tmp_path):
+    _, store, _, _ = setup(tmp_path)
+    worker = automation_worker(store, store.installation)
+    try:
+        # The factory and the legacy runner may start; the sequence runner must stop.
+        permission_to_continue = iter((True, True, False))
+        result = worker._tick(lambda: next(permission_to_continue))
+        assert result.status == "stopped" and not result.steps
+    finally:
+        worker.close()
+
+
 def test_factory_retains_one_runner_after_setup_and_stops_on_installation_mismatch(tmp_path):
     service, store, _, _ = setup(tmp_path)
     service.enable("enable", reviewed(service))

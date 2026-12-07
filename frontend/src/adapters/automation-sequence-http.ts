@@ -83,7 +83,7 @@ function stepResult(value: unknown): SequenceResult {
   const taskOccurrenceId = row.task_occurrence_id === null ? null : identifier(row.task_occurrence_id);
   const deadline = row.deadline_ms === null ? null : integer(row.deadline_ms, 0);
   const completedAt = integer(row.completed_at, 0);
-  check(deadline === null ? taskOperationId !== null && taskOccurrenceId !== null
+  check(deadline === null ? taskOperationId !== null
     : taskOccurrenceId === null && taskOperationId === null && deadline <= completedAt);
   return {index: integer(row.index, 0), completedAt, taskOperationId, taskOccurrenceId, deadline};
 }

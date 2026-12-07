@@ -9786,7 +9786,7 @@
           },
           "results": {
             "items": {
-              "$ref": "#/components/schemas/SequenceStepResult"
+              "$ref": "#/components/schemas/SequenceStepDetail"
             },
             "title": "Results",
             "type": "array"
@@ -10041,7 +10041,7 @@
           }
         ]
       },
-      "SequenceStepResult": {
+      "SequenceStepDetail": {
         "additionalProperties": false,
         "properties": {
           "completed_at": {
@@ -10066,6 +10066,7 @@
           "task_occurrence_id": {
             "anyOf": [
               {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
                 "type": "string"
               },
               {
@@ -10077,6 +10078,7 @@
           "task_operation_id": {
             "anyOf": [
               {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
                 "type": "string"
               },
               {
@@ -10088,9 +10090,12 @@
         },
         "required": [
           "index",
-          "completed_at"
+          "completed_at",
+          "task_operation_id",
+          "task_occurrence_id",
+          "deadline_ms"
         ],
-        "title": "SequenceStepResult",
+        "title": "SequenceStepDetail",
         "type": "object"
       },
       "SequenceViewDetail": {

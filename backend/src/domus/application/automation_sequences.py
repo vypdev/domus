@@ -135,6 +135,21 @@ class SequenceRunView:
     run: AutomationSequenceRun
     available_tasks: tuple[str, ...]
 
+    @property
+    def results(self) -> tuple[JsonObject, ...]:
+        return tuple(
+            {
+                "index": result.index,
+                "completed_at": result.completed_at,
+                "task_operation_id": result.task_operation_id,
+                "task_occurrence_id": result.task_occurrence_id
+                if result.task_occurrence_id in self.available_tasks
+                else None,
+                "deadline_ms": result.deadline_ms,
+            }
+            for result in self.run.results
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class SequenceHumanAuthority:

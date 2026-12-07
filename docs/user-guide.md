@@ -671,13 +671,19 @@ future time and does not resume a cancelled queue.
 Open **Household**, find **Automation sequences**, and choose **Show sequences**.
 Choose a Manual or Daily trigger and add task or wait steps in the order you want
 them to run. Use **Move up** and **Move down** to reorder them. A wait uses whole
-seconds. For example, enter 7,200 for a two-hour wait. **Preview** checks the
-condition with current household data. The worker checks it again when the run
-starts and keeps that decision for the rest of the run.
+seconds. For example, enter `7200` for a two-hour wait. **Preview** checks the
+condition with current household data. Enter a product ID to check whether its
+stock is below the household minimum. **Group or negate this condition** lets
+you require all or any members of a group, or reverse a condition. Use **Add
+stock condition** inside a group to add another product check. The worker checks
+the condition again when the run starts and keeps that decision for the rest of
+the run.
 
 **Save draft** keeps the plan inactive. Open the saved revision and choose
 **Enable revision** to grant it permission. For a Daily sequence, review the
-first scheduled time. Run a Manual sequence with **Run sequence**.
+first scheduled time. When the household time policy changes, review the proposed
+time for the enabled revision before choosing **Adopt new timing**. Run a Manual
+sequence with **Run sequence**.
 
 **Run history** shows the pinned revision, the saved wait deadline and each
 settled step. **Stop run** stops later work and keeps the tasks already created.
