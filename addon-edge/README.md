@@ -3,6 +3,10 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.122 adds grouped stock conditions and shows the enabled revision's next
+time before adopting a household timing change. Run details show task links
+according to current access. It retains schema 42.
+
 Edge.121 shows permission to run the enabled Manual sequence, distinguishes blocked
 execution in history and clears stale condition previews. It retains schema 42.
 

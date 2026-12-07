@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-edge.122
+
+- Create and edit groups of stock conditions, including negation.
+- Show the next time under the proposed schedule for the enabled revision.
+- Keep task results visible when current access hides their task links.
+- Retain schema 42 and existing sequence records.
+
 ## 0.0.0-edge.121
 
 - Show whether the current member can run the enabled Manual sequence.
