@@ -454,7 +454,7 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   const daily: SequenceRule = {...rule, active: 'daily', plan: {...plan,
     trigger: {kind: 'daily', time: '07:30'}, condition: conditions},
     control: {revision: two, ruleRevision: one, enabled: true}, approved: point(22), proposed: point(23),
-    adoption: {...point(24), policy: {...point().policy, zone: 'UTC'}}};
+    adoption: {...point(24), offsetSeconds: 0, policy: {...point().policy, zone: 'UTC'}}};
   const failedRun = {...completed, status: 'failed' as const, matched: false};
   const initial: SequenceView = {drafts: {items: [{...rule.draft, title: null}], next: null}, rule: daily, run: failedRun,
     history: {items: [failedRun], next: 'older'}, preview: null,
@@ -485,12 +485,13 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   expect(root.textContent).toContain('Any condition');
   expect(root.textContent).toContain('Approved next time');
   const paragraphs = () => Array.from(root.querySelectorAll('p'), item => item.textContent);
-  expect(paragraphs()).toContain('Proposed next time for the draft · Nov 23, 2026, 7:30 AM · Europe/Madrid');
-  expect(paragraphs()).toContain('Next time after adoption for the enabled revision · Nov 24, 2026, 7:30 AM · UTC');
+  expect(paragraphs()).toContain('Proposed next time for the draft · Nov 23, 2026, 7:30 AM · Europe/Madrid (UTC+01:00) · First occurrence if the time repeats');
+  const adoptionRow = 'Next time after adoption for the enabled revision · Nov 24, 2026, 7:30 AM · UTC (UTC+00:00) · First occurrence if the time repeats';
+  expect(paragraphs()).toContain(adoptionRow);
   component.view = {...initial, rule: {...daily, proposed: null, plan: {...daily.plan, trigger: {kind: 'manual'}}}};
   await component.updateComplete;
   expect(root.textContent).not.toContain('Proposed next time for the draft');
-  expect(paragraphs()).toContain('Next time after adoption for the enabled revision · Nov 24, 2026, 7:30 AM · UTC');
+  expect(paragraphs()).toContain(adoptionRow);
   component.view = initial;
   await component.updateComplete;
   await press('Preview');
@@ -719,6 +720,59 @@ test('a concurrent save leaves local edits editable and requires review before s
   expect(f.server.send).toHaveBeenCalledTimes(2);
 });
 
+test.each(['en', 'es'] as const)('daily timing review distinguishes both occurrences of a repeated hour in %s', async language => {
+  const component = document.createElement('domus-automation-sequences');
+  const local = '2026-10-25T02:30:00';
+  const first = {...point(), nominal: local, resolvedLocal: local, offsetSeconds: 7200, resolution: 'fold_first' as const};
+  const second = {...first, offsetSeconds: 3600, resolution: 'fold_second' as const,
+    policy: {...first.policy, repeatedTime: 'second_instant' as const}};
+  const daily: SequenceRule = {...rule, active: 'daily', plan: {...plan, trigger: {kind: 'daily', time: '02:30'}},
+    control: {revision: two, ruleRevision: one, enabled: true}, approved: first, proposed: second, adoption: second};
+  const view: SequenceView = {drafts: {items: [], next: null}, rule: daily, history: null, run: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null, preview: null};
+  component.language = language;
+  component.view = view;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  const copy = language === 'en'
+    ? {approved: 'Approved next time', proposed: 'Proposed next time for the draft',
+      adoption: 'Next time after adoption for the enabled revision', use: 'Adopt new timing', enable: 'Enable revision',
+      first: 'First occurrence of the repeated time', second: 'Second occurrence of the repeated time',
+      gap: 'Moved to the first valid time after the clock change'}
+    : {approved: 'Próxima hora aprobada', proposed: 'Próxima hora propuesta para el borrador',
+      adoption: 'Próxima hora tras adoptar el horario para la revisión activa', use: 'Adoptar nuevo horario', enable: 'Activar revisión',
+      first: 'Primera aparición de la hora repetida', second: 'Segunda aparición de la hora repetida',
+      gap: 'Se ajustó a la primera hora válida tras el cambio de hora'};
+  const row = (label: string) => Array.from(root.querySelectorAll('p')).find(item => item.textContent?.startsWith(label));
+  expect(row(copy.approved)?.textContent).toContain('Europe/Madrid (UTC+02:00) · ' + copy.first);
+  expect(row(copy.proposed)?.textContent).toContain('Europe/Madrid (UTC+01:00) · ' + copy.second);
+  expect(row(copy.adoption)?.textContent).toContain('Europe/Madrid (UTC+01:00) · ' + copy.second);
+
+  const press = async (label: string) => {
+    Array.from(root.querySelectorAll('vyp-ha-button')).find(button => button.state.label === label)!
+      .dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  await press(copy.use);
+  const dialog = root.querySelector('vyp-ha-dialog')!;
+  expect(dialog.state.description).toContain('Europe/Madrid (UTC+01:00) · ' + copy.second);
+  dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).reviewed_time).toEqual(wireTime(second));
+
+  const gap = {...first, nominal: '2026-03-29T02:30:00', resolvedLocal: '2026-03-29T03:00:00',
+    resolution: 'gap_first_valid' as const};
+  component.view = {...view, rule: {...daily, proposed: gap}};
+  await component.updateComplete;
+  expect(row(copy.proposed)?.textContent).toContain('Europe/Madrid (UTC+02:00) · ' + copy.gap);
+  await press(copy.enable);
+  expect(dialog.state.description).toContain('Europe/Madrid (UTC+02:00) · ' + copy.gap);
+  dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).reviewed_time).toEqual(wireTime(gap));
+});
+
 test('the editor shares its node budget between the trigger, conditions and steps', async () => {
   const component = document.createElement('domus-automation-sequences');
   const intents = vi.fn();
@@ -746,7 +800,8 @@ test('the editor shares its node budget between the trigger, conditions and step
 
   component.view = {...view, editRevision: 2, rule: {...saved, plan: {...plan, steps: waits(63)}}};
   await component.updateComplete;
-  const product = root.querySelector('#stock-product')!;
+  const product = root.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('#stock-product')!;
+  expect(product.value).toBe('');
   product.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: 'milk', reason: 'input'}}));
   await component.updateComplete;
   intents.mockClear();

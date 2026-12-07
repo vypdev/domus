@@ -21,6 +21,7 @@ import {sequenceControlBody} from '../application/automation-sequences';
 import type {SequenceAction, SequenceDraft, SequenceIntent, SequencePlan, SequenceRule, SequenceRunDetail, SequenceView} from '../application/automation-sequences';
 import {taskText} from '../domain/tasks';
 import type {Language} from './messages';
+import {formatUtcOffset} from './utc-offset';
 
 const COPY = {
   en: {
@@ -45,6 +46,9 @@ const COPY = {
     retryHelp: 'Retry the pending step. Earlier steps keep their recorded results.',
     latest: 'Saved revision', enabled: 'Enabled revision', approved: 'Approved next time',
     proposed: 'Proposed next time for the draft', adoption: 'Next time after adoption for the enabled revision',
+    first_instant: 'First occurrence if the time repeats', second_instant: 'Second occurrence if the time repeats',
+    fold_first: 'First occurrence of the repeated time', fold_second: 'Second occurrence of the repeated time',
+    gap_first_valid: 'Moved to the first valid time after the clock change',
     operation: 'Operation ID', task: 'Open task',
     timingUnavailable: 'The current household timing could not be calculated. Refresh before enabling or adopting it.',
     recover: 'Check original request', resend: 'Retry the original request', busy: 'Checking sequences…',
@@ -88,6 +92,9 @@ const COPY = {
     retryHelp: 'Reintentar el paso pendiente. Los pasos anteriores conservan sus resultados.',
     latest: 'Revisión guardada', enabled: 'Revisión activa', approved: 'Próxima hora aprobada',
     proposed: 'Próxima hora propuesta para el borrador', adoption: 'Próxima hora tras adoptar el horario para la revisión activa',
+    first_instant: 'Primera aparición si la hora se repite', second_instant: 'Segunda aparición si la hora se repite',
+    fold_first: 'Primera aparición de la hora repetida', fold_second: 'Segunda aparición de la hora repetida',
+    gap_first_valid: 'Se ajustó a la primera hora válida tras el cambio de hora',
     operation: 'Identificador de operación', task: 'Abrir tarea',
     timingUnavailable: 'No se pudo calcular el horario actual del hogar. Actualízalo antes de activar la revisión o adoptar el horario.',
     recover: 'Consultar solicitud original', resend: 'Reenviar la solicitud original', busy: 'Consultando secuencias…',
@@ -170,7 +177,7 @@ export class DomusAutomationSequences extends LitElement {
   private draft: SequenceDraft | null = null;
   private invalid = false;
   private previewCurrent = false;
-  private confirmation: Readonly<{intent: Write; description: Copy}> | null = null;
+  private confirmation: Readonly<{intent: Write; description: Copy; timing: ReviewedDailyTime | null}> | null = null;
 
   constructor() {super(); this.view = null; this.language = 'en';}
 
@@ -373,11 +380,16 @@ export class DomusAutomationSequences extends LitElement {
   private timeAt(value: number, timeZone?: string): string {
     return new Intl.DateTimeFormat(this.language, {dateStyle: 'medium', timeStyle: 'short', timeZone}).format(value);
   }
-  private approvedTime(value: ReviewedDailyTime): string {
-    return this.timeAt(Date.parse(value.resolvedLocal + 'Z'), 'UTC') + ' · ' + value.policy.zone;
+  private reviewedTiming(value: ReviewedDailyTime): string {
+    const local = this.timeAt(Date.parse(value.resolvedLocal + 'Z'), 'UTC');
+    const timing = `${local} · ${value.policy.zone} (${formatUtcOffset(value.offsetSeconds)})`;
+    const resolution = value.resolution;
+    if (resolution === 'fold_first' || resolution === 'fold_second') return `${timing} · ${this.copy(resolution)}`;
+    const policy = this.copy(value.policy.repeatedTime);
+    return resolution === 'gap_first_valid' ? `${timing} · ${this.copy(resolution)} · ${policy}` : `${timing} · ${policy}`;
   }
-  private confirm(intent: Write, description: Copy): void {
-    this.confirmation = {intent, description}; this.requestUpdate();
+  private confirm(intent: Write, description: Copy, timing: ReviewedDailyTime | null = null): void {
+    this.confirmation = {intent, description, timing}; this.requestUpdate();
   }
   private ruleDetails(view: SequenceView, blocked: boolean) {
     const rule = view.rule;
@@ -391,20 +403,20 @@ export class DomusAutomationSequences extends LitElement {
       && (rule.approved.policy.zone !== rule.adoption.policy.zone || rule.approved.policy.repeatedTime !== rule.adoption.policy.repeatedTime
         || rule.approved.policy.dataIdentity !== rule.adoption.policy.dataIdentity);
     return html`<p>${this.copy('latest')} ${rule.draft.revision}${enabled ? html` · ${this.copy('enabled')} ${rule.control?.ruleRevision}` : nothing}</p>
-      ${rule.approved ? html`<p>${this.copy('approved')} · ${this.approvedTime(rule.approved)}</p>` : nothing}
-      ${rule.proposed ? html`<p>${this.copy('proposed')} · ${this.approvedTime(rule.proposed)}</p>` : nothing}
-      ${changedTiming ? html`<p>${this.copy('adoption')} · ${this.approvedTime(rule.adoption)}</p>` : nothing}
+      ${rule.approved ? html`<p>${this.copy('approved')} · ${this.reviewedTiming(rule.approved)}</p>` : nothing}
+      ${rule.proposed ? html`<p>${this.copy('proposed')} · ${this.reviewedTiming(rule.proposed)}</p>` : nothing}
+      ${changedTiming ? html`<p>${this.copy('adoption')} · ${this.reviewedTiming(rule.adoption)}</p>` : nothing}
       ${rule.plan.trigger.kind === 'daily' && rule.proposed === null || rule.active === 'daily' && rule.adoption === null
         ? html`<p role="status">${this.copy('timingUnavailable')}</p>` : nothing}
       ${manual && !rule.mayAdmitManual ? html`<p>${this.copy('runPermission')}</p>` : nothing}
       <div class="actions">
-        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : createsTasks ? 'grant' : 'enableWait'),
+        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : createsTasks ? 'grant' : 'enableWait', rule.proposed),
           blocked || enabled && rule.control?.ruleRevision === rule.draft.revision
           || rule.plan.trigger.kind === 'daily' && rule.proposed === null
           || !rule.mayGrantTasks && createsTasks)}
         ${enabled ? this.button('disable', () => this.confirm(write('disable'), 'stopHelp'), blocked) : nothing}
         ${manual ? this.button('admit', () => this.intent(write('admit')), blocked || !rule.mayAdmitManual) : nothing}
-        ${enabled && changedTiming ? this.button('adopt', () => this.confirm(write('adopt'), 'adoptHelp'), blocked) : nothing}
+        ${enabled && changedTiming ? this.button('adopt', () => this.confirm(write('adopt'), 'adoptHelp', rule.adoption), blocked) : nothing}
         ${this.button('history', () => this.intent({type: 'history', id: rule.draft.id}), view.busy)}
       </div>`;
   }
@@ -468,7 +480,8 @@ export class DomusAutomationSequences extends LitElement {
         ${view.run === null ? nothing : this.runDetails(view, view.run, blocked)}
       </div>
       <vyp-ha-dialog .open=${confirm !== null} .state=${dialogState({title: this.copy('confirm'),
-        description: confirm === null ? '' : this.copy(confirm.description), confirmLabel: this.copy('confirm'),
+        description: confirm === null ? '' : this.copy(confirm.description)
+          + (confirm.timing === null ? '' : ' ' + this.reviewedTiming(confirm.timing)), confirmLabel: this.copy('confirm'),
         cancelLabel: this.copy('cancel'), closeLabel: this.copy('cancel')})}
         @ha-dialog-request=${(event: DialogRequestEvent) => {
           this.confirmation = null; this.requestUpdate();
