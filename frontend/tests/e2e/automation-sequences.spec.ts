@@ -121,6 +121,9 @@ for (const mode of ['native', 'standalone'] as const) {
         expect(waiting.wait_until_ms).toBeGreaterThan(0);
         expect(waiting.results[0].task_operation_id).toBeTruthy();
         await page.reload();
+        // Select the temporary language after the reopened member's preferences have loaded.
+        const preferences = page.getByRole('button', {name: /^(Edit preferences|Editar preferencias)$/u});
+        await expect(preferences).toBeEnabled({timeout: 15_000});
         await page.getByRole('combobox', {name: /^(Language|Idioma)$/u}).selectOption(language);
         await expect(page.locator('html')).toHaveAttribute('lang', language);
         await activate(household);

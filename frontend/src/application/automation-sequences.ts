@@ -44,7 +44,7 @@ export interface SequenceJournal {
   clear(request: SequenceRequest): void;
 }
 
-export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover' | 'resend' | 'more-runs'}>
+export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover' | 'resend' | 'more-runs' | 'refresh-conflict'}>
   | Readonly<{type: 'open' | 'history' | 'run'; id: string}>
   | Readonly<{type: 'preview'; plan: SequencePlan}>
   | Readonly<{type: 'write'; action: SequenceAction; target: string | null; body: string}>;
@@ -52,7 +52,7 @@ export type SequenceNotice = 'denied' | 'unavailable' | 'uncertain' | 'missing' 
 export type SequenceView = Readonly<{drafts: SequencePage<SequenceDraft> | null; rule: SequenceRule | null;
   history: SequencePage<SequenceRun> | null; run: SequenceRunDetail | null; preview: boolean | null;
   editRevision: number; busy: boolean; pending: boolean; readOnly: boolean; notice: SequenceNotice | null;
-  operationId: string | null}>;
+  operationId: string | null; editConflict?: Readonly<{id: string; revision: Revision}>}>;
 
 export function sequenceControlBody(rule: SequenceRule, action: SequenceAction): string {
   const review = action === 'enable' ? rule.proposed : action === 'adopt' ? rule.adoption : null;
@@ -77,6 +77,7 @@ export class AutomationSequenceController {
   private notice: SequenceNotice | null = null;
   private operationId: string | null = null;
   private editRevision = 0;
+  private editConflict: SequenceDraft | undefined;
 
   constructor(private readonly server: SequenceServer, private readonly journal: SequenceJournal,
     private readonly entropy: EntryEntropy, private readonly publish: (view: SequenceView | null) => void) {}
@@ -102,6 +103,7 @@ export class AutomationSequenceController {
   private retire(): void {
     this.drafts = this.rule = this.history = this.run = this.preview = this.operationId = null;
     this.editRevision++;
+    this.editConflict = undefined;
   }
 
   private emit(): void {
@@ -109,6 +111,7 @@ export class AutomationSequenceController {
       drafts: this.drafts, rule: this.rule, history: this.history, run: this.run, preview: this.preview,
       editRevision: this.editRevision, notice: this.notice, operationId: this.operationId,
       pending: this.pending !== null, busy: this.owned !== null, readOnly: this.scope.readOnly,
+      editConflict: this.editConflict,
     });
   }
 
@@ -135,6 +138,15 @@ export class AutomationSequenceController {
   private open(scope: DraftScope, id: string) {
     return this.use(this.server.rule(scope, id), rule => {
       this.rule = rule; this.editRevision++; this.history = this.run = this.preview = null;
+      this.editConflict = undefined;
+    });
+  }
+
+  private refreshConflictedDraft(scope: DraftScope) {
+    if (this.editConflict === undefined) return;
+    return this.use(this.server.rule(scope, this.editConflict.id), rule => {
+      this.rule = rule;
+      this.notice = 'conflict';
     });
   }
 
@@ -148,10 +160,20 @@ export class AutomationSequenceController {
     try {this.journal.clear(request);}
     catch {this.notice = 'uncertain'; return;}
     this.pending = null;
-    if (result.kind === 'conflict' || result.kind === 'rejected') {this.notice = result.kind; return;}
+    if (result.kind === 'conflict' || result.kind === 'rejected') {
+      this.notice = result.kind;
+      const selected = this.rule?.draft;
+      if (result.kind === 'conflict' && request.action === 'save' && selected?.id === request.target) {
+        this.editConflict = selected;
+        this.preview = null;
+        return this.refreshConflictedDraft(scope);
+      }
+      return;
+    }
     this.operationId = result.operationId;
     this.notice = result.kind === 'historical' ? 'historical' : 'saved';
     if (request.action === 'save') {
+      this.editConflict = undefined;
       await this.loadDrafts(scope, null, this.notice);
       if (this.scope?.key === scope.key && this.scope.authorization === scope.authorization
           && !recover && result.kind === 'committed' && result.ruleId !== null) await this.open(scope, result.ruleId);
@@ -183,6 +205,7 @@ export class AutomationSequenceController {
       return this.use(this.server.send(scope, request), result => this.finish(scope, request, result, false), true);
     }
     switch (intent.type) {
+      case 'refresh-conflict': return this.refreshConflictedDraft(scope);
       case 'drafts': return this.loadDrafts(scope, null, this.pending === null ? null : 'uncertain');
       case 'more-drafts':
         if (this.drafts?.next) return this.loadDrafts(scope, this.drafts.next);

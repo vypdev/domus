@@ -685,6 +685,10 @@ first scheduled time. When the household time policy changes, review the propose
 time for the enabled revision before choosing **Adopt new timing**. Run a Manual
 sequence with **Run sequence**.
 
+If someone saves the same draft first, Domus keeps your edits and shows the
+latest saved plan. Review both and choose **Keep my edits for the next
+revision**, then save again when ready.
+
 **Run history** shows the pinned revision, the saved wait deadline and each
 settled step. **Stop run** stops later work and keeps the tasks already created.
 Replacing or disabling an enabled revision stops its pending runs. To recover

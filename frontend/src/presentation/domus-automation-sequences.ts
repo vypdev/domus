@@ -53,6 +53,10 @@ const COPY = {
     uncertain: 'The request result is unknown. Check the original request before making another change.',
     missing: 'The original request was not found. You can resend it with the same details.',
     conflict: 'The state changed. Review the current revision before retrying.',
+    refreshConflict: 'Read the latest draft',
+    keepEdits: 'Keep my edits for the next revision',
+    reviewConflict: 'Compare the latest saved plan with your edits below before saving a new revision.',
+    noCondition: 'No condition',
     rejected: 'The change was rejected. Check the plan and the current state.',
     legacy: 'Resolve the pending automation request above before submitting a sequence change.',
     historical: 'This operation was processed before restoration.',
@@ -92,6 +96,10 @@ const COPY = {
     uncertain: 'No se conoce el resultado. Consulta la solicitud original antes de hacer otro cambio.',
     missing: 'No se encontró la solicitud original. Puedes reenviarla con los mismos datos.',
     conflict: 'El estado cambió. Revisa la revisión actual antes de reintentar.',
+    refreshConflict: 'Leer el borrador más reciente',
+    keepEdits: 'Conservar mis cambios para la siguiente revisión',
+    reviewConflict: 'Compara el último plan guardado con tus cambios antes de guardar una revisión nueva.',
+    noCondition: 'Sin condición',
     rejected: 'Se rechazó el cambio. Comprueba el plan y el estado actual.',
     legacy: 'Resuelve primero la solicitud de automatización pendiente que aparece arriba.',
     historical: 'Esta operación se procesó antes de la restauración.',
@@ -302,7 +310,33 @@ export class DomusAutomationSequences extends LitElement {
       </div>
     </div>`;
   }
-  private edit(blocked: boolean, canPreview: boolean) {
+  private conditionSummary(value: DraftCondition): TemplateResult {
+    if (value.kind === 'stock_below_minimum') return html`<span>${this.copy('product')} · ${value.product_id}</span>`;
+    return html`<span>${this.copy(value.kind)}</span>
+      <ul>${conditionChildren(value).map(child => html`<li>${this.conditionSummary(child)}</li>`)}</ul>`;
+  }
+
+  private reviewConflict(rule: SequenceRule | null, revision: SequenceDraft['revision'], blocked: boolean) {
+    if (rule === null || rule.draft.revision === revision) {
+      return this.button('refreshConflict', () => this.intent({type: 'refresh-conflict'}), blocked);
+    }
+    const plan = rule.plan;
+    return html`<section aria-labelledby="latest-conflict-draft">
+      <h3 id="latest-conflict-draft">${this.copy('latest')} ${rule.draft.revision}</h3>
+      <p>${this.copy('reviewConflict')}</p>
+      <p>${plan.trigger.kind === 'daily' ? this.copy('daily') + ' · ' + plan.trigger.time : this.copy('manual')}</p>
+      ${plan.condition === null ? html`<p>${this.copy('noCondition')}</p>` : this.conditionSummary(plan.condition)}
+      <ol>${plan.steps.map((step, index) => html`<li>${index + 1}. ${step.kind === 'wait'
+        ? this.copy('duration') + ' · ' + step.seconds : step.title}</li>`)}</ol>
+      ${this.button('keepEdits', () => {
+        this.draft = rule.draft;
+        this.requestUpdate();
+        this.focusControl('save-sequence');
+      }, blocked)}
+    </section>`;
+  }
+
+  private edit(blocked: boolean, canPreview: boolean, conflicted: boolean) {
     const full = this.edits.length >= this.stepLimit;
     return html`<div class="editor">
       <vyp-ha-select .value=${this.trigger} .state=${selectState({label: this.copy('trigger'), clearable: false, options: [
@@ -331,7 +365,7 @@ export class DomusAutomationSequences extends LitElement {
         ${this.button('addTask', () => this.add('task.create'), blocked || full || this.edits.filter(step => step.kind === 'task.create').length >= 32, this.copy('addTask'), 'add-task')}
         ${this.button('addWait', () => this.add('wait'), blocked || full)}
         ${this.button('preview', () => this.submit(true), !canPreview)}
-        ${this.button('save', () => this.submit(false), blocked)}
+        ${this.button('save', () => this.submit(false), blocked || conflicted, this.copy('save'), 'save-sequence')}
       </div>
       ${this.invalid ? html`<p role="alert">${this.copy('invalid')}</p>` : nothing}
     </div>`;
@@ -405,6 +439,8 @@ export class DomusAutomationSequences extends LitElement {
     if (view === null) return nothing;
     const blocked = view.busy || view.pending || view.readOnly || view.notice === 'denied';
     const confirm = this.confirmation;
+    const conflict = view.editConflict !== undefined && this.draft?.id === view.editConflict.id
+      && this.draft.revision === view.editConflict.revision ? view.editConflict : null;
     return html`<vyp-ha-card .state=${cardState({title: this.copy('name'), headingLevel: 2})}>
       <div class="content" aria-busy=${view.busy}>
         ${view.notice ? html`<vyp-ha-feedback .state=${feedbackState({kind: 'notice', tone: view.notice === 'saved' ? 'success' : 'warning',
@@ -420,7 +456,8 @@ export class DomusAutomationSequences extends LitElement {
         ${view.drafts ? html`<ol>${view.drafts.items.map(draft => html`<li>${this.button('open',
           () => this.intent({type: 'open', id: draft.id}), view.busy, this.copy('open') + ' · ' + (draft.title ?? this.copy('allWait')))}</li>`)}</ol>
           ${view.drafts.next ? this.button('more', () => this.intent({type: 'more-drafts'}), view.busy) : nothing}` : nothing}
-        ${view.drafts === null ? nothing : this.edit(blocked, !view.busy)}
+        ${conflict === null ? nothing : this.reviewConflict(view.rule, conflict.revision, blocked)}
+        ${view.drafts === null ? nothing : this.edit(blocked, !view.busy, conflict !== null)}
         ${!this.previewCurrent || view.preview === null ? nothing : html`<p role="status">${this.copy(view.preview ? 'matched' : 'unmatched')}</p>`}
         ${this.ruleDetails(view, blocked)}
         ${view.history ? html`<ol>${view.history.items.map(run => html`<li>${this.button('inspect',

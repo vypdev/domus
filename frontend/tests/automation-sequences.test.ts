@@ -5,7 +5,7 @@ import {EntryReadError} from '../src/application/ports';
 import {AutomationSequenceJournal, legacyAutomationStorage} from '../src/adapters/automation-sequence-journal';
 import {AUTOMATION_DRAFT_JOURNAL_KEY} from '../src/adapters/automation-draft-journal';
 import {HttpAutomationSequences, sequencePlan} from '../src/adapters/automation-sequence-http';
-import {envelope, failed, one, point, response, scope, settled, target, two, wireError, wireTime} from './automation-daily-fixtures';
+import {envelope, failed, one, point, response, scope, settled, target, three, two, wireError, wireTime} from './automation-daily-fixtures';
 import '../src/presentation/domus-automation-sequences';
 
 const plan: SequencePlan = {version: 3, trigger: {kind: 'manual'}, condition: null,
@@ -624,7 +624,7 @@ test('grouped stock conditions can be created, edited and simplified through the
   toggle.dispatchEvent(new CustomEvent('ha-press-request'));
   await component.updateComplete;
   expect(root.querySelector('legend')?.textContent).toBe('All conditions');
-  const removeNegation = Array.from(root.querySelectorAll('fieldset vyp-ha-button'))
+  const removeNegation = Array.from(root.querySelectorAll<HTMLElementTagNameMap['vyp-ha-button']>('fieldset vyp-ha-button'))
     .find(control => /negation/i.test(control.state.label))!;
   removeNegation.dispatchEvent(new CustomEvent('ha-press-request'));
   await component.updateComplete;
@@ -639,6 +639,84 @@ test('grouped stock conditions can be created, edited and simplified through the
   await component.updateComplete;
   expect(select('root').disabled).toBe(true);
   expect(select('root' + '-0'.repeat(7)).disabled).toBe(true);
+});
+
+test('a concurrent save leaves local edits editable and requires review before saving them on the newer revision', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const f = fixture();
+  const controller = f.owner();
+  controller.bind(scope);
+  await controller.handle({type: 'drafts'});
+  await controller.handle({type: 'open', id: rule.draft.id});
+  const render = async () => {
+    component.view = f.last()!;
+    await component.updateComplete;
+  };
+  const intents = vi.fn<(event: CustomEvent) => void>();
+  component.addEventListener('domus-automation-sequence-intent', event => intents(event as CustomEvent));
+  document.body.append(component);
+  await render();
+  const root = component.shadowRoot!;
+  const button = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label === label)!;
+  const press = async (label: string) => {
+    button(label).dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  const title = () => root.querySelector<HTMLElementTagNameMap['vyp-ha-field']>('#step-0')!;
+  title().dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: 'Keep my local title', reason: 'input'}}));
+  await component.updateComplete;
+  await press('Save draft');
+  const stale = intents.mock.lastCall![0].detail;
+  expect(JSON.parse(stale.body).expected_revision).toBe(two);
+  const oldEdit = f.last()!.editRevision;
+  f.server.send.mockReturnValueOnce(settled({kind: 'conflict'}));
+  f.server.rule.mockReturnValueOnce(failed());
+  await controller.handle(stale);
+  await render();
+  expect(f.last()).toMatchObject({pending: false, notice: 'unavailable', editRevision: oldEdit,
+    editConflict: {id: rule.draft.id, revision: two}});
+  expect(f.journal.open(scope.key)).toBeNull();
+  expect(button('Save draft').disabled).toBe(true);
+  expect(title().value).toBe('Keep my local title');
+
+  const updated: SequenceRule = {...rule, draft: {...rule.draft, revision: three}, plan: {
+    ...plan, trigger: {kind: 'daily', time: '06:15'},
+    condition: {kind: 'all', children: [{kind: 'stock_below_minimum', product_id: 'milk'}]},
+    steps: [{kind: 'task.create', title: 'The other saved title'}, {kind: 'wait', seconds: 210}],
+  }};
+  f.server.rule.mockReturnValueOnce(settled(updated));
+  await press('Read the latest draft');
+  await controller.handle(intents.mock.lastCall![0].detail);
+  await render();
+  expect(f.last()).toMatchObject({rule: updated, editRevision: oldEdit, notice: 'conflict'});
+  const review = root.querySelector('[aria-labelledby="latest-conflict-draft"]')!;
+  expect(review.textContent).toContain('Saved revision 3');
+  expect(review.textContent).toContain('Daily · 06:15');
+  expect(review.textContent).toContain('All conditions');
+  expect(review.textContent).toContain('milk');
+  expect(review.textContent).toContain('The other saved title');
+  expect(review.textContent).toContain('210');
+  expect(f.server.send).toHaveBeenCalledOnce();
+  expect(button('Save draft').disabled).toBe(true);
+
+  component.view = {...f.last()!, rule: {...updated, plan}};
+  await component.updateComplete;
+  expect(root.querySelector('[aria-labelledby="latest-conflict-draft"]')?.textContent).toContain('No condition');
+  await render();
+  await press('Keep my edits for the next revision');
+  expect(root.querySelector('[aria-labelledby="latest-conflict-draft"]')).toBeNull();
+  expect(title().value).toBe('Keep my local title');
+  expect(button('Save draft').disabled).toBe(false);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('save-sequence'));
+  await press('Save draft');
+  const rebased = intents.mock.lastCall![0].detail;
+  expect(JSON.parse(rebased.body)).toEqual({...plan, rule_id: rule.draft.id, expected_revision: three,
+    steps: [{kind: 'task.create', title: 'Keep my local title'}, ...plan.steps.slice(1)]});
+  await controller.handle(rebased);
+  expect(f.last()?.editConflict).toBeUndefined();
+  await controller.handle({type: 'refresh-conflict'});
+  expect(f.server.send).toHaveBeenCalledTimes(2);
 });
 
 test('the editor shares its node budget between the trigger, conditions and steps', async () => {
