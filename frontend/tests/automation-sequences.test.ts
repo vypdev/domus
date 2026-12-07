@@ -543,3 +543,44 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
     expect(Boolean(button('Adopt new timing'))).toBe(expected);
   }
 });
+
+test('the editor shares its node budget between the trigger, conditions and steps', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  const stock = {kind: 'stock_below_minimum', product_id: 'milk'} as const;
+  const condition = {kind: 'all', children: [stock, {kind: 'not', child: stock}]} as const;
+  const waits = (count: number) => Array.from({length: count}, () => ({kind: 'wait', seconds: 1} as const));
+  const saved = {...rule, plan: {...plan, condition, steps: waits(59)}};
+  const view: SequenceView = {drafts: {items: [], next: null}, rule: saved, history: null, run: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null, preview: null};
+  component.view = view;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const control = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(button => button.state.label === label)!;
+  const press = async (label: string) => {
+    control(label).dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  expect(control('Add task').disabled).toBe(true);
+  expect(control('Add wait').disabled).toBe(true);
+  await press('Preview');
+  expect(intents.mock.lastCall?.[0].detail.plan.steps).toHaveLength(59);
+
+  component.view = {...view, editRevision: 2, rule: {...saved, plan: {...plan, steps: waits(63)}}};
+  await component.updateComplete;
+  const product = root.querySelector('#stock-product')!;
+  product.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: 'milk', reason: 'input'}}));
+  await component.updateComplete;
+  intents.mockClear();
+  await press('Preview');
+  await press('Save draft');
+  expect(intents).not.toHaveBeenCalled();
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('Check the title, condition and duration');
+  await press('Remove · 63. Wait in seconds');
+  expect(control('Add wait').disabled).toBe(true);
+  await press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject({condition: stock, steps: waits(62)});
+});

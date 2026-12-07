@@ -17,7 +17,7 @@ from domus.application.automation_sequence_execution import (
 from domus.application.automation_sequence_terminal import initial_run, original_terminal
 from domus.application.automation_sequences import ADMIT_SEQUENCE
 from domus.application.task_requests import CreateTask
-from domus.domain.automation import AutomationSequence, TaskStep
+from domus.domain.automation import AutomationSequence, TaskStep, WaitStep
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceActivation,
@@ -315,7 +315,16 @@ def verify_automation_sequences(connection: sqlite3.Connection, installation: In
             or original_sequence_admission(admission) != initial_run(run)
         ):
             raise StorageFailure("invalid_automation_sequence_admission_proof")
-        if not run.progress.status.pending and run.progress.status is not SequenceStatus.FAILED:
+        progress = run.progress
+        if progress.status is SequenceStatus.FAILED:
+            # Only wait entry can fail. The condition matched and no deadline was committed.
+            if (
+                progress.condition_matched is not True
+                or not isinstance(progress.step, WaitStep)
+                or progress.wait_until_ms is not None
+            ):
+                raise StorageFailure("invalid_automation_sequence_failure_transition")
+        elif not progress.status.pending:
             terminal = original_terminal(receipts, run)
             if terminal is None or replace(terminal, revision=run.revision) != run:
                 raise StorageFailure("invalid_automation_sequence_terminal_proof")

@@ -16,6 +16,7 @@ from domus.domain.automation_sequence_progress import (
     SequenceProgress,
 )
 from domus.domain.errors import Conflict, InvalidInput, StorageFailure
+from domus.domain.recurrence_time import MAX_INSTANT_MS
 from domus.infrastructure.sqlite_automation_drafts import verify_automation_drafts
 from domus.infrastructure.sqlite_automation_sequences import verify_automation_sequences
 
@@ -122,6 +123,40 @@ def test_completed_sequence_checkpoint_requires_the_original_terminal_receipt(re
         connection.execute("DELETE FROM receipts WHERE action='automation.sequence.settle'")
         with pytest.raises(StorageFailure, match="invalid_automation_sequence_terminal_proof"):
             verify_automation_sequences(connection, store.installation)
+
+
+@pytest.mark.parametrize(
+    ("step", "initial_status"),
+    [(WaitStep(1), "queued"), (TaskStep("First"), "running"), (WaitStep(1), "waiting")],
+)
+def test_snapshot_rejects_an_unreachable_failure_transition(ready, step, initial_status):
+    service, engine, store, _ = ready
+    _, request = enabled(service, AutomationSequence("manual", None, (step,)))
+    run_id = service.admit("run", request).result.decode()["run_id"]
+    if initial_status != "queued":
+        assert advance(engine, run_id).status == "running"
+    if initial_status == "waiting":
+        assert advance(engine, run_id).status == "waiting"
+    with closing(sqlite3.connect(store.path, autocommit=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "UPDATE automation_sequence_runs SET status='failed',"
+            "document=json_set(document,'$.status','failed','$.halt_reason','failed')"
+        )
+        with pytest.raises(StorageFailure, match="invalid_automation_sequence_failure_transition"):
+            verify_automation_sequences(connection, store.installation)
+
+
+def test_snapshot_accepts_a_failed_wait_entry_from_the_worker(ready):
+    service, engine, store, clock = ready
+    _, request = enabled(service, AutomationSequence("manual", None, (WaitStep(1),)))
+    run_id = service.admit("run", request).result.decode()["run_id"]
+    assert advance(engine, run_id).status == "running"
+    clock.now.return_value = MAX_INSTANT_MS
+    assert advance(engine, run_id).status == "failed"
+    with closing(sqlite3.connect(store.path, autocommit=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        verify_automation_sequences(connection, store.installation)
 
 
 def test_current_task_proof_must_match_the_recorded_effect(ready):

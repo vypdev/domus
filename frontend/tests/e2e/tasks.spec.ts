@@ -103,9 +103,18 @@ for (const mode of ['native', 'standalone'] as const) for (const locale of ['en'
       await title.fill(maximumTitle); await description.fill(maximumDescription + 'X'); await activate(save);
       await expect(description).toBeFocused(); await expect(title).toHaveValue(maximumTitle); await description.fill(maximumDescription);
       const priority = editor.getByRole('combobox', {name: t('Priority', 'Prioridad'), exact: true});
-      await activate(priority);
-      if (locale === 'es') await editor.getByRole('option', {name: 'Urgente', exact: true}).tap();
-      else {await priority.press('End'); await priority.press('Enter');}
+      if (locale === 'es') {
+        // Settle the validation form's scroll before opening its anchored touch menu.
+        await priority.scrollIntoViewIfNeeded();
+        await expect(priority).toBeInViewport({ratio: 1});
+        await activate(priority);
+        await expect(priority).toHaveAttribute('aria-expanded', 'true');
+        await editor.getByRole('option', {name: 'Urgente', exact: true}).tap();
+      } else {
+        await activate(priority);
+        await priority.press('End');
+        await priority.press('Enter');
+      }
       const independent = creation.getByLabel(t('Title', 'Título'), {exact: true});
       if (!await independent.isVisible()) await activate(creation.locator('summary'));
       await independent.fill('Independent creation draft');

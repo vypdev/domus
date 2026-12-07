@@ -96,6 +96,15 @@ type Copy = keyof typeof COPY.en;
 type Edit = Readonly<{kind: 'task.create' | 'wait'; value: string}>;
 type Write = Extract<SequenceIntent, {type: 'write'}>;
 
+function conditionChildren(value: DraftCondition): readonly DraftCondition[] {
+  if (value.kind === 'stock_below_minimum') return [];
+  return value.kind === 'not' ? [value.child] : value.children;
+}
+
+function conditionSize(value: DraftCondition): number {
+  return 1 + conditionChildren(value).reduce((size, child) => size + conditionSize(child), 0);
+}
+
 export class DomusAutomationSequences extends LitElement {
   static properties = {view: {attribute: false}, language: {attribute: false}};
   static styles = css`
@@ -171,9 +180,13 @@ export class DomusAutomationSequences extends LitElement {
     this.edits = [...this.edits, {kind, value: kind === 'wait' ? '0' : ''}];
     this.requestUpdate(); this.focusControl('step-' + (this.edits.length - 1));
   }
+  private get stepLimit(): number {
+    const conditionNodes = this.grouped === null ? Number(this.product.trim() !== '') : conditionSize(this.grouped);
+    return 63 - conditionNodes;
+  }
   private getPlan(): SequencePlan {
     const product = this.product.trim();
-    if (!this.edits.length || product && !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u.test(product)
+    if (!this.edits.length || this.edits.length > this.stepLimit || product && !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u.test(product)
         || this.trigger === 'daily' && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(this.time)) throw new Error('invalid_sequence');
     return {version: 3, trigger: this.trigger === 'daily' ? {kind: 'daily', time: this.time} : {kind: 'manual'},
       condition: this.grouped ?? (product ? {kind: 'stock_below_minimum', product_id: product} : null),
@@ -197,11 +210,11 @@ export class DomusAutomationSequences extends LitElement {
   }
   private condition(value: DraftCondition): TemplateResult {
     if (value.kind === 'stock_below_minimum') return html`<p>${this.copy('product')} · ${value.product_id}</p>`;
-    const children = value.kind === 'not' ? [value.child] : value.children;
+    const children = conditionChildren(value);
     return html`<p>${this.copy(value.kind)}</p><ul>${children.map(child => html`<li>${this.condition(child)}</li>`)}</ul>`;
   }
   private edit(blocked: boolean, canPreview: boolean) {
-    const full = this.edits.length >= 63;
+    const full = this.edits.length >= this.stepLimit;
     return html`<div class="editor">
       <vyp-ha-select .value=${this.trigger} .state=${selectState({label: this.copy('trigger'), clearable: false, options: [
         {value: 'manual', label: this.copy('manual')}, {value: 'daily', label: this.copy('daily')},
