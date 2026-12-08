@@ -13,6 +13,7 @@ from domus.domain.automation_sequence_progress import (
     SequenceHalt,
     SequenceProgress,
     SequenceStepResult,
+    ShoppingStepResult,
 )
 from domus.domain.errors import InvalidInput, StorageFailure
 from domus.domain.recurrence_time import ResolvedTime
@@ -91,22 +92,37 @@ def read_activation(encoded: str, plan: AutomationSequence) -> SequenceActivatio
 
 
 def _result_value(value: SequenceStepResult) -> JsonObject:
-    return {
+    result: JsonObject = {
         "index": value.index,
         "completed_at": value.completed_at,
         "task_operation_id": value.task_operation_id,
         "task_occurrence_id": value.task_occurrence_id,
         "deadline_ms": value.deadline_ms,
     }
+    if value.shopping is not None:
+        result["shopping"] = {
+            "operation_id": value.shopping.operation_id,
+            "extra_id": value.shopping.extra_id,
+            "list_id": value.shopping.list_id,
+        }
+    return result
 
 
 def _result(data: JsonObject) -> SequenceStepResult:
+    shopping = cast(JsonObject | None, data.get("shopping"))
     return SequenceStepResult(
         cast(int, data["index"]),
         cast(int, data["completed_at"]),
         cast(str | None, data["task_operation_id"]),
         cast(str | None, data["task_occurrence_id"]),
         cast(int | None, data["deadline_ms"]),
+        None
+        if shopping is None
+        else ShoppingStepResult(
+            cast(str, shopping["operation_id"]),
+            cast(str, shopping["extra_id"]),
+            cast(str, shopping["list_id"]),
+        ),
     )
 
 

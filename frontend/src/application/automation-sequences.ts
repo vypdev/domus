@@ -1,28 +1,40 @@
 import type {Revision} from '../domain/administration';
+import type {BaseUnit, ProductStock} from '../domain/inventory';
+import type {NamedShoppingList} from '../domain/shopping-lists';
 import type {ReviewedDailyTime} from './automation-daily';
 import type {DraftCondition, DraftScope} from './automation-drafts';
+import type {InventoryServer} from './inventory-controller';
 import {EntryReadError} from './ports';
 import type {EntryEntropy, EntryRead} from './ports';
 
-export type SequenceStep = Readonly<{kind: 'task.create'; title: string} | {kind: 'wait'; seconds: number}>;
+type ScheduledSequenceTrigger = Readonly<{kind: 'manual'} | {kind: 'daily'; time: string}>;
+type ApprovalSequenceTrigger = Readonly<{kind: 'task.approved'; definition_id: string}>;
+export type SequenceShoppingStep = Readonly<{kind: 'shopping.add-extra'; product_id: string;
+  list_id: string; base_unit: BaseUnit; quantity: string}>;
+export type SequenceStep = Readonly<{kind: 'task.create'; title: string} | {kind: 'wait'; seconds: number}>
+  | SequenceShoppingStep;
 export type SequencePlan = Readonly<(
-  {version: 3; trigger: Readonly<{kind: 'manual'} | {kind: 'daily'; time: string}>}
-  | {version: 4; trigger: Readonly<{kind: 'task.approved'; definition_id: string}>}
+  {version: 3; trigger: ScheduledSequenceTrigger}
+  | {version: 4; trigger: ApprovalSequenceTrigger}
+  | {version: 5; trigger: ScheduledSequenceTrigger | ApprovalSequenceTrigger}
 ) & {condition: DraftCondition | null; steps: readonly SequenceStep[]}>;
 export type SequenceSource = Readonly<{id: string; title: string}>;
-export type SequenceDraft = Readonly<{id: string; revision: Revision; title: string | null; stepCount: number}>;
+export type SequenceDraft = Readonly<{id: string; revision: Revision; title: string | null; stepCount: number;
+  requestsShopping?: true}>;
 export type SequenceRule = Readonly<{draft: SequenceDraft; plan: SequencePlan; active: SequencePlan['trigger']['kind'] | null;
   control: Readonly<{revision: Revision; ruleRevision: Revision; enabled: boolean}> | null;
   approved: ReviewedDailyTime | null; proposed: ReviewedDailyTime | null;
   adoption: ReviewedDailyTime | null; mayGrantTasks: boolean; mayAdmitManual: boolean;
-  approvalTitle?: string | null}>;
+  approvalTitle?: string | null; mayGrantShopping?: boolean}>;
 export const SEQUENCE_STATUSES = ['queued', 'running', 'waiting', 'completed', 'no_action', 'cancelled', 'denied', 'failed'] as const;
 export type SequenceStatus = typeof SEQUENCE_STATUSES[number];
 export type SequenceRun = Readonly<{id: string; ruleId: string; ruleRevision: Revision; revision: Revision;
   status: SequenceStatus; admittedAt: number; deadline: number | null; settled: number; total: number;
   approvalReopened?: true}>;
 export type SequenceResult = Readonly<{index: number; completedAt: number; deadline: number | null;
-  taskOperationId: string | null; taskOccurrenceId: string | null}>;
+  taskOperationId: string | null; taskOccurrenceId: string | null;
+  shopping?: Readonly<{operationId: string; extraId: string | null; listId: string | null;
+    productId: string | null}>}>;
 export type SequenceRunDetail = SequenceRun & Readonly<{plan: SequencePlan; matched: boolean | null;
   planned: ReviewedDailyTime | null; results: readonly SequenceResult[]; availableTasks: readonly string[];
   sourceTaskId?: string | null}>;
@@ -53,6 +65,7 @@ export interface SequenceJournal {
 
 export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover' | 'resend' | 'more-runs' | 'refresh-conflict'
   | 'sources' | 'more-sources'}>
+  | Readonly<{type: 'shopping-options'; next?: 'products' | 'lists'}>
   | Readonly<{type: 'open' | 'history' | 'run'; id: string}>
   | Readonly<{type: 'preview'; plan: SequencePlan}>
   | Readonly<{type: 'write'; action: SequenceAction; target: string | null; body: string}>;
@@ -61,7 +74,9 @@ export type SequenceView = Readonly<{drafts: SequencePage<SequenceDraft> | null;
   history: SequencePage<SequenceRun> | null; run: SequenceRunDetail | null; preview: boolean | null;
   editRevision: number; busy: boolean; pending: boolean; readOnly: boolean; notice: SequenceNotice | null;
   operationId: string | null; editConflict?: Readonly<{id: string; revision: Revision}>;
-  sources?: SequencePage<SequenceSource> | null}>;
+  sources?: SequencePage<SequenceSource> | null;
+  shoppingProducts?: SequencePage<Pick<ProductStock, 'id' | 'name' | 'unit'>>;
+  shoppingLists?: SequencePage<Pick<NamedShoppingList, 'id' | 'label'>>}>;
 
 export function sequenceControlBody(rule: SequenceRule, action: SequenceAction): string {
   const review = action === 'enable' ? rule.proposed : action === 'adopt' ? rule.adoption : null;
@@ -88,9 +103,12 @@ export class AutomationSequenceController {
   private editRevision = 0;
   private editConflict: SequenceDraft | undefined;
   private sources: SequencePage<SequenceSource> | null | undefined;
+  private shoppingProducts: SequenceView['shoppingProducts'];
+  private shoppingLists: SequenceView['shoppingLists'];
 
   constructor(private readonly server: SequenceServer, private readonly journal: SequenceJournal,
-    private readonly entropy: EntryEntropy, private readonly publish: (view: SequenceView | null) => void) {}
+    private readonly entropy: EntryEntropy, private readonly publish: (view: SequenceView | null) => void,
+    private readonly inventory: Pick<InventoryServer, 'read' | 'shoppingListCatalog'>) {}
 
   bind(scope: DraftScope | null): void {
     const same = this.scope?.key === scope?.key && this.scope?.authorization === scope?.authorization;
@@ -115,6 +133,8 @@ export class AutomationSequenceController {
     this.editRevision++;
     this.editConflict = undefined;
     this.sources = undefined;
+    this.shoppingProducts = undefined;
+    this.shoppingLists = undefined;
   }
 
   private emit(): void {
@@ -124,6 +144,8 @@ export class AutomationSequenceController {
       pending: this.pending !== null, busy: this.owned !== null, readOnly: this.scope.readOnly,
       editConflict: this.editConflict,
       ...this.sources === undefined ? {} : {sources: this.sources},
+      ...this.shoppingProducts === undefined ? {} : {shoppingProducts: this.shoppingProducts},
+      ...this.shoppingLists === undefined ? {} : {shoppingLists: this.shoppingLists},
     });
   }
 
@@ -160,6 +182,36 @@ export class AutomationSequenceController {
     return this.use(this.server.rule(scope, id), rule => {
       this.rule = rule; this.editRevision++; this.history = this.run = this.preview = null;
       this.editConflict = undefined;
+      if (rule.plan.version === 5 && (!this.shoppingLists || !this.shoppingProducts))
+        return this.loadShoppingOptions(scope);
+    });
+  }
+
+  private loadShoppingOptions(scope: DraftScope, next?: 'products' | 'lists') {
+    if (next === 'products') {
+      const current = this.shoppingProducts;
+      if (!current?.next) return;
+      return this.use(this.inventory.read(scope, current.next), report => {
+        this.shoppingProducts = {items: [...current.items, ...report.products], next: report.cursor};
+      });
+    }
+    if (next === 'lists') {
+      const current = this.shoppingLists;
+      if (!current?.next) return;
+      return this.use(this.inventory.shoppingListCatalog(scope, current.next), catalog => {
+        const lists = new Map([...current.items, ...catalog.lists].map(list => [list.id, list]));
+        this.shoppingLists = {items: [...lists.values()], next: catalog.cursor};
+      });
+    }
+    const products = this.inventory.read(scope, null);
+    const lists = this.inventory.shoppingListCatalog(scope, null);
+    return this.use({
+      result: Promise.all([products.result, lists.result]),
+      cancel: () => {products.cancel(); lists.cancel();},
+    }, ([report, catalog]) => {
+      this.shoppingProducts = {items: report.products, next: report.cursor};
+      const deduplicated = new Map([catalog.defaultList, ...catalog.lists].map(list => [list.id, list]));
+      this.shoppingLists = {items: [...deduplicated.values()], next: catalog.cursor};
     });
   }
 
@@ -226,6 +278,7 @@ export class AutomationSequenceController {
       return this.use(this.server.send(scope, request), result => this.finish(scope, request, result, false), true);
     }
     switch (intent.type) {
+      case 'shopping-options': return this.loadShoppingOptions(scope, intent.next);
       case 'sources': return this.loadSources(scope, null);
       case 'more-sources':
         if (this.sources?.next) return this.loadSources(scope, this.sources.next);

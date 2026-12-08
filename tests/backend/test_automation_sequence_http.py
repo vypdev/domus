@@ -5,12 +5,95 @@ from dataclasses import replace
 
 from test_automation_drafts import read
 from test_automation_preview import CONTEXT, USER
+from test_inventory_catalog_http import register
+from test_shared_shopping import sources, view
+from test_shopping_http import command
 from test_task_http import checked, create
 from test_task_runtime import api as api
 
 from domus.domain.identity import Member, MemberStatus, Permission, PermissionRule, Role
 
 BASE = "/api/v1/automation/sequences"
+
+
+def test_shopping_sequence_uses_the_named_list_and_keeps_each_origin(api):
+    api.user(USER, True)
+    product = register(api, "flour", "Flour", "gram")
+    named = command(api, "list", "create-list", label="Baking")
+    assert named.status_code == 200, named.text
+    list_id = named.json()["result"]["list_id"]
+    manual = command(
+        api,
+        "manual-extra",
+        "add-extra",
+        product_id=product,
+        name=None,
+        quantity="10.25",
+        list_id=list_id,
+    )
+    assert manual.status_code == 200, manual.text
+    action = {
+        "kind": "shopping.add-extra",
+        "product_id": product,
+        "list_id": list_id,
+        "base_unit": "gram",
+        "quantity": "500.5",
+    }
+    plan = {"version": 5, "trigger": {"kind": "manual"}, "condition": None, "steps": [action]}
+
+    def post(path, key, payload):
+        return api.client.post(path, json=payload, headers=api.headers(key) | CONTEXT)
+
+    preview = post(BASE + "/preview", "preview", plan)
+    assert preview.status_code == 200, preview.text
+    wrong_version = post(BASE + "/preview", "bad-version", plan | {"version": 3})
+    assert wrong_version.status_code == 422
+    saved = post(BASE, "save", plan | {"rule_id": None, "expected_revision": "0"})
+    assert saved.status_code == 200, saved.text
+    rule_id = saved.json()["result"]["rule_id"]
+    route = BASE + "/" + rule_id
+    initial = {"revision": "1", "expected_control_revision": "0"}
+    granted = post(route + "/commands/enable", "enable", initial)
+    assert granted.status_code == 200, granted.text
+    assert read(api, route).json()["may_grant_shopping"] is True
+    admitted = post(
+        route + "/commands/admit", "admit", initial | {"expected_control_revision": "1"}
+    )
+    assert admitted.status_code == 200, admitted.text
+    run_id = admitted.json()["result"]["run_id"]
+    worker = api.runtime.automation_worker
+    for _ in range(3):
+        worker._tick(lambda: True)
+    finished = read(api, BASE + "/runs/" + run_id).json()
+    assert finished["status"] == "completed", finished
+    effect = finished["results"][0]["shopping"]
+    assert (effect["list_id"], effect["product_id"]) == (list_id, product)
+    with api.store.read() as unit:
+        extra = unit.shopping.extra("home", effect["extra_id"])
+        assert extra.member_id is None and extra.automation.run_id == run_id
+        assert extra.automation.rule_id == rule_id and extra.automation.step_index == 0
+        assert (
+            unit.inventory.balance("home", unit.inventory.product("home", product).reference_id)
+            == 0
+        )
+    shopping = view(api, sources(product), list_id=list_id).json()
+    assert shopping["item"]["total"] == "510.75"
+    origins = {source["origin_id"]: source["attribution"] for source in shopping["sources"]}
+    assert origins[effect["extra_id"]]["kind"] == "automation"
+    assert origins[manual.json()["result"]["extra_id"]]["member_id"]
+    purchase = command(
+        api, "buy", "purchase", product_id=product, name=None, quantity="200.25", base_unit="gram"
+    )
+    assert purchase.status_code == 200, purchase.text
+    with api.store.read() as unit:
+        assert unit.shopping.outstanding("home", product) == 200_250_000
+        assert (
+            unit.inventory.balance("home", unit.inventory.product("home", product).reference_id)
+            == 0
+        )
+    assert view(api, sources(product), list_id=list_id).json()["item"]["total"] == "510.75"
+    assert command(api, "clear-auto", "clear-extra", extra_id=effect["extra_id"]).status_code == 200
+    assert view(api, sources(product), list_id=list_id).json()["item"]["total"] == "10.25"
 
 
 def test_sequence_writes_and_bounded_reads_through_the_composed_server(api):

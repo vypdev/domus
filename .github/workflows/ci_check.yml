@@ -333,7 +333,7 @@ jobs:
       DOMUS_HA_CORE_IMAGE: ghcr.io/home-assistant/home-assistant@${{ matrix.core_digest }}
     # Edge.123 reached the browser step after 55m of emulated amd64 setup,
     # image builds and container checks. Allow up to 10m for the host lock,
-    # 30m for all 146 browser journeys and 5m for evidence and cleanup.
+    # 30m for all 150 browser journeys and 5m for evidence and cleanup.
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7.0.1
@@ -464,6 +464,21 @@ jobs:
           --build-arg DOMUS_SOURCE_COMMIT=48ae368e1499513ccdde43f4d1784cfeb9a5ad8a
           --build-arg BUILD_VERSION=0.0.0-edge.130
           -t "$DOMUS_IMAGE_PREFIX:schema42" .
+      - name: Check out the exact Edge.131 source for schema-43 rollback
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: e44685a173e30d3ea893e2a237c2c9ff7d9a4766
+          path: previous-schema43-source
+          persist-credentials: false
+      - name: Build the immutable previous schema-43 application
+        working-directory: previous-schema43-source
+        run: >-
+          docker buildx build --load --platform "$DOCKER_DEFAULT_PLATFORM"
+          --file tests/fixtures/current-app/Dockerfile
+          --build-arg BUILD_ARCH=${{ matrix.arch }}
+          --build-arg DOMUS_SOURCE_COMMIT=e44685a173e30d3ea893e2a237c2c9ff7d9a4766
+          --build-arg BUILD_VERSION=0.0.0-edge.131
+          -t "$DOMUS_IMAGE_PREFIX:schema43" .
       - name: Check out the original schema-14 application
         uses: actions/checkout@v7.0.1
         with:
@@ -512,6 +527,7 @@ jobs:
           DOMUS_SCHEMA40_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema40
           DOMUS_SCHEMA41_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema41
           DOMUS_SCHEMA42_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema42
+          DOMUS_SCHEMA43_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:schema43
         run: uv run pytest tests/containers --no-cov
       - name: Retain native calendar coverage
         uses: actions/upload-artifact@v7.0.2
@@ -540,11 +556,11 @@ jobs:
         run: >-
           lockf -k -t 600 "${HOME:?}/.cache/domus-ci/entry-browser.lock" pnpm --filter @domus/frontend exec playwright test
           -c playwright.entry.config.ts tests/e2e/administration.spec.ts tests/e2e/tasks.spec.ts tests/e2e/workspace-navigation.spec.ts tests/e2e/shopping-annotations.spec.ts tests/e2e/shopping-workspace-navigation.spec.ts tests/e2e/shopping-free-units.spec.ts tests/e2e/sign-in-recovery.spec.ts tests/e2e/product-metadata.spec.ts tests/e2e/named-shopping-lists.spec.ts tests/e2e/automation-sequences.spec.ts
-      - name: Require all 146 actual-image household journeys
+      - name: Require all 150 actual-image household journeys
         run: >-
           uv run python -c "import json; from pathlib import Path;
           result=json.loads(Path('frontend/test-results/entry-results.json').read_text());
-          assert result['stats']['expected']==146 and result['stats']['unexpected']==0
+          assert result['stats']['expected']==150 and result['stats']['unexpected']==0
           and result['stats']['skipped']==0 and result['stats']['flaky']==0"
 
       - name: Retain actual-image browser evidence
@@ -573,7 +589,7 @@ jobs:
       - name: Remove this job's image tags
         if: ${{ always() }}
         run: |
-          for name in current edge edge5 schema8 schema9 schema14 schema35 schema36 schema37 schema38 schema39 schema40 schema41 previous installed; do
+          for name in current edge edge5 schema8 schema9 schema14 schema35 schema36 schema37 schema38 schema39 schema40 schema41 schema42 schema43 previous installed; do
             image="$DOMUS_IMAGE_PREFIX:$name"
             if docker image inspect "$image" >/dev/null 2>&1; then
               docker image rm "$image"

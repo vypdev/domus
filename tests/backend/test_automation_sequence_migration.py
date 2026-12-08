@@ -65,7 +65,7 @@ def test_real_predecessor_migrates_with_exact_existing_definitions_and_receipts(
     reopened.initialize(require_existing=True)
     with closing(sqlite3.connect(target)) as connection:
         connection.row_factory = sqlite3.Row
-        assert _verify_database(connection, reopened, previous=False) == 43
+        assert _verify_database(connection, reopened, previous=False) == 44
         assert before == {
             name: connection.execute("SELECT * FROM " + name).fetchall() for name in tables
         }
@@ -77,6 +77,11 @@ def test_real_predecessor_migrates_with_exact_existing_definitions_and_receipts(
 def test_schema_42_advances_without_recreating_sequence_tables(tmp_path, monkeypatch):
     with monkeypatch.context() as previous:
         previous.setattr(storage, "SCHEMA_VERSION", 42)
+        previous.setattr(
+            storage,
+            "SCHEMA_STATEMENTS",
+            storage.SCHEMA_STATEMENTS[: -len(storage.SHOPPING_AUTOMATION_EXTRA_STATEMENTS)],
+        )
         daily, database, actor, clock = setup(tmp_path)
         service = AutomationSequences(
             database,
@@ -97,7 +102,7 @@ def test_schema_42_advances_without_recreating_sequence_tables(tmp_path, monkeyp
     database.initialize(require_existing=True)
     with closing(sqlite3.connect(database.path)) as connection:
         connection.row_factory = sqlite3.Row
-        assert _verify_database(connection, database, previous=False) == 43
+        assert _verify_database(connection, database, previous=False) == 44
     assert service.run(run.run_id) == run
     assert service.history(rule, 1, None).runs == (run,)
     assert service.admit("manual-42", request) == receipt

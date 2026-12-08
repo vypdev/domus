@@ -228,7 +228,9 @@ def _records(connection: sqlite3.Connection, version: int, installation: Install
         if version >= 23:
             verify_shopping_records(connection, version=version)
         if version >= 24:
-            verify_shopping_extras(connection, has_annotations=version >= 37)
+            verify_shopping_extras(
+                connection, has_annotations=version >= 37, has_automation=version >= 44
+            )
         if version >= 25:
             verify_shopping_sessions(connection, has_store=version >= 31)
         if version >= 30:
@@ -239,6 +241,7 @@ def _records(connection: sqlite3.Connection, version: int, installation: Install
                 allow_daily=version >= 34,
                 allow_sequences=version >= 42,
                 allow_approvals=version >= 43,
+                allow_shopping=version >= 44,
             )
         if version >= 33:
             verify_automation_controls(connection)
@@ -251,7 +254,7 @@ def _records(connection: sqlite3.Connection, version: int, installation: Install
         if version >= 41:
             verify_shopping_lists(connection, installation)
         if version >= 42:
-            verify_automation_sequences(connection, installation)
+            verify_automation_sequences(connection, installation, allow_shopping=version >= 44)
     except DomusError as error:
         raise DatabaseRejected("invalid_snapshot_records") from error
 

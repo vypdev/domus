@@ -666,10 +666,10 @@ runs. Existing tasks and history remain. Saving a later manual draft does not
 hide the enabled daily rule or change its grant. Re-enabling uses a newly reviewed
 future time and does not resume a cancelled queue.
 
-### Task sequences
+### Automation sequences
 
 Open **Household**, find **Automation sequences**, and choose **Show sequences**.
-Choose **Manual**, **Daily** or **When a task is approved** and add task or wait
+Choose **Manual**, **Daily** or **When a task is approved** and add task, wait or Shopping request
 steps in the order you want them to run. For an approval trigger, pick the task
 definition under **Task to watch**. Use **Move up** and **Move down** to reorder steps. A wait uses whole
 seconds. For example, enter `7200` for a two-hour wait. **Preview** checks the
@@ -679,6 +679,13 @@ you require all or any members of a group, or reverse a condition. Use **Add
 stock condition** inside a group to add another product check. The worker checks
 the condition again when the run starts and keeps that decision for the rest of
 the run.
+
+To request something from Shopping, choose **Add Shopping request**. Select a
+Pantry product, a destination list and a positive quantity in the unit shown.
+Review the amount and list before enabling the revision. The household rule
+needs permission to add Shopping requests. When the step completes, the list
+shows the new demand with its automation source. It changes no stock and leaves
+the buying decision with the household.
 
 **Save draft** keeps the plan inactive. Open the saved revision and choose
 **Enable revision** to grant it permission. For a Daily sequence, review the
@@ -697,7 +704,9 @@ latest saved plan. Review both and choose **Keep my edits for the next
 revision**, then save again when ready.
 
 **Run history** shows the pinned revision, the saved wait deadline and each
-settled step. **Stop run** stops later work and keeps the tasks already created.
+settled step. **Open request in Shopping** shows the settled request in its
+destination list while the result is available. **Stop run** stops later work
+and keeps the tasks and Shopping requests already created.
 Replacing or disabling an enabled revision stops its pending runs. To recover
 an uncertain request, choose **Check original request**. Domus offers to resend
 the same request after it confirms the original is absent.

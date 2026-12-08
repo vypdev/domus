@@ -490,7 +490,8 @@ export function mountEntry(page: EntryPage): PageMount {
       await allocations.preview(input);
     }, {signal: widget.signal});
     const inventoryServer = new HttpInventoryServer(source.target, browser.transport);
-    let shoppingNavigation: {scope: InventoryScope; target: string | null} | null = null;
+    let shoppingNavigation: {scope: InventoryScope; target: string | null; listId: string | null} | null = null;
+    let shoppingRouteList: string | null = null;
     let shoppingNavigationTimer: number | null = null;
     let shoppingNavigationScope: InventoryScope | null = null;
     let shoppingNavigationRoute: string | null = null;
@@ -511,7 +512,7 @@ export function mountEntry(page: EntryPage): PageMount {
         const current = element.inventory!;
         if (current.busy || current.report === null) return;
         shoppingNavigation = null;
-        void inventoryController.openShoppingDestination(scheduled.target);
+        void inventoryController.openShoppingDestination(scheduled.target, scheduled.listId);
       }, 0);
     };
     const inventoryJournal = new InventorySessionJournal({getItem:key => browser.storage().getItem(key),
@@ -553,11 +554,12 @@ export function mountEntry(page: EntryPage): PageMount {
         inventoryController.setShoppingActive(element.workspaceDestination === 'shopping');
         inventoryController.bind({key, context, readOnly:entry.decision.readOnly, authorityKey});
         const scope = element.inventory!.scope;
-        const route = element.workspaceDestination === 'shopping' ? element.shoppingTarget ?? '' : null;
+        const route = element.workspaceDestination === 'shopping'
+          ? JSON.stringify([shoppingRouteList, element.shoppingTarget]) : null;
         if (scope !== shoppingNavigationScope || route !== shoppingNavigationRoute) {
           clearShoppingNavigation();
           shoppingNavigationScope = scope; shoppingNavigationRoute = route;
-          if (route !== null) shoppingNavigation = {scope, target:element.shoppingTarget};
+          if (route !== null) shoppingNavigation = {scope, target:element.shoppingTarget, listId:shoppingRouteList};
         }
         scheduleShoppingNavigation();
       } else {
@@ -664,7 +666,7 @@ export function mountEntry(page: EntryPage): PageMount {
     const priorStorage = legacyAutomationStorage(automationStorage);
     const sequences = new AutomationSequenceController(new HttpAutomationSequences(source.target, browser.transport),
       new AutomationSequenceJournal(automationStorage), new BrowserEntropy(browser.random),
-      view => {element.automationSequences = view;});
+      view => {element.automationSequences = view;}, inventoryServer);
     automationSequences = sequences;
     let syncDaily: () => void, syncManual: () => void;
     const execution = new AutomationExecutionController(new HttpAutomationExecution(source.target, browser.transport),
@@ -796,7 +798,10 @@ export function mountEntry(page: EntryPage): PageMount {
       const fragment = new URL(page.location.href).hash;
       // This public marker changes guidance only; current server proof still selects access.
       element.signInRecovery = source.target.deployment === 'standalone' && fragment === '#sign-in-recovery';
-      element.shoppingTarget = /^#(?:shopping|inventory-shopping)\/((?:product|extra):[A-Za-z0-9][A-Za-z0-9_.:-]{0,127})$/u.exec(fragment)?.[1] ?? null;
+      const namedShopping = /^#shopping\/list:([A-Za-z0-9][A-Za-z0-9_.:-]{0,127})\/(product:[A-Za-z0-9][A-Za-z0-9_.:-]{0,127})$/u.exec(fragment);
+      shoppingRouteList = namedShopping?.[1] ?? null;
+      element.shoppingTarget = namedShopping?.[2]
+        ?? /^#(?:shopping|inventory-shopping)\/((?:product|extra):[A-Za-z0-9][A-Za-z0-9_.:-]{0,127})$/u.exec(fragment)?.[1] ?? null;
       element.workspaceDestination = fragment === '#overview' ? 'overview' : fragment === '#household' ? 'household'
         : fragment === '#tasks' ? 'tasks' : fragment === '#calendar' ? 'calendar' : fragment === '#family' ? 'family'
           : fragment === '#shopping' || element.shoppingTarget !== null ? 'shopping'

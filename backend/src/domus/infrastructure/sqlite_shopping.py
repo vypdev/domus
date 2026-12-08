@@ -17,7 +17,7 @@ from domus.domain.shopping import (
 )
 from domus.domain.shopping_annotations import ShoppingAnnotation, ShoppingPriority
 from domus.domain.shopping_lists import NamedShoppingList
-from domus.domain.shopping_needs import ShoppingExtra
+from domus.domain.shopping_needs import ShoppingAutomationSource, ShoppingExtra
 from domus.domain.storage import validate_identifier
 from domus.domain.task_values import validate_task_text, validate_task_time
 from domus.infrastructure.sqlite_inventory import SQLiteInventory
@@ -214,6 +214,33 @@ SHOPPING_NAMED_EXTRA_STATEMENTS = (
     "CREATE INDEX shopping_active_list_extras "
     "ON shopping_extras(household_id,list_id,product_id,position) WHERE cleared_at IS NULL",
 )
+SHOPPING_AUTOMATION_EXTRA_STATEMENTS = (
+    SHOPPING_NAMED_EXTRA_STATEMENTS[0]
+    .replace("CREATE TABLE shopping_extras_named(", "CREATE TABLE shopping_extras_automation(")
+    .replace("member_id TEXT NOT NULL, ", "member_id TEXT, ")
+    .replace(
+        "list_id TEXT NOT NULL, ",
+        "list_id TEXT NOT NULL, automation_rule_id TEXT, automation_rule_revision INTEGER, "
+        "automation_run_id TEXT, automation_step_index INTEGER, ",
+    )
+    .replace(
+        "UNIQUE(household_id,extra_id), ",
+        "UNIQUE(household_id,extra_id), "
+        "UNIQUE(household_id,automation_run_id,automation_step_index), "
+        "CHECK((member_id IS NOT NULL AND automation_rule_id IS NULL "
+        "AND automation_rule_revision IS NULL AND automation_run_id IS NULL "
+        "AND automation_step_index IS NULL) OR "
+        "(member_id IS NULL AND product_id IS NOT NULL AND automation_rule_id IS NOT NULL "
+        "AND automation_rule_revision IS NOT NULL AND automation_rule_revision>0 "
+        "AND automation_run_id IS NOT NULL AND automation_step_index IS NOT NULL "
+        "AND automation_step_index>=0)), ",
+    ),
+    f"INSERT INTO shopping_extras_automation({_EXTRA_COLUMNS},list_id) "
+    f"SELECT {_EXTRA_COLUMNS},list_id FROM shopping_extras",
+    "DROP TABLE shopping_extras",
+    "ALTER TABLE shopping_extras_automation RENAME TO shopping_extras",
+    *SHOPPING_NAMED_EXTRA_STATEMENTS[-2:],
+)
 
 
 def _session(row: sqlite3.Row, *, has_store: bool = True) -> PurchaseSession:
@@ -225,7 +252,20 @@ def _session(row: sqlite3.Row, *, has_store: bool = True) -> PurchaseSession:
     )
 
 
-def _extra(row: sqlite3.Row, *, has_annotations: bool = True) -> ShoppingExtra:
+def _extra(
+    row: sqlite3.Row, *, has_annotations: bool = True, has_automation: bool = True
+) -> ShoppingExtra:
+    rule_id = row["automation_rule_id"] if has_automation else None
+    automation = (
+        None
+        if rule_id is None
+        else ShoppingAutomationSource(
+            rule_id,
+            row["automation_rule_revision"],
+            row["automation_run_id"],
+            row["automation_step_index"],
+        )
+    )
     return ShoppingExtra(
         row["extra_id"],
         row["product_id"],
@@ -239,6 +279,7 @@ def _extra(row: sqlite3.Row, *, has_annotations: bool = True) -> ShoppingExtra:
         ShoppingAnnotation(row["note"], ShoppingPriority(row["priority"]))
         if has_annotations
         else ShoppingAnnotation(),
+        automation,
     )
 
 
@@ -476,10 +517,14 @@ class SQLiteShopping:
     def add_extra(self, home: str, extra: ShoppingExtra, *, list_id: str | None = None) -> None:
         if list_id is None:
             list_id = SQLiteShoppingLists(self.connection).default(home).list_id
+        automation = (
+            (None, None, None, None) if extra.automation is None else astuple(extra.automation)
+        )
         self.connection.execute(
             "INSERT INTO shopping_extras(household_id,extra_id,product_id,name,base_unit,quantity,"
-            "member_id,created_at,cleared_by,cleared_at,note,priority,list_id) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "member_id,created_at,cleared_by,cleared_at,note,priority,list_id,"
+            "automation_rule_id,automation_rule_revision,automation_run_id,automation_step_index) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 home,
                 extra.extra_id,
@@ -494,6 +539,7 @@ class SQLiteShopping:
                 extra.annotation.note,
                 extra.annotation.priority.value,
                 list_id,
+                *automation,
             ),
         )
 
@@ -565,13 +611,15 @@ def verify_shopping_sessions(connection: sqlite3.Connection, *, has_store: bool 
 def verify_legacy_shopping_units(connection: sqlite3.Connection) -> None:
     """Validate whole pieces after integrity checked the intact old SQL constraints."""
     verify_shopping_records(connection, version=39)
-    verify_shopping_extras(connection)
+    verify_shopping_extras(connection, has_automation=False)
 
 
-def verify_shopping_extras(connection: sqlite3.Connection, *, has_annotations: bool = True) -> None:
+def verify_shopping_extras(
+    connection: sqlite3.Connection, *, has_annotations: bool = True, has_automation: bool = True
+) -> None:
     stock = SQLiteInventory(connection)
     for row in connection.execute("SELECT * FROM shopping_extras"):
-        extra = _extra(row, has_annotations=has_annotations)
+        extra = _extra(row, has_annotations=has_annotations, has_automation=has_automation)
         validate_identifier(extra.extra_id)
         validate_task_text(extra.name, 160, required=True)
         validate_task_time(extra.created_at)

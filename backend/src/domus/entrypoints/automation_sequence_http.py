@@ -22,7 +22,9 @@ from domus.domain.automation import (
     AutomationDraft,
     AutomationSequence,
     DailyTrigger,
+    SequenceStep,
     SequenceTrigger,
+    ShoppingStep,
     TaskApprovalTrigger,
     TaskStep,
     WaitStep,
@@ -32,6 +34,8 @@ from domus.domain.automation_sequence_progress import (
     SequenceStatus,
 )
 from domus.domain.errors import InvalidInput
+from domus.domain.inventory import BaseUnit
+from domus.domain.task_material_values import MaterialQuantity
 from domus.entrypoints.automation_http import (
     _WRITE_HEADERS,
     ConditionBody,
@@ -52,7 +56,7 @@ from domus.entrypoints.household_http import (
 )
 from domus.entrypoints.http_contract import StrictModel
 from domus.entrypoints.recurrence_http import _require_context
-from domus.entrypoints.task_dto import Identifier, PageQuery
+from domus.entrypoints.task_dto import Identifier, PageQuery, Quantity
 from domus.entrypoints.task_http import TaskHTTPContext
 
 
@@ -61,18 +65,26 @@ class SequenceWaitBody(StrictModel):
     seconds: int = Field(ge=0, le=MAX_SEQUENCE_WAIT_SECONDS)
 
 
+class SequenceShoppingBody(StrictModel):
+    kind: Literal["shopping.add-extra"]
+    product_id: Identifier
+    list_id: Identifier
+    base_unit: Literal["piece", "gram", "millilitre"]
+    quantity: Quantity
+
+
 class TaskApprovalTriggerBody(StrictModel):
     kind: Literal["task.approved"]
     definition_id: Identifier
 
 
 type SequenceStepBody = Annotated[
-    CreateTaskProposalBody | SequenceWaitBody, Field(discriminator="kind")
+    CreateTaskProposalBody | SequenceWaitBody | SequenceShoppingBody, Field(discriminator="kind")
 ]
 
 
 class SequencePlanBody(StrictModel):
-    version: Literal[3, 4]
+    version: Literal[3, 4, 5]
     trigger: Annotated[
         ManualTriggerBody | DailyTriggerBody | TaskApprovalTriggerBody, Field(discriminator="kind")
     ]
@@ -87,7 +99,9 @@ class SequencePlanBody(StrictModel):
         return value
 
     def domain(self) -> AutomationSequence:
-        if isinstance(self.trigger, TaskApprovalTriggerBody) != (self.version == 4):
+        if self.version != 5 and (
+            isinstance(self.trigger, TaskApprovalTriggerBody) != (self.version == 4)
+        ):
             raise InvalidInput("invalid_automation_rule")
         trigger: SequenceTrigger
         match self.trigger:
@@ -97,16 +111,27 @@ class SequencePlanBody(StrictModel):
                 trigger = DailyTrigger(local_time)
             case _:
                 trigger = "manual"
-        return AutomationSequence(
-            trigger,
-            None if self.condition is None else _condition(self.condition),
-            tuple(
-                TaskStep(step.title)
-                if isinstance(step, CreateTaskProposalBody)
-                else WaitStep(step.seconds)
-                for step in self.steps
-            ),
+        steps: list[SequenceStep] = []
+        for step in self.steps:
+            if isinstance(step, CreateTaskProposalBody):
+                steps.append(TaskStep(step.title))
+            elif isinstance(step, SequenceWaitBody):
+                steps.append(WaitStep(step.seconds))
+            else:
+                steps.append(
+                    ShoppingStep(
+                        step.product_id,
+                        step.list_id,
+                        BaseUnit(step.base_unit),
+                        MaterialQuantity(step.quantity),
+                    )
+                )
+        plan = AutomationSequence(
+            trigger, None if self.condition is None else _condition(self.condition), tuple(steps)
         )
+        if plan.requests_shopping != (self.version == 5):
+            raise InvalidInput("invalid_automation_rule")
+        return plan
 
 
 class SequenceSaveBody(SequencePlanBody):
@@ -119,6 +144,7 @@ class SequenceDraftSummary(StrictModel):
     revision: RevisionText
     title: str | None
     steps: int
+    requests_shopping: Literal[True] | None = None
 
     @classmethod
     def fields(cls, value: AutomationDraft[AutomationSequence]) -> dict[str, object]:
@@ -128,6 +154,7 @@ class SequenceDraftSummary(StrictModel):
             "revision": str(value.revision),
             "title": title,
             "steps": len(value.rule.steps),
+            **({"requests_shopping": True} if value.rule.requests_shopping else {}),
         }
 
 
@@ -174,6 +201,7 @@ class SequenceViewDetail(StrictModel):
     may_grant_tasks: bool
     may_admit_manual: bool
     approval_title: str | None = None
+    may_grant_shopping: bool = False
 
 
 class SequenceRunSummary(StrictModel):
@@ -208,12 +236,20 @@ class SequenceRunSummary(StrictModel):
         }
 
 
+class SequenceShoppingResultDetail(StrictModel):
+    operation_id: Identifier
+    extra_id: Identifier | None
+    list_id: Identifier | None
+    product_id: Identifier | None
+
+
 class SequenceStepDetail(StrictModel):
     index: int
     completed_at: int
     task_operation_id: Identifier | None
     task_occurrence_id: Identifier | None
     deadline_ms: int | None
+    shopping: SequenceShoppingResultDetail | None = None
 
 
 class SequenceRunDetail(SequenceRunSummary):
@@ -248,7 +284,7 @@ def create_automation_sequence_router(
         route_class=_JSONRoute,
     )
 
-    @router.get("", response_model=SequenceDraftPageDetail)
+    @router.get("", response_model=SequenceDraftPageDetail, response_model_exclude_unset=True)
     def drafts(request: Request, query: Annotated[PageQuery, Query()]) -> SequenceDraftPageDetail:
         page = context(request).automation_sequences.drafts(query.limit, query.cursor)
         return SequenceDraftPageDetail(
@@ -300,7 +336,7 @@ def create_automation_sequence_router(
     ) -> SequenceViewDetail:
         value = context(request).automation_sequences.view(rule_id)
         control, active = value.control, value.active
-        return SequenceViewDetail(
+        detail = SequenceViewDetail(
             draft=SequenceDraftDetail.of(value.draft),
             control=None
             if control is None
@@ -323,12 +359,15 @@ def create_automation_sequence_router(
             adoption_next=None if value.adoption is None else DailyTimeBody.of(value.adoption),
             may_grant_tasks=value.may_grant_tasks,
             may_admit_manual=value.may_admit_manual,
-            **(
-                {"approval_title": value.approval_title}
-                if isinstance(value.draft.rule.trigger, TaskApprovalTrigger)
-                else {}
-            ),
         )
+        extensions: dict[str, object] = {}
+        if isinstance(value.draft.rule.trigger, TaskApprovalTrigger):
+            extensions["approval_title"] = value.approval_title
+        if value.draft.rule.requests_shopping or (
+            active is not None and active.plan.requests_shopping
+        ):
+            extensions["may_grant_shopping"] = value.may_grant_shopping
+        return detail.model_copy(update=extensions)
 
     @router.post(
         "/{rule_id}/commands/{action}", response_model=ReceiptResponse, openapi_extra=_WRITE_HEADERS

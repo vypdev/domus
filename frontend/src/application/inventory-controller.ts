@@ -166,6 +166,7 @@ export class InventoryController {
   private metadataOwned: EntryRead<ProductMetadata> | null = null;
   private request: InventoryRequest | null = null;
   private shoppingTarget: string | null = null;
+  private shoppingTargetList: string | null = null;
   private shoppingActive = true;
   private shoppingRefreshNeeded = false;
   private shoppingNavigation = {};
@@ -184,6 +185,7 @@ export class InventoryController {
     this.metadataOwned = null;
     this.request = null;
     this.shoppingTarget = scope?.shoppingTarget ?? null;
+    this.shoppingTargetList = null;
     this.shoppingRefreshNeeded = false;
     this.listCatalogCursors = [null];
     this.requestListId = null;
@@ -277,11 +279,12 @@ export class InventoryController {
   /** Retire future route reads without canceling an admitted read or original command. */
   retireShoppingNavigation(): void {this.shoppingNavigation = {};}
 
-  async openShoppingDestination(target: string | null): Promise<void> {
+  async openShoppingDestination(target: string | null, listId: string | null = null): Promise<void> {
     const state = this.view;
     if (state === null || state.report === null || this.owned !== null || !this.shoppingActive) return;
     const navigation = this.shoppingNavigation;
     this.shoppingTarget = target;
+    this.shoppingTargetList = listId;
     const refresh = this.shoppingRefreshNeeded;
     // Stock refreshed while Shopping was hidden. Revalidate its retained reads
     // only on entry, using the current route rather than the former item target.
@@ -290,7 +293,8 @@ export class InventoryController {
     if (this.view.listCatalog === undefined) await this.showListCatalog();
     if (!this.shoppingActive || this.shoppingNavigation !== navigation || this.view?.scope !== state.scope || this.view.report === null) return;
     if (target !== null) {
-      if (!refresh || this.view.shoppingFocus?.key !== target) await this.showShoppingItem(target);
+      if (!refresh || this.view.shoppingFocus?.key !== target
+          || (this.view.selectedListId ?? null) !== listId) await this.showShoppingItem(target, listId);
     } else if (this.view.shoppingList == null || this.view.shoppingFocus != null) await this.showShoppingList();
   }
 
@@ -365,7 +369,7 @@ export class InventoryController {
     if (state === null || state.report === null || this.owned !== null) return;
     const cursor = more ? state.shoppingList?.cursor : null;
     if (more && !cursor) return;
-    if (!more) this.shoppingTarget = null;
+    if (!more) {this.shoppingTarget = null; this.shoppingTargetList = null;}
     if (state.selectedListId != null && state.selectedList?.id !== state.selectedListId) return;
     const loaded = await this.run(this.server.shoppingList(state.scope, cursor!, state.selectedListId), page => {
       this.set({shoppingList:more ? {...page, items:[...state.shoppingList!.items, ...page.items]} : page,
@@ -375,10 +379,11 @@ export class InventoryController {
     if (!loaded && this.view?.scope === state.scope) this.set({...this.retainShopping(state), shoppingList:null, shoppingSources:null});
   }
 
-  async showShoppingItem(key: string): Promise<void> {
+  async showShoppingItem(key: string, listId: string | null = null): Promise<void> {
     const state = this.view;
     if (state === null || state.report === null || this.owned !== null) return;
     this.shoppingTarget = key;
+    this.shoppingTargetList = listId;
     await this.openShoppingItem(state.scope, key);
   }
 
@@ -386,25 +391,35 @@ export class InventoryController {
     const state = this.view;
     if (state === null || state.scope !== scope || this.owned !== null) return;
     const navigation = this.shoppingNavigation;
-    const aggregate = state.selectedListId == null ? state
+    const listId = this.shoppingTargetList;
+    const sameList = (state.selectedListId ?? null) === listId;
+    const selection = sameList ? state
       : {...state, shoppingList:null, shoppingSources:null, shoppingFocus:undefined, retainedShopping:null};
-    const retained = aggregate.retainedShopping ?? null;
-    this.set({retainedShopping:shoppingReadSnapshot(aggregate),
-      selectedListId:null, selectedList:null, shoppingList:null, shoppingSources:null, shoppingFocus:undefined});
+    const retained = selection.retainedShopping ?? null;
+    this.set({retainedShopping:shoppingReadSnapshot(selection),
+      selectedListId:listId, selectedList:sameList ? state.selectedList : null,
+      shoppingList:null, shoppingSources:null, shoppingFocus:undefined});
+    if (listId !== null && this.view?.selectedList?.id !== listId) {
+      await this.readListSelection(scope, listId, 'selectedList');
+      if (!this.shoppingActive || this.shoppingNavigation !== navigation
+          || this.view?.scope !== scope || this.view.selectedList?.id !== listId) return;
+    }
     const items: ShoppingList['items'][number][] = [];
     const seen = new Set<string>();
     let first: ShoppingList | null = null;
     let cursor: string | null = null;
     do {
       let found = false;
-      const loaded = await this.run(this.server.shoppingList(scope, cursor), page => {
+      const request = listId === null ? this.server.shoppingList(scope, cursor)
+        : this.server.shoppingList(scope, cursor, listId);
+      const loaded = await this.run(request, page => {
         first ??= page;
         items.push(...page.items);
         found = page.items.some(item => item.total !== '0' && shoppingItemKey(item) === key);
         cursor = page.cursor;
       }, 'unavailable');
       if (!loaded || this.view?.scope !== scope) {
-        if (this.view?.scope === scope) this.set(this.retainShopping(aggregate));
+        if (this.view?.scope === scope) this.set(this.retainShopping(selection));
         return;
       }
       if (!this.shoppingActive || this.shoppingNavigation !== navigation) {
@@ -413,11 +428,12 @@ export class InventoryController {
       }
       if (found) {
         this.set({shoppingList:{items, cursor}, shoppingFocus:{key, found}, retainedShopping:retained});
+        if (listId !== null && key.startsWith('product:')) await this.showShoppingSources(key.slice(8));
         return;
       }
       if (cursor !== null) {
         if (seen.has(cursor)) {
-          this.set({...this.retainShopping(aggregate), notice:'unavailable'});
+          this.set({...this.retainShopping(selection), notice:'unavailable'});
           return;
         }
         seen.add(cursor);
@@ -474,6 +490,7 @@ export class InventoryController {
     const state = this.view;
     if (state === null || state.report === null || this.owned !== null) return;
     this.shoppingTarget = null;
+    this.shoppingTargetList = null;
     this.set({selectedListId:listId, selectedList:null, shoppingList:null, shoppingSources:null,
       shoppingFocus:undefined, retainedShopping:null});
     if (listId !== null) await this.readListSelection(state.scope, listId, 'selectedList');

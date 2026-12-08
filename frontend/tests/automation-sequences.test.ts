@@ -2,6 +2,8 @@ import {afterEach, expect, test, vi} from 'vitest';
 import {AutomationSequenceController, sequenceControlBody} from '../src/application/automation-sequences';
 import type {SequencePlan, SequenceRequest, SequenceRule, SequenceRunDetail, SequenceServer, SequenceView} from '../src/application/automation-sequences';
 import {EntryReadError} from '../src/application/ports';
+import type {InventoryServer} from '../src/application/inventory-controller';
+import type {ProductStock} from '../src/domain/inventory';
 import {AutomationSequenceJournal, legacyAutomationStorage} from '../src/adapters/automation-sequence-journal';
 import {AUTOMATION_DRAFT_JOURNAL_KEY} from '../src/adapters/automation-draft-journal';
 import {HttpAutomationSequences, sequencePlan} from '../src/adapters/automation-sequence-http';
@@ -14,6 +16,9 @@ const rule: SequenceRule = {draft: {id: 'sequence', revision: two, title: 'First
   active: null, approved: null, proposed: null, adoption: null, control: null, mayGrantTasks: true, mayAdmitManual: false};
 const empty = {items: [], next: null};
 const approvalPlan: SequencePlan = {...plan, version: 4, trigger: {kind: 'task.approved', definition_id: 'chosen'}};
+const shoppingStep = {kind: 'shopping.add-extra', product_id: 'flour', list_id: 'baking',
+  base_unit: 'gram', quantity: '500.5'} as const;
+const shoppingPlan: SequencePlan = {version: 5, trigger: {kind: 'manual'}, condition: null, steps: [shoppingStep]};
 const save = {type: 'write', action: 'save', target: null,
   body: JSON.stringify({...plan, rule_id: null, expected_revision: '0'})} as const;
 
@@ -34,9 +39,68 @@ function fixture() {
     original: vi.fn<SequenceServer['original']>(() => settled({kind: 'missing'})),
   };
   const view = vi.fn<(state: SequenceView | null) => void>();
-  const owner = () => new AutomationSequenceController(server, journal, {requestKey: () => 'same-key'}, view);
-  return {server, owner, journal, storage, last: () => view.mock.lastCall?.[0]};
+  const inventory = {read: vi.fn<InventoryServer['read']>(), shoppingListCatalog: vi.fn<InventoryServer['shoppingListCatalog']>()};
+  const owner = () => new AutomationSequenceController(server, journal, {requestKey: () => 'same-key'}, view, inventory);
+  return {server, inventory, owner, journal, storage, last: () => view.mock.lastCall?.[0]};
 }
+
+test('only version five can encode an exact Shopping request step on any supported trigger', () => {
+  for (const trigger of [shoppingPlan.trigger, {kind: 'daily', time: '07:30'}, approvalPlan.trigger]) {
+    const source = {...shoppingPlan, trigger};
+    expect(sequencePlan(source)).toEqual(source);
+  }
+  for (const invalid of [
+    {...shoppingPlan, version: 3}, {...shoppingPlan, steps: plan.steps},
+    {...shoppingPlan, steps: [{...shoppingStep, quantity: '0'}]},
+    {...shoppingPlan, steps: [{...shoppingStep, quantity: '1.0000001'}]},
+    {...shoppingPlan, steps: [{...shoppingStep, base_unit: 'piece'}]},
+    {...shoppingPlan, steps: [{...shoppingStep, list_id: ''}]},
+  ]) expect(() => sequencePlan(invalid)).toThrow();
+  const f = fixture();
+  const authored = request('save', {...shoppingPlan, rule_id: null, expected_revision: '0'}, null);
+  f.journal.save(authored);
+  expect(f.journal.open(scope.key)).toEqual(authored);
+});
+
+test('loads, pages and retires Shopping choices with the sequence scope', async () => {
+  const f = fixture(), controller = f.owner();
+  const product: ProductStock = {id: 'flour', referenceId: 'ref', name: 'Flour', unit: 'gram',
+    recorded: '0', reserved: '0', available: '0', outstandingPurchase: '0', shoppingNeeded: '0',
+    replenishment: {sourceId: 'ref', minimum: '0', target: '0', revision: '0', needed: '0'}};
+  const productPage = {mayManage: false, mayShop: false, mayRequest: true, products: [product], locations: [], cursor: 'next-product'};
+  const defaultList = {id: 'general', isDefault: true, label: 'General', revision: one, createdAt: '0'};
+  f.inventory.read.mockReturnValueOnce(settled(productPage))
+    .mockReturnValueOnce(settled({...productPage, products: [{...product, id: 'oil'}], cursor: null}));
+  const catalog = {defaultList, lists: [defaultList], mayManage: false, cursor: 'next-list'};
+  f.inventory.shoppingListCatalog.mockReturnValueOnce(settled(catalog))
+    .mockReturnValueOnce(settled({...catalog, lists: [{...defaultList, id: 'baking', isDefault: false}], cursor: null}));
+  f.server.rule.mockReturnValueOnce(settled({...rule, plan: shoppingPlan}));
+  controller.bind(scope);
+  await controller.handle({type: 'open', id: 'sequence'});
+  expect(f.last()?.shoppingProducts?.items).toHaveLength(1);
+  expect(f.last()?.shoppingLists?.items).toEqual([defaultList]);
+  await controller.handle({type: 'shopping-options', next: 'products'});
+  await controller.handle({type: 'shopping-options', next: 'lists'});
+  expect(f.inventory.read).toHaveBeenLastCalledWith(scope, 'next-product');
+  expect(f.inventory.shoppingListCatalog).toHaveBeenLastCalledWith(scope, 'next-list');
+  expect(f.last()?.shoppingProducts?.items).toHaveLength(2);
+  expect(f.last()?.shoppingLists?.items).toHaveLength(2);
+  f.server.rule.mockReturnValueOnce(settled({...rule, plan: shoppingPlan}));
+  await controller.handle({type: 'open', id: 'sequence'});
+  await controller.handle({type: 'shopping-options', next: 'products'});
+  await controller.handle({type: 'shopping-options', next: 'lists'});
+  expect(f.inventory.read).toHaveBeenCalledTimes(2);
+  expect(f.inventory.shoppingListCatalog).toHaveBeenCalledTimes(2);
+  const cancelProducts = vi.fn(), cancelLists = vi.fn();
+  f.inventory.read.mockReturnValueOnce({result: new Promise(() => {}), cancel: cancelProducts});
+  f.inventory.shoppingListCatalog.mockReturnValueOnce({result: new Promise(() => {}), cancel: cancelLists});
+  void controller.handle({type: 'shopping-options'});
+  controller.bind({...scope, authorization: 'new-permission'});
+  expect(cancelProducts).toHaveBeenCalledOnce();
+  expect(cancelLists).toHaveBeenCalledOnce();
+  expect(f.last()?.shoppingProducts).toBeUndefined();
+  expect(f.last()?.shoppingLists).toBeUndefined();
+});
 
 test('one application preserves a lost reply and resends only the confirmed missing original', async () => {
   const f = fixture();
@@ -157,6 +221,41 @@ function detail(run = completed) {
     }))};
 }
 
+test('Shopping results retain the operation without exposing an unavailable target', async () => {
+  const run = {...completed, plan: shoppingPlan, settled: 1, total: 1, availableTasks: [],
+    results: [{index: 0, completedAt: 10_000, deadline: null, taskOperationId: null, taskOccurrenceId: null}]};
+  const effects = [{operation_id: 'shopping-proof', extra_id: 'extra', list_id: 'baking', product_id: 'flour'},
+    {operation_id: 'shopping-proof', extra_id: null, list_id: null, product_id: null}];
+  const body = detail(run);
+  const transport = vi.fn(async route => response(route, body));
+  const http = new HttpAutomationSequences(target, transport);
+  for (const effect of effects) {
+    transport.mockImplementationOnce(async route => response(route, {...body,
+      results: [{...body.results[0], shopping: effect}]}));
+    expect(await http.run(scope, 'run').result).toMatchObject({results: [{
+      shopping: {operationId: effect.operation_id, extraId: effect.extra_id, listId: effect.list_id, productId: effect.product_id},
+    }]});
+  }
+  for (const result of [{...body.results[0], index: 1, shopping: effects[0]},
+    {...body.results[0], shopping: {...effects[0], list_id: 'other'}}]) {
+    transport.mockImplementationOnce(async route => response(route, {...body, results: [result]}));
+    await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  }
+});
+
+test('HTTP reads require matching Shopping version, saved origin and effect grant', async () => {
+  const draft = {rule_id: 'sequence', revision: '2', title: null, steps: 1, requests_shopping: true,
+    plan: JSON.stringify(shoppingPlan)};
+  const body = {draft, control: null, active_trigger: null, approved_next: null, proposed_next: null,
+    adoption_next: null, may_grant_tasks: false, may_admit_manual: false, may_grant_shopping: true};
+  const transport = vi.fn(async route => response(route, body));
+  const http = new HttpAutomationSequences(target, transport);
+  expect(await http.rule(scope, 'sequence').result).toMatchObject({plan: shoppingPlan, mayGrantShopping: true,
+    draft: {requestsShopping: true}});
+  transport.mockImplementationOnce(async route => response(route, {...body, draft: {...draft, requests_shopping: false}}));
+  await expect(http.rule(scope, 'sequence').result).rejects.toMatchObject({code: 'invalid_response'});
+});
+
 test('approval HTTP reads protect source paging and distinguish a reopened decision', async () => {
   const approvalRun: SequenceRunDetail = {...completed, plan: approvalPlan, status: 'no_action',
     settled: 0, matched: false, results: [], availableTasks: [], approvalReopened: true, sourceTaskId: 'original-task'};
@@ -267,7 +366,8 @@ test('HTTP writes and historical originals check the exact command and member', 
       return response(route, envelope({member_id, requires_task_permission, run_id: 'run', admitted: JSON.stringify(admission)}));
     }
     expect(init.method).toBe('GET');
-    return response(route, envelope({member_id, requires_task_permission, rule_id: 'sequence', revision: one}, true));
+    return response(route, envelope({member_id, requires_task_permission, requires_shopping_permission: true,
+      rule_id: 'sequence', revision: one}, true));
   });
   const client = new HttpAutomationSequences(target, transport);
   expect(await client.send(scope, request('stop', {revision: one}, 'run')).result).toMatchObject({kind: 'committed', runId: 'run'});
@@ -275,7 +375,7 @@ test('HTTP writes and historical originals check the exact command and member', 
   expect(await client.send(scope, request('disable', control)).result).toEqual({kind: 'conflict'});
   expect(await client.send(scope, request('adopt', control)).result).toEqual({kind: 'rejected'});
   expect(await client.send(scope, request('admit', control)).result).toMatchObject({kind: 'committed', runId: 'run'});
-  expect(await client.original(scope, request('save', {...plan, rule_id: null, expected_revision: '0'}, null)).result)
+  expect(await client.original(scope, request('save', {...shoppingPlan, rule_id: null, expected_revision: '0'}, null)).result)
     .toMatchObject({kind: 'historical', ruleId: 'sequence'});
   await expect(client.send({...scope, memberId: 'other'}, request('admit', control)).result)
     .rejects.toMatchObject({code: 'invalid_response'});
@@ -481,6 +581,114 @@ test('a late read or returned original cannot repaint a retired member context',
 });
 
 afterEach(() => document.querySelectorAll('domus-automation-sequences').forEach(element => element.remove()));
+
+test('Shopping authoring keeps the selected quantity and names through review and links settled results', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: null, run: null, history: null, preview: null, editRevision: 1,
+    busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  const product = {id: 'flour', name: 'Flour', unit: 'gram' as const};
+  const list = {id: 'baking', label: 'Baking'};
+  component.view = initial;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(element => element.state.label.startsWith(label))!;
+  const press = (label: string) => button(label).dispatchEvent(new CustomEvent('ha-press-request'));
+  const choose = (id: string, value: string) => root.querySelector('#' + id)!
+    .dispatchEvent(new CustomEvent('ha-select-request', {detail: {value}}));
+  press('Add Shopping request');
+  await component.updateComplete;
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'shopping-options'});
+  press('Remove · 1.');
+  await component.updateComplete;
+  component.view = {...initial, shoppingProducts: empty, shoppingLists: empty};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Add a Pantry product');
+  expect(root.querySelector('vyp-ha-select#step-0')).toHaveProperty('disabled', true);
+  press('Load products and lists');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'shopping-options'});
+  const choices = {shoppingProducts: {items: [product], next: 'more-products'},
+    shoppingLists: {items: [list], next: 'more-lists'}};
+  component.view = {...initial, ...choices};
+  await component.updateComplete;
+  press('More products');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'shopping-options', next: 'products'});
+  press('More shopping lists');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'shopping-options', next: 'lists'});
+  choose('step-0', 'unavailable');
+  choose('shopping-list-0', 'unavailable');
+  press('Save draft');
+  await component.updateComplete;
+  expect(root.textContent).toContain('Choose a product and list');
+  choose('step-0', 'flour');
+  await component.updateComplete;
+  choose('shopping-list-0', 'baking');
+  await component.updateComplete;
+  root.querySelector('#quantity-0')!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: '500.5'}}));
+  press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject(shoppingPlan);
+  press('Add wait');
+  await component.updateComplete;
+  root.querySelector('#quantity-0')!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: '501.5'}}));
+  press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).steps).toEqual([
+    {...shoppingStep, quantity: '501.5'}, {kind: 'wait', seconds: 0},
+  ]);
+  press('Remove · 2.');
+  await component.updateComplete;
+  root.querySelector('#quantity-0')!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: '500.5'}}));
+
+  component.view = {...initial, ...choices, sources: {items: [{id: 'chosen', title: 'Clean filters'}], next: null}};
+  await component.updateComplete;
+  root.querySelectorAll('vyp-ha-select')[0].dispatchEvent(new CustomEvent('ha-select-request', {detail: {value: 'task.approved'}}));
+  await component.updateComplete;
+  root.querySelectorAll('vyp-ha-select')[1].dispatchEvent(new CustomEvent('ha-select-request', {detail: {value: 'chosen'}}));
+  await component.updateComplete;
+  press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject({...shoppingPlan, trigger: approvalPlan.trigger});
+  const draft = {...rule.draft, title: null, requestsShopping: true as const};
+  const saved = {...initial, ...choices, drafts: {items: [draft], next: null}, editRevision: 2,
+    rule: {...rule, draft, plan: shoppingPlan, mayGrantShopping: false}};
+  component.view = saved;
+  await component.updateComplete;
+  expect(button('Open sequence · Shopping sequence')).toBeDefined();
+  expect(button('Enable revision').disabled).toBe(true);
+  expect(root.textContent).toContain('You need permission to add Shopping requests');
+  const granted = {...saved, rule: {...saved.rule, mayGrantShopping: true}};
+  component.view = granted;
+  await component.updateComplete;
+  press('Enable revision');
+  await component.updateComplete;
+  const dialog = root.querySelector('vyp-ha-dialog')!;
+  expect(dialog.state.description).toMatch(/Flour.*500\.5.*Baking/);
+  dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
+  expect(intents.mock.lastCall?.[0].detail.action).toBe('enable');
+
+  const result = {index: 0, completedAt: 10_000, deadline: null, taskOperationId: null, taskOccurrenceId: null,
+    shopping: {operationId: 'shopping-proof', extraId: 'extra', listId: 'baking', productId: 'flour'}};
+  const settled = {...completed, plan: shoppingPlan, settled: 1, total: 1, availableTasks: [], results: [result]};
+  component.view = {...granted, run: settled};
+  await component.updateComplete;
+  expect(root.querySelector('a[href="#shopping/list:baking/product:flour"]')).not.toBeNull();
+  component.view = {...initial, rule: granted.rule, run: {...settled,
+    results: [{...result, shopping: {...result.shopping, extraId: null, listId: null, productId: null}}]}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('The request is no longer available in Shopping');
+  expect(root.querySelector('a[href^="#shopping"]')).toBeNull();
+  component.language = 'es';
+  await component.updateComplete;
+  expect(root.textContent).toContain('500,5');
+  component.language = 'en';
+  component.view = {...granted, run: {...settled, status: 'denied', settled: 0, results: []}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Review the Shopping permission');
+  intents.mockClear();
+  press('Add Shopping request');
+  expect(intents).not.toHaveBeenCalled();
+});
 
 test('approval authoring reviews the selected task and hides restricted source details', async () => {
   const component = document.createElement('domus-automation-sequences');

@@ -415,7 +415,7 @@ def test_sqlite_record_and_rename_guards(tmp_path):
     identity_at(root, store.installation)
     snapshots = SQLiteSnapshots(store, tmp_path / "snapshot", store.installation, Clock())
     snapshot = snapshots.create("named-lists")
-    assert snapshot.schema_version == 43 and snapshots.inspect() == snapshot
+    assert snapshot.schema_version == 44 and snapshots.inspect() == snapshot
 
 
 def test_unexpected_sqlite_constraint_cannot_masquerade_as_a_duplicate_name(tmp_path):

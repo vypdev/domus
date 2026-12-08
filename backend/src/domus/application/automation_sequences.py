@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 
+from domus.application.authorization import HouseholdAccess
 from domus.application.automation_preview import (
     evaluate_sequence,
     owned_product,
@@ -24,6 +25,7 @@ from domus.application.commands import AtomicCommands, Change
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.identity_ports import CurrentHuman
 from domus.application.ports import Clock, Identifiers, Transactions, UnitOfWork
+from domus.application.shopping_requests import ShoppingRequest
 from domus.application.task_authorization import TaskAccess
 from domus.application.task_ports import TaskCursors
 from domus.domain.automation import (
@@ -32,6 +34,7 @@ from domus.domain.automation import (
     AutomationDraft,
     AutomationSequence,
     DailyTrigger,
+    ShoppingStep,
     TaskApprovalTrigger,
 )
 from domus.domain.automation_sequence_progress import (
@@ -110,6 +113,7 @@ class SequenceView:
     adoption: ResolvedTime | None
     may_grant_tasks: bool
     approval_title: str | None = None
+    may_grant_shopping: bool = False
 
     @property
     def may_admit_manual(self) -> bool:
@@ -118,6 +122,7 @@ class SequenceView:
             active is not None
             and active.plan.trigger == "manual"
             and (self.may_grant_tasks or not active.plan.creates_tasks)
+            and (self.may_grant_shopping or not active.plan.requests_shopping)
         )
 
 
@@ -138,11 +143,13 @@ class SequenceRunView:
     run: AutomationSequenceRun
     available_tasks: tuple[str, ...]
     source_task_id: str | None = None
+    available_shopping: tuple[str, ...] = ()
 
     @property
     def results(self) -> tuple[JsonObject, ...]:
-        return tuple(
-            {
+        facts: list[JsonObject] = []
+        for result in self.run.results:
+            value: JsonObject = {
                 "index": result.index,
                 "completed_at": result.completed_at,
                 "task_operation_id": result.task_operation_id,
@@ -151,8 +158,19 @@ class SequenceRunView:
                 else None,
                 "deadline_ms": result.deadline_ms,
             }
-            for result in self.run.results
-        )
+            effect = result.shopping
+            if effect is not None:
+                step = self.run.progress.plan.steps[result.index]
+                assert isinstance(step, ShoppingStep)
+                available = effect.extra_id in self.available_shopping
+                value["shopping"] = {
+                    "operation_id": effect.operation_id,
+                    "extra_id": effect.extra_id if available else None,
+                    "list_id": effect.list_id if available else None,
+                    "product_id": step.product_id if available else None,
+                }
+            facts.append(value)
+        return tuple(facts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,26 +194,46 @@ class SequenceHumanAuthority:
                 raise Forbidden("permission_denied")
             if result.get("requires_task_permission") is True:
                 TaskAccess(self.human).require(unit, command.household_id, Permission.TASKS_CREATE)
+            if result.get("requires_shopping_permission") is True:
+                HouseholdAccess(self.human).require(
+                    unit, command.household_id, Permission.SHOPPING_REQUEST
+                )
 
-    def effect_permission(self, unit: UnitOfWork, plan: AutomationSequence) -> bool:
-        has_tasks = plan.creates_tasks
-        if has_tasks:
-            TaskAccess(self.human).require(unit, self.command.household_id, Permission.TASKS_CREATE)
-        return has_tasks
+    def require_effect_permissions(self, unit: UnitOfWork, plan: AutomationSequence) -> None:
+        home = self.command.household_id
+        if plan.creates_tasks:
+            TaskAccess(self.human).require(unit, home, Permission.TASKS_CREATE)
+        if plan.requests_shopping:
+            HouseholdAccess(self.human).require(unit, home, Permission.SHOPPING_REQUEST)
 
 
 def _fact(
-    authority: SequenceHumanAuthority, unit: UnitOfWork, value: JsonObject, *, tasks: bool = False
+    authority: SequenceHumanAuthority,
+    unit: UnitOfWork,
+    value: JsonObject,
+    *,
+    effects: AutomationSequence | None = None,
 ) -> Change:
     fact = JsonDocument.from_value(value)
     original = JsonDocument.from_value(
         {
             **value,
             "member_id": authority.owner(unit).member_id,
-            "requires_task_permission": tasks,
+            "requires_task_permission": effects is not None and effects.creates_tasks,
+            **(
+                {"requires_shopping_permission": True}
+                if effects is not None and effects.requests_shopping
+                else {}
+            ),
         }
     )
     return Change(original, fact, fact, requires_delivery=False)
+
+
+def _require_shopping_targets(unit: UnitOfWork, home: str, plan: AutomationSequence) -> None:
+    for step in plan.steps:
+        if isinstance(step, ShoppingStep):
+            ShoppingRequest.from_step(step).resolve(unit, home)
 
 
 def _draft(
@@ -296,6 +334,7 @@ class AutomationSequences:
             home = self.scope.require(unit).household_id
             require_configuration(unit, home, human)
             _require_approval_source(unit, home, human, plan)
+            _require_shopping_targets(unit, home, plan)
             return evaluate_sequence(unit, home, plan)
 
     def _cursor_binding(
@@ -383,6 +422,12 @@ class AutomationSequences:
             else:
                 permission = True
             try:
+                HouseholdAccess(human).require(unit, home, Permission.SHOPPING_REQUEST)
+            except Forbidden:
+                shopping_permission = False
+            else:
+                shopping_permission = True
+            try:
                 approval = _require_approval_source(unit, home, human, draft.rule)
             except Forbidden, NotFound:
                 approval = None
@@ -394,6 +439,7 @@ class AutomationSequences:
                 adoption,
                 permission,
                 None if approval is None else approval.content.title,
+                shopping_permission,
             )
 
     def save(
@@ -421,6 +467,7 @@ class AutomationSequences:
                 raise Conflict("revision_conflict")
             for product in plan.stock_products():
                 owned_product(unit, home, product)
+            _require_shopping_targets(unit, home, plan)
             identity = self.identifiers.new() if rule_id is None else rule_id
             draft = AutomationDraft(identity, expected_revision + 1, plan)
             unit.automation_drafts.append(home, draft)
@@ -437,7 +484,7 @@ class AutomationSequences:
         def apply(unit: UnitOfWork) -> Change:
             previous = _check_control(unit, home, request)
             draft = _draft(unit, home, request.rule_id, request.revision)
-            grant_tasks = False
+            grant = None
             if action == ENABLE_SEQUENCE:
                 if draft != _draft(unit, home, request.rule_id):
                     raise Conflict("revision_conflict")
@@ -447,10 +494,12 @@ class AutomationSequences:
                     and previous.rule_revision == draft.revision
                 ):
                     raise Conflict("automation_sequence_already_enabled")
-                grant_tasks = authority.effect_permission(unit, draft.rule)
+                authority.require_effect_permissions(unit, draft.rule)
+                grant = draft.rule
                 _require_approval_source(unit, home, authority.human, draft.rule)
                 for product in draft.rule.stock_products():
                     owned_product(unit, home, product)
+                _require_shopping_targets(unit, home, draft.rule)
                 self._enable(unit, request, draft)
             else:
                 if previous is None or not previous.enabled:
@@ -483,7 +532,7 @@ class AutomationSequences:
                     "control_revision": str(control.control_revision),
                     "enabled": control.enabled,
                 },
-                tasks=grant_tasks,
+                effects=grant,
             )
 
         return self._execute(authority, request.document(), apply)
@@ -566,7 +615,7 @@ class AutomationSequences:
             active = require_active_sequence(unit, self.scope, request.rule_id)
             if active.binding.rule_revision != request.revision or active.plan.trigger != "manual":
                 raise Conflict("automation_sequence_not_runnable")
-            tasks = authority.effect_permission(unit, active.plan)
+            authority.require_effect_permissions(unit, active.plan)
             require_sequence_capacity(unit, home, request.rule_id)
             run = AutomationSequenceRun(
                 active.binding,
@@ -582,7 +631,7 @@ class AutomationSequences:
                 authority,
                 unit,
                 {"run_id": run.run_id, "admitted": sequence_run_document(run).encoded},
-                tasks=tasks,
+                effects=active.plan,
             )
 
         return self._execute(authority, request.document(), apply)
@@ -600,7 +649,7 @@ class AutomationSequences:
             run = self._run(unit, run_id)
             if action == RETRY_SEQUENCE and run.revision != revision:
                 raise Conflict("revision_conflict")
-            tasks = False
+            effects = None
             if action == STOP_SEQUENCE:
                 updated = self._terminals().cancel(unit, run)
             else:
@@ -612,7 +661,8 @@ class AutomationSequences:
                     for item in unit.automation_sequences.pending(home, run.binding.rule_id)
                 ):
                     raise Conflict("automation_sequence_retry_unavailable")
-                tasks = authority.effect_permission(unit, active.plan)
+                authority.require_effect_permissions(unit, active.plan)
+                effects = active.plan
                 require_sequence_capacity(unit, home, run.binding.rule_id)
                 progress = run.progress.retry_failed()
                 updated = run.advance(progress)
@@ -625,7 +675,7 @@ class AutomationSequences:
                     "revision": str(updated.revision),
                     "status": updated.progress.status.value,
                 },
-                tasks=tasks,
+                effects=effects,
             )
 
         return self._execute(authority, payload, apply)
@@ -670,7 +720,15 @@ class AutomationSequences:
                         pass
                     else:
                         source = task.occurrence_id
-            return SequenceRunView(run, tuple(links), source)
+            # Configuration access above includes the household read required by Shopping.
+            shopping_links = tuple(
+                result.shopping.extra_id
+                for result in run.results
+                if result.shopping is not None
+                and (extra := unit.shopping.extra(home, result.shopping.extra_id)) is not None
+                and extra.cleared_at is None
+            )
+            return SequenceRunView(run, tuple(links), source, shopping_links)
 
     def original(self, action: str, key: str) -> Receipt:
         authority = self._authority(self.read_actor(), action, key)

@@ -94,6 +94,7 @@ from domus.infrastructure.sqlite_recurrence_schema import (
 from domus.infrastructure.sqlite_rewards import REWARD_STATEMENTS, REWARD_TABLES, SQLiteRewards
 from domus.infrastructure.sqlite_shopping import (
     SHOPPING_ANNOTATION_STATEMENTS,
+    SHOPPING_AUTOMATION_EXTRA_STATEMENTS,
     SHOPPING_CANCELLATION_STATEMENTS,
     SHOPPING_CANCELLATION_TABLE,
     SHOPPING_EXTRA_STATEMENTS,
@@ -141,7 +142,7 @@ from domus.infrastructure.sqlite_task_schema import (
 )
 from domus.infrastructure.sqlite_tasks import SQLiteTasks
 
-SCHEMA_VERSION = 43
+SCHEMA_VERSION = 44
 APPLICATION_ID = 0x444F4D55
 BASE_STATEMENTS = (
     "CREATE TABLE installation(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
@@ -241,6 +242,7 @@ SCHEMA_STATEMENTS = (
     *SHOPPING_NAMED_LIST_STATEMENTS,
     *SHOPPING_NAMED_EXTRA_STATEMENTS,
     *SEQUENCE_STATEMENTS,
+    *SHOPPING_AUTOMATION_EXTRA_STATEMENTS,
 )
 BASE_TABLES = {"installation", "households", "receipts", "audit", "outbox"}
 IDENTITY_TABLES = BASE_TABLES | {"members", "household_policy"}
@@ -333,6 +335,7 @@ def _expected_schema(version: int) -> tuple[tuple[str, str], ...]:
             *(SHOPPING_NAMED_LIST_STATEMENTS if version >= 41 else ()),
             *(SHOPPING_NAMED_EXTRA_STATEMENTS if version >= 41 else ()),
             *(SEQUENCE_STATEMENTS if version >= 42 else ()),
+            *(SHOPPING_AUTOMATION_EXTRA_STATEMENTS if version >= 44 else ()),
         )
         for statement in statements:
             connection.execute(statement)
@@ -750,7 +753,7 @@ class SQLiteDatabase:
                             if version < 40:
                                 verify_legacy_shopping_units(connection)
                             else:
-                                verify_shopping_extras(connection)
+                                verify_shopping_extras(connection, has_automation=False)
                         except DomusError as error:
                             raise DatabaseRejected("invalid_database") from error
                         if version < 40:
@@ -766,6 +769,8 @@ class SQLiteDatabase:
                     if version < 42:
                         for statement in SEQUENCE_STATEMENTS:
                             connection.execute(statement)
+                    for statement in SHOPPING_AUTOMATION_EXTRA_STATEMENTS:
+                        connection.execute(statement)
                     connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 if version < SCHEMA_VERSION:
                     _migration_integrity(connection)

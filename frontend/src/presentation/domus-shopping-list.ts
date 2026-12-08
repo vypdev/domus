@@ -15,7 +15,7 @@ import type {SelectValueEvent} from '@vypdev/ha-ui/select';
 import {selectState, selectValueDetail} from '@vypdev/ha-ui/select-contracts';
 import type {InventoryState} from '../application/inventory-controller';
 import {MAX_SESSION_ITEMS, MIN_SESSION_ITEMS, MAX_SHOPPING_NOTE_CODEPOINTS, SHOPPING_INPUT_UNITS, SHOPPING_PRIORITIES, intakeQuantity, purchaseStoreName, shoppingInputUnit, shoppingItemKey, shoppingPriority, shoppingQuantity, shoppingNote, shoppingNoteCharacters} from '../domain/inventory';
-import type {BaseUnit, ExtraAttribution, InventoryCommand, ProductStock, SessionSelection, ShoppingAnnotation, ShoppingInputUnit, ShoppingItem, ShoppingPriority, ShoppingSource} from '../domain/inventory';
+import type {BaseUnit, InventoryCommand, ProductStock, SessionSelection, ShoppingAnnotation, ShoppingInputUnit, ShoppingItem, ShoppingPriority, ShoppingSource} from '../domain/inventory';
 import {taskText} from '../domain/tasks';
 import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {InventoryMessage} from './inventory-messages';
@@ -379,13 +379,15 @@ export class DomusShoppingList extends LitElement {
     </form>`;
   }
 
-  private author(value: ExtraAttribution | null) {
+  private author(value: ShoppingSource['attribution']) {
     if (value === null) return nothing;
+    if ('kind' in value) return html`<p>${instant(Number(value.createdAt), this.language)}</p>`;
     return html`<p>${value.authorAlias ?? value.memberId} · ${instant(Number(value.createdAt), this.language)}</p>`;
   }
 
-  private clearButton(extraId: string, blocked: boolean) {
-    return this.button('clearExtra', blocked, {type:'submit',command:{action:'shopping.clear-extra',extra_id:extraId}});
+  private clearButton(extraId: string, blocked: boolean, automatic = false) {
+    return this.button(automatic ? 'clearAutomatedRequest' : 'clearExtra', blocked,
+      {type:'submit',command:{action:'shopping.clear-extra',extra_id:extraId}});
   }
 
   private annotation(value: ShoppingAnnotation | null | undefined) {
@@ -404,7 +406,7 @@ export class DomusShoppingList extends LitElement {
         <dt>${this.text('toBuy')}</dt><dd>${amount(item.total)}</dd>
         <dt>${this.text('pantrySource')}</dt><dd>${amount(item.pantry)}</dd>
         <dt>${this.text('taskSource')}</dt><dd>${amount(item.tasks)}</dd>
-        <dt>${this.text('manualSource')}</dt><dd>${amount(item.manual)}</dd>
+        <dt>${this.text('additionalRequests')}</dt><dd>${amount(item.manual)}</dd>
       </dl>
       ${this.author(item.attribution)}
       ${item.productId === null ? this.annotation(item.annotation) : nothing}
@@ -417,8 +419,9 @@ export class DomusShoppingList extends LitElement {
 
   private source(source: ShoppingSource, unit: BaseUnit, mayClear: boolean, blocked: boolean) {
     const amount = (value: string) => this.amount(value, unit);
+    const automatic = source.attribution !== null && 'kind' in source.attribution;
     return html`<li>
-      <strong>${this.text(SOURCE_LABELS[source.kind])} · ${source.name}</strong>
+      <strong>${this.text(automatic ? 'automatedRequest' : SOURCE_LABELS[source.kind])} · ${source.name}</strong>
       <dl>
         <dt>${this.text('requestedQuantity')}</dt><dd>${amount(source.quantity)}</dd>
         <dt>${this.text('reserved')}</dt><dd>${amount(source.reserved)}</dd>
@@ -428,7 +431,7 @@ export class DomusShoppingList extends LitElement {
       </dl>
       ${this.author(source.attribution)}
       ${source.kind === 'extra' ? this.annotation(source.annotation) : nothing}
-      ${mayClear && source.kind === 'extra' ? this.clearButton(source.originId, blocked) : nothing}
+      ${mayClear && source.kind === 'extra' ? this.clearButton(source.originId, blocked, automatic) : nothing}
     </li>`;
   }
 

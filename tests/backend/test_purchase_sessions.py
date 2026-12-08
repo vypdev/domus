@@ -344,7 +344,7 @@ def test_schema_24_upgrade_and_restore_of_sessions_and_original_receipts(tmp_pat
     assert path.read_bytes() == baseline
     store.initialize(require_existing=True)
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (43,)
+        assert db.execute("PRAGMA user_version").fetchone() == (44,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in existing.items():
             expected = [(*row, 0) for row in rows] if table == "shopping_purchases" else rows
@@ -355,7 +355,7 @@ def test_schema_24_upgrade_and_restore_of_sessions_and_original_receipts(tmp_pat
                 owner = db.execute(
                     "SELECT list_id FROM shopping_lists WHERE is_default=1"
                 ).fetchone()[0]
-                expected = [(*row, "", "normal", owner) for row in expected]
+                expected = [(*row, "", "normal", owner, None, None, None, None) for row in expected]
             assert actual == expected
     identity_at(root, installation)
     actor = Actor()
@@ -478,7 +478,7 @@ def test_store_migration_keeps_historical_data_and_unnamed_originals(
     database.initialize(require_existing=True)
 
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (43,)
+        assert db.execute("PRAGMA user_version").fetchone() == (44,)
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in original.items():
             migrated = db.execute("SELECT * FROM " + table).fetchall()

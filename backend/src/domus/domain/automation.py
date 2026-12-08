@@ -7,13 +7,18 @@ from typing import Literal, Self
 
 from domus.domain.errors import InvalidInput
 from domus.domain.identity import validate_revision
+from domus.domain.inventory import BaseUnit
+from domus.domain.shopping_needs import shopping_units
 from domus.domain.storage import JsonDocument, JsonObject, JsonValue, validate_identifier
+from domus.domain.task_material_values import MaterialQuantity
 from domus.domain.task_values import TaskContent
 
 AUTOMATION_RULE_VERSION = 1
 DAILY_AUTOMATION_RULE_VERSION = 2
 SEQUENCE_AUTOMATION_RULE_VERSION = 3
 APPROVAL_SEQUENCE_RULE_VERSION = 4
+SHOPPING_SEQUENCE_RULE_VERSION = 5
+SHOPPING_REQUEST_ACTION = "shopping.add-extra"
 MAX_RULE_NODES = 64
 MAX_CONDITION_DEPTH = 8
 MAX_SEQUENCE_STEPS = MAX_RULE_NODES - 1
@@ -50,15 +55,14 @@ type SequenceTrigger = AutomationTrigger | TaskApprovalTrigger
 
 
 def _read_sequence_trigger(version: int, value: JsonValue) -> SequenceTrigger:
-    if version == SEQUENCE_AUTOMATION_RULE_VERSION:
-        return _read_trigger(value)
     match value:
         case {"kind": "task.approved", "definition_id": str() as definition_id, **extra} if (
-            not extra
+            not extra and version != SEQUENCE_AUTOMATION_RULE_VERSION
         ):
             return TaskApprovalTrigger(definition_id)
-        case _:
-            raise InvalidInput("invalid_automation_rule")
+    if version == APPROVAL_SEQUENCE_RULE_VERSION:
+        raise InvalidInput("invalid_automation_rule")
+    return _read_trigger(value)
 
 
 def _read_trigger(value: JsonValue) -> AutomationTrigger:
@@ -246,12 +250,42 @@ class WaitStep:
             raise InvalidInput("invalid_automation_wait")
 
 
-type SequenceStep = TaskStep | WaitStep
+@dataclass(frozen=True, slots=True)
+class ShoppingStep:
+    product_id: str
+    list_id: str
+    base_unit: BaseUnit
+    quantity: MaterialQuantity
+
+    def __post_init__(self) -> None:
+        validate_identifier(self.product_id)
+        validate_identifier(self.list_id)
+        if not isinstance(self.base_unit, BaseUnit):
+            raise InvalidInput("invalid_inventory_unit")
+        shopping_units(self.quantity, self.base_unit)
+
+    def document(self) -> JsonDocument:
+        return JsonDocument.from_value(self.value)
+
+    @property
+    def value(self) -> JsonObject:
+        return {
+            "kind": SHOPPING_REQUEST_ACTION,
+            "product_id": self.product_id,
+            "list_id": self.list_id,
+            "base_unit": self.base_unit.value,
+            "quantity": self.quantity.value,
+        }
+
+
+type SequenceStep = TaskStep | WaitStep | ShoppingStep
 
 
 def _step_value(step: SequenceStep) -> JsonObject:
     if isinstance(step, TaskStep):
         return {"kind": "task.create", "title": step.title}
+    if isinstance(step, ShoppingStep):
+        return step.value
     return {"kind": "wait", "seconds": step.seconds}
 
 
@@ -261,6 +295,15 @@ def _read_step(value: JsonValue) -> SequenceStep:
             return TaskStep(title)
         case {"kind": "wait", "seconds": int() as seconds, **extra} if not extra:
             return WaitStep(seconds)
+        case {
+            "kind": "shopping.add-extra",
+            "product_id": str() as product,
+            "list_id": str() as target,
+            "base_unit": ("piece" | "gram" | "millilitre") as unit,
+            "quantity": str() as quantity,
+            **extra,
+        } if not extra:
+            return ShoppingStep(product, target, BaseUnit(unit), MaterialQuantity(quantity))
         case _:
             raise InvalidInput("invalid_automation_step")
 
@@ -280,7 +323,7 @@ class AutomationSequence:
             raise InvalidInput("invalid_automation_rule")
         if type(self.steps) is not tuple or not 1 <= len(self.steps) <= MAX_SEQUENCE_STEPS:
             raise InvalidInput("invalid_automation_steps")
-        if not all(isinstance(step, (TaskStep, WaitStep)) for step in self.steps):
+        if not all(isinstance(step, (TaskStep, WaitStep, ShoppingStep)) for step in self.steps):
             raise InvalidInput("invalid_automation_step")
         if sum(isinstance(step, TaskStep) for step in self.steps) > MAX_SEQUENCE_TASKS:
             raise InvalidInput("automation_task_limit")
@@ -289,6 +332,10 @@ class AutomationSequence:
     @property
     def creates_tasks(self) -> bool:
         return any(isinstance(step, TaskStep) for step in self.steps)
+
+    @property
+    def requests_shopping(self) -> bool:
+        return any(isinstance(step, ShoppingStep) for step in self.steps)
 
     def document(self) -> JsonDocument:
         trigger = self.trigger
@@ -301,6 +348,8 @@ class AutomationSequence:
         else:
             version = SEQUENCE_AUTOMATION_RULE_VERSION
             trigger_value = _trigger_value(trigger)
+        if self.requests_shopping:
+            version = SHOPPING_SEQUENCE_RULE_VERSION
         return JsonDocument.from_value(
             {
                 "version": version,
@@ -323,17 +372,25 @@ class AutomationSequence:
                 "steps": list() as steps,
                 **extra,
             } if (
-                version in (SEQUENCE_AUTOMATION_RULE_VERSION, APPROVAL_SEQUENCE_RULE_VERSION)
+                version
+                in (
+                    SEQUENCE_AUTOMATION_RULE_VERSION,
+                    APPROVAL_SEQUENCE_RULE_VERSION,
+                    SHOPPING_SEQUENCE_RULE_VERSION,
+                )
                 and not extra
             ):
                 # Check the step bound before interpreting individual fields.
                 if not 1 <= len(steps) <= MAX_SEQUENCE_STEPS:
                     raise InvalidInput("invalid_automation_steps")
-                return cls(
+                plan = cls(
                     _read_sequence_trigger(version, trigger),
                     None if condition is None else _read_condition(condition),
                     tuple(_read_step(step) for step in steps),
                 )
+                if plan.requests_shopping != (version == SHOPPING_SEQUENCE_RULE_VERSION):
+                    raise InvalidInput("invalid_automation_rule")
+                return plan
             case _:
                 raise InvalidInput("invalid_automation_rule")
 

@@ -53,7 +53,7 @@ function controller() {
     shoppingListCatalog:vi.fn((_scope:InventoryScope,cursor:string|null) => read(cursor === null
       ? listCatalog : {...listCatalog, lists:[party], cursor:null})),
     namedShoppingList:vi.fn((_scope:InventoryScope,listId:string) => read([defaultList,camping,party].find(row => row.id === listId)!)),
-    shoppingList:vi.fn(() => read(items)), shoppingSources:vi.fn(),
+    shoppingList:vi.fn<InventoryServer['shoppingList']>(() => read(items)), shoppingSources:vi.fn(),
     send:vi.fn<InventoryServer['send']>(() => fail()),
     original:vi.fn<InventoryServer['original']>(() => read(null)),
   } satisfies InventoryServer;
@@ -178,6 +178,28 @@ test('refresh reads the exact current selected and request identities before fur
   await f.app.refresh();
   expect(f.current()?.report).toBeNull();
   expect(f.server.namedShoppingList).not.toHaveBeenCalled();
+});
+
+test('a sequence result opens the product sources in its exact named list', async () => {
+  const f = controller();
+  const item = {productId:'flour',extraId:null,name:'Flour',unit:'gram' as const,pantry:'0',tasks:'0',
+    manual:'500.5',total:'500.5',attribution:null};
+  f.app.bind(scope);
+  await vi.waitFor(() => expect(f.current()?.busy).toBe(false));
+  f.server.shoppingList.mockReturnValueOnce(read({items:[],cursor:'next'}))
+    .mockReturnValueOnce(read({items:[item],cursor:null}));
+  f.server.shoppingSources.mockReturnValueOnce(read({item,items:[],cursor:null}));
+  await f.app.openShoppingDestination('product:flour', party.id);
+  expect(f.server.namedShoppingList).toHaveBeenLastCalledWith(scope,party.id);
+  expect(f.server.shoppingList).toHaveBeenLastCalledWith(scope,'next',party.id);
+  expect(f.server.shoppingSources).toHaveBeenLastCalledWith(scope,'flour',null,party.id);
+  expect(f.current()).toMatchObject({selectedList:party,requestList:defaultList,
+    shoppingFocus:{key:'product:flour',found:true},shoppingSources:{item}});
+  f.server.namedShoppingList.mockReturnValueOnce(fail());
+  f.server.shoppingList.mockClear();
+  await f.app.openShoppingDestination('product:flour', camping.id);
+  expect(f.current()).toMatchObject({selectedListId:camping.id,selectedList:null,shoppingList:null});
+  expect(f.server.shoppingList).not.toHaveBeenCalled();
 });
 
 test('an original outside the catalog rechecks its identity and authorization without sending', async () => {

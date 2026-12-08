@@ -34,7 +34,7 @@ def test_packaged_units_migrate_restart_restore_and_preserve_originals(image, ve
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout) == {
         "source_schema": version,
-        "current_schema": 43,
+        "current_schema": 44,
         "original_columns_and_literals_preserved": True,
         "late_migration_rollback": True,
         "exact_session_units": True,
