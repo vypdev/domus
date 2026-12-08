@@ -172,6 +172,8 @@ def competing_writers(monkeypatch, leader, follower, first, second):
             yield unit
 
     with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as pool:
+        # Give the contending writer longer than the test's event deadlines.
+        patch.setattr(follower, "busy_timeout", 5.0)
         patch.setattr(SQLiteDatabase, "write", gated)
         leading = pool.submit(first)
         assert entered.wait(3)
