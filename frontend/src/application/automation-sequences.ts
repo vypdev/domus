@@ -69,7 +69,7 @@ export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover
   | Readonly<{type: 'open' | 'history' | 'run'; id: string}>
   | Readonly<{type: 'preview'; plan: SequencePlan}>
   | Readonly<{type: 'write'; action: SequenceAction; target: string | null; body: string}>;
-export type SequenceNotice = 'denied' | 'unavailable' | 'uncertain' | 'missing' | 'conflict' | 'rejected' | 'historical' | 'saved' | 'legacy';
+export type SequenceNotice = 'denied' | 'unavailable' | 'shoppingOptionsDenied' | 'uncertain' | 'missing' | 'conflict' | 'rejected' | 'historical' | 'saved' | 'legacy';
 export type SequenceView = Readonly<{drafts: SequencePage<SequenceDraft> | null; rule: SequenceRule | null;
   history: SequencePage<SequenceRun> | null; run: SequenceRunDetail | null; preview: boolean | null;
   editRevision: number; busy: boolean; pending: boolean; readOnly: boolean; notice: SequenceNotice | null;
@@ -149,19 +149,22 @@ export class AutomationSequenceController {
     });
   }
 
-  private async use<T>(request: EntryRead<T>, accept: (value: T) => void | Promise<void>, writing = false): Promise<void> {
+  private async use<T>(request: EntryRead<T>, accept: (value: T) => void | Promise<void>,
+    purpose: 'read' | 'write' | 'shopping-options' = 'read'): Promise<void> {
+    const writing = purpose === 'write';
     this.owned = request; this.emit();
     try {
       const value = await request.result;
       if (this.owned !== request) return;
       this.owned = null;
-      if (!writing && this.notice === 'unavailable') this.notice = null;
+      if (!writing && (this.notice === 'unavailable' || this.notice === 'shoppingOptionsDenied')) this.notice = null;
       await accept(value);
     } catch (error) {
       if (this.owned === request) this.owned = null;
       else return;
       if (error instanceof EntryReadError && (error.code === 'authentication_required' || error.code === 'forbidden')) {
-        this.retire(); this.notice = 'denied';
+        if (purpose === 'shopping-options') this.notice = 'shoppingOptionsDenied';
+        else {this.retire(); this.notice = 'denied';}
       } else this.notice = writing ? 'uncertain' : 'unavailable';
     } finally {this.emit();}
   }
@@ -193,7 +196,7 @@ export class AutomationSequenceController {
       if (!current?.next) return;
       return this.use(this.inventory.read(scope, current.next), report => {
         this.shoppingProducts = {items: [...current.items, ...report.products], next: report.cursor};
-      });
+      }, 'shopping-options');
     }
     if (next === 'lists') {
       const current = this.shoppingLists;
@@ -201,7 +204,7 @@ export class AutomationSequenceController {
       return this.use(this.inventory.shoppingListCatalog(scope, current.next), catalog => {
         const lists = new Map([...current.items, ...catalog.lists].map(list => [list.id, list]));
         this.shoppingLists = {items: [...lists.values()], next: catalog.cursor};
-      });
+      }, 'shopping-options');
     }
     const products = this.inventory.read(scope, null);
     const lists = this.inventory.shoppingListCatalog(scope, null);
@@ -212,7 +215,7 @@ export class AutomationSequenceController {
       this.shoppingProducts = {items: report.products, next: report.cursor};
       const deduplicated = new Map([catalog.defaultList, ...catalog.lists].map(list => [list.id, list]));
       this.shoppingLists = {items: [...deduplicated.values()], next: catalog.cursor};
-    });
+    }, 'shopping-options');
   }
 
   private refreshConflictedDraft(scope: DraftScope) {
@@ -264,7 +267,7 @@ export class AutomationSequenceController {
       const pending = this.pending;
       if (pending === null || (intent.type === 'resend' && (scope.readOnly || this.notice !== 'missing'))) return;
       const request = intent.type === 'recover' ? this.server.original(scope, pending) : this.server.send(scope, pending);
-      return this.use(request, result => this.finish(scope, pending, result, true), true);
+      return this.use(request, result => this.finish(scope, pending, result, true), 'write');
     }
     if (intent.type === 'write') {
       if (scope.readOnly || this.pending !== null || this.notice === 'denied') return;
@@ -275,7 +278,7 @@ export class AutomationSequenceController {
         this.journal.save(request);
       } catch {this.notice = 'unavailable'; this.emit(); return;}
       this.pending = request;
-      return this.use(this.server.send(scope, request), result => this.finish(scope, request, result, false), true);
+      return this.use(this.server.send(scope, request), result => this.finish(scope, request, result, false), 'write');
     }
     switch (intent.type) {
       case 'shopping-options': return this.loadShoppingOptions(scope, intent.next);

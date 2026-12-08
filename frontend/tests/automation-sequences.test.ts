@@ -102,6 +102,34 @@ test('loads, pages and retires Shopping choices with the sequence scope', async 
   expect(f.last()?.shoppingLists).toBeUndefined();
 });
 
+test.each(['forbidden', 'authentication_required'] as const)('a Shopping lookup with %s preserves the sequence and allows retry', async code => {
+  const f = fixture(), controller = f.owner();
+  const saved = {...rule, plan: shoppingPlan};
+  const defaultList = {id: 'general', isDefault: true, label: 'General', revision: one, createdAt: '0'};
+  const productPage = {mayManage: false, mayShop: false, mayRequest: true, products: [], locations: [], cursor: 'more-products'};
+  const catalog = {defaultList, lists: [defaultList], mayManage: false, cursor: 'more-lists'};
+  f.server.rule.mockReturnValueOnce(settled(saved));
+  f.inventory.read.mockReturnValue(settled(productPage));
+  f.inventory.shoppingListCatalog.mockReturnValue(settled(catalog)).mockReturnValueOnce(failed(new EntryReadError(code)));
+  controller.bind(scope);
+  await controller.handle({type: 'drafts'});
+  await controller.handle({type: 'open', id: 'sequence'});
+  const editRevision = f.last()?.editRevision;
+  expect(f.last()).toMatchObject({notice: 'shoppingOptionsDenied', rule: saved, drafts: empty, busy: false});
+
+  await controller.handle({type: 'shopping-options'});
+  expect(f.last()).toMatchObject({notice: null, editRevision, rule: saved});
+  f.inventory.read.mockReturnValueOnce(failed(new EntryReadError(code)));
+  await controller.handle({type: 'shopping-options', next: 'products'});
+  expect(f.last()).toMatchObject({notice: 'shoppingOptionsDenied', editRevision, rule: saved});
+  f.inventory.shoppingListCatalog.mockReturnValueOnce(failed(new EntryReadError(code)));
+  await controller.handle({type: 'shopping-options', next: 'lists'});
+  expect(f.last()).toMatchObject({notice: 'shoppingOptionsDenied', editRevision, rule: saved});
+
+  controller.bind(null);
+  expect(f.last()).toBeNull();
+});
+
 test('one application preserves a lost reply and resends only the confirmed missing original', async () => {
   const f = fixture();
   const first = f.owner(); first.bind(scope);
@@ -628,6 +656,13 @@ test('Shopping authoring keeps the selected quantity and names through review an
   choose('shopping-list-0', 'baking');
   await component.updateComplete;
   root.querySelector('#quantity-0')!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: '500.5'}}));
+  component.view = {...initial, ...choices, notice: 'shoppingOptionsDenied'};
+  await component.updateComplete;
+  expect(root.querySelector('vyp-ha-feedback')).toMatchObject({state: {
+    message: 'Could not access products and shopping lists. Check your access and try again.',
+  }});
+  press('Load products and lists');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'shopping-options'});
   press('Save draft');
   expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject(shoppingPlan);
   press('Add wait');
