@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.132
+
+- Request an exact quantity of a Pantry product in a named Shopping list from a sequence.
+- Open a committed request from sequence history and distinguish it from manual requests.
+- Upgrade to schema 44 while preserving requests, list ownership and pending waits.
+
 ## 0.0.0-edge.131
 
 - Start a sequence after a new explicit approval of the selected task.
