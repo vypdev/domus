@@ -17,6 +17,7 @@ class SequenceRunner:
     engine: SequenceExecution
     _pending_after: str = field(default="", init=False)
     _daily_after: str = field(default="", init=False)
+    _approval_after: str = field(default="", init=False)
 
     def tick(self, should_continue: Callable[[], bool]) -> DailyAutomationTick:
         if not should_continue():
@@ -33,6 +34,10 @@ class SequenceRunner:
             if not due and self._daily_after:
                 self._daily_after = ""
                 due = records.due(home, now, self._daily_after, _PAGE)
+            approvals = records.approval_rules(home, self._approval_after, _PAGE)
+            if not approvals and self._approval_after:
+                self._approval_after = ""
+                approvals = records.approval_rules(home, self._approval_after, _PAGE)
 
         steps: list[ScheduledAutomationStep] = []
         for rule_id, run_id in pending:
@@ -54,6 +59,16 @@ class SequenceRunner:
                 )
             )
             self._daily_after = rule_id
+        for rule_id in approvals:
+            if not should_continue():
+                return DailyAutomationTick("stopped", tuple(steps))
+            step = self._attempt(
+                rule_id,
+                partial(self.engine.admit_approval, rule_id, should_continue=should_continue),
+            )
+            self._approval_after = rule_id
+            if step.status != "idle":
+                steps.append(step)
         return DailyAutomationTick("idle" if not steps else "processed", tuple(steps))
 
     def _attempt(

@@ -18,10 +18,7 @@ const PAGE = 25;
 
 export function sequencePlan(value: unknown): SequencePlan {
   const row = fields(value, ['version', 'trigger', 'condition', 'steps'], []);
-  check(row.version === 3 && Array.isArray(row.steps) && row.steps.length > 0 && row.steps.length <= 63);
-  const trigger = fields(row.trigger, ['kind'], ['time']);
-  const kind = choice(trigger.kind, ['manual', 'daily'] as const);
-  check(kind === 'manual' ? !Object.hasOwn(trigger, 'time') : isDailyTime(trigger.time));
+  check((row.version === 3 || row.version === 4) && Array.isArray(row.steps) && row.steps.length > 0 && row.steps.length <= 63);
   const steps: SequenceStep[] = row.steps.map(value => {
     const step = fields(value, ['kind'], ['title', 'seconds']);
     const kind = choice(step.kind, ['task.create', 'wait'] as const);
@@ -31,8 +28,16 @@ export function sequencePlan(value: unknown): SequencePlan {
     return {kind, seconds};
   });
   check(steps.filter(step => step.kind === 'task.create').length <= 32);
-  return {version: 3, trigger: kind === 'daily' ? {kind, time: text(trigger.time, 5)} : {kind},
-    condition: draftCondition(row.condition, steps.length + 1), steps};
+  const condition = draftCondition(row.condition, steps.length + 1);
+  if (row.version === 4) {
+    const trigger = fields(row.trigger, ['kind', 'definition_id'], []);
+    check(trigger.kind === 'task.approved');
+    return {version: 4, trigger: {kind: trigger.kind, definition_id: identifier(trigger.definition_id)}, condition, steps};
+  }
+  const trigger = fields(row.trigger, ['kind'], ['time']);
+  const kind = choice(trigger.kind, ['manual', 'daily'] as const);
+  check(kind === 'manual' ? !Object.hasOwn(trigger, 'time') : isDailyTime(trigger.time));
+  return {version: 3, trigger: kind === 'daily' ? {kind, time: text(trigger.time, 5)} : {kind}, condition, steps};
 }
 
 function draft(value: unknown): SequenceDraft {
@@ -45,12 +50,12 @@ function draft(value: unknown): SequenceDraft {
 
 function rule(value: unknown, id: string): SequenceRule {
   const row = fields(value, ['draft', 'control', 'active_trigger', 'approved_next', 'proposed_next',
-    'adoption_next', 'may_grant_tasks', 'may_admit_manual'], []);
+    'adoption_next', 'may_grant_tasks', 'may_admit_manual'], ['approval_title']);
   const saved = draft(row.draft);
   check(saved.id === id);
   const plan = sequencePlan(wireJSON(text(fields(row.draft, ['rule_id', 'revision', 'title', 'steps', 'plan'], []).plan, 65_536)));
   check(plan.steps.length === saved.stepCount);
-  const active = row.active_trigger === null ? null : choice(row.active_trigger, ['manual', 'daily'] as const);
+  const active = row.active_trigger === null ? null : choice(row.active_trigger, ['manual', 'daily', 'task.approved'] as const);
   const next = row.approved_next === null ? null : dailyTime(row.approved_next);
   const proposed = row.proposed_next === null ? null : dailyTime(row.proposed_next);
   const adoption = row.adoption_next === null ? null : dailyTime(row.adoption_next);
@@ -60,21 +65,25 @@ function rule(value: unknown, id: string): SequenceRule {
   check((active !== null) === (control?.enabled === true));
   return {draft: saved, plan, active, approved: next, proposed, adoption, mayGrantTasks: boolean(row.may_grant_tasks),
     mayAdmitManual: boolean(row.may_admit_manual),
+    ...plan.version === 4 ? {approvalTitle: row.approval_title === null ? null : taskText(row.approval_title, 160, true)} : {},
     control: control === null ? null : {revision: revisionValue(control.control_revision),
       ruleRevision: revisionValue(control.rule_revision), enabled: boolean(control.enabled)}};
 }
 
 const RUN = ['rule_id', 'rule_revision', 'run_id', 'revision', 'status', 'admitted_at', 'wait_until_ms', 'settled_steps', 'total_steps'] as const;
 const DETAIL = ['plan', 'planned', 'condition_matched', 'results', 'available_tasks'] as const;
+const APPROVAL = ['approval_reopened', 'source_task_id'] as const;
 
 function summary(value: unknown): SequenceRun {
-  const row = fields(value, RUN, DETAIL);
+  const row = fields(value, RUN, [...DETAIL, ...APPROVAL]);
   const total = integer(row.total_steps, 1), settled = integer(row.settled_steps, 0);
   const status = choice(row.status, SEQUENCE_STATUSES);
   const deadline = row.wait_until_ms === null ? null : integer(row.wait_until_ms, 0);
   check(total <= 63 && settled <= total && (status !== 'waiting' || deadline !== null));
+  check(row.approval_reopened === undefined || row.approval_reopened === true && status === 'no_action' && settled === 0);
   return {id: identifier(row.run_id), ruleId: identifier(row.rule_id), ruleRevision: revisionValue(row.rule_revision),
-    revision: revisionValue(row.revision), status, admittedAt: integer(row.admitted_at, 0), deadline, settled, total};
+    revision: revisionValue(row.revision), status, admittedAt: integer(row.admitted_at, 0), deadline, settled, total,
+    ...row.approval_reopened === true ? {approvalReopened: true} : {}};
 }
 
 function stepResult(value: unknown): SequenceResult {
@@ -89,7 +98,7 @@ function stepResult(value: unknown): SequenceResult {
 }
 
 function run(value: unknown, id: string): SequenceRunDetail {
-  const row = fields(value, [...RUN, ...DETAIL], []);
+  const row = fields(value, [...RUN, ...DETAIL], APPROVAL);
   const result = summary(value);
   const plan = sequencePlan(wireJSON(text(row.plan, 65_536)));
   check(result.id === id && result.total === plan.steps.length
@@ -103,6 +112,7 @@ function run(value: unknown, id: string): SequenceRunDetail {
   const availableTasks = row.available_tasks.map(identifier);
   check(availableTasks.every(id => results.some(step => step.taskOccurrenceId === id)));
   return {...result, plan, results, planned, availableTasks,
+    ...plan.version === 4 ? {sourceTaskId: row.source_task_id === null ? null : identifier(row.source_task_id)} : {},
     matched: row.condition_matched === null ? null : boolean(row.condition_matched)};
 }
 
@@ -171,6 +181,19 @@ function route(request: SequenceRequest): string {
 export class HttpAutomationSequences implements SequenceServer {
   private readonly network: BoundedHTTP;
   constructor(target: EntryEndpoint, transport: FetchTransport) {this.network = new BoundedHTTP(target, transport);}
+  sources(scope: DraftScope, cursor: string | null) {
+    return this.network.owned(async signal => {
+      const reply = await this.network.request('tasks/definitions' + query(cursor), 'GET', scope.context, null, null, null, signal);
+      if (reply.status === 403) {failure(reply.value); return null;}
+      if (reply.status !== 200) return readFailure(reply.status, reply.value);
+      const row = fields(reply.value, ['items', 'next_cursor'], []);
+      check(Array.isArray(row.items) && row.items.length <= PAGE);
+      return {items: row.items.map(value => {
+        const definition = fields(value, ['definition_id', 'title', 'state', 'priority', 'tags', 'revision'], []);
+        return {id: identifier(definition.definition_id), title: taskText(definition.title, 160, true)};
+      }), next: row.next_cursor === null ? null : text(row.next_cursor, 1024)};
+    });
+  }
   drafts(scope: DraftScope, cursor: string | null) {
     return this.network.owned(async signal => page(await this.network.get(BASE + query(cursor), scope.context, signal), 'drafts', draft));
   }

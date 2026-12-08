@@ -3,6 +3,12 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
+Edge.131 adds task-approval sequence triggers and uses schema 43. Before
+upgrading from Edge.130, stop the app and preserve a matching schema-42
+cold backup. Roll back by restoring Edge.130 and that backup together.
+See the [automation user guide](../docs/user-guide.md#task-sequences) for
+selection, activation and the approval outcome in run history.
+
 Edge.115 includes **Shopping view / Vista de compras** and **Add a request to /
 Añadir una solicitud a**. Choose a view to browse existing needs and a
 destination to enter an extra. Drafts follow their own destination. Household

@@ -74,7 +74,7 @@ def verify_reopened(root, retained, restored):
 
 
 def exercise(fixtures, version):
-    assert SCHEMA_VERSION == 42
+    assert SCHEMA_VERSION == 43
     source = (
         fixtures
         / {
@@ -133,7 +133,7 @@ def exercise(fixtures, version):
         try:
             store = owned.database
             with store._connection() as db:
-                assert db.execute("PRAGMA user_version").fetchone()[0] == 42
+                assert db.execute("PRAGMA user_version").fetchone()[0] == 43
                 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
                 for name in tables:
                     selection = ",".join('"' + column + '"' for column in columns[name])
@@ -266,7 +266,7 @@ def exercise(fixtures, version):
             json.dumps(
                 {
                     "source_schema": version,
-                    "current_schema": 42,
+                    "current_schema": 43,
                     "original_columns_preserved": True,
                     "migration_rollback": True,
                     "literal_metadata": True,

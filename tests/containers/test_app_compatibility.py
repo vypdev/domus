@@ -73,6 +73,11 @@ def previous_image(request):
             "e7db0cd7d6ec184aa4756eb50abc3e75d8de406d",
             "0.0.0-edge.118",
         ),
+        "schema42": (
+            "DOMUS_SCHEMA42_IMAGE",
+            "48ae368e1499513ccdde43f4d1784cfeb9a5ad8a",
+            "0.0.0-edge.130",
+        ),
         "schema36": (
             "DOMUS_SCHEMA36_IMAGE",
             "31553dda1f3782b916c16b13818154cdc66ec520",
@@ -209,6 +214,7 @@ def protected_compatible_pair(previous_image, volume, schema, *, capture):
         "schema39",
         "schema40",
         "schema41",
+        "schema42",
     ],
     indirect=True,
 )
@@ -251,11 +257,12 @@ def test_actual_older_image_refuses_selected_generation_without_changing_any_fil
         ("schema39", 39),
         ("schema40", 40),
         ("schema41", 41),
+        ("schema42", 42),
     ],
     indirect=["previous_image"],
 )
 def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot(
-    image, previous_image, data_volume, old_schema, expected_schema=42
+    image, previous_image, data_volume, old_schema, expected_schema=43
 ):
     old = "domus-upgrade-old-" + uuid.uuid4().hex
     new = "domus-upgrade-new-" + uuid.uuid4().hex

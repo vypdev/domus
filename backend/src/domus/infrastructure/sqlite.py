@@ -141,7 +141,7 @@ from domus.infrastructure.sqlite_task_schema import (
 )
 from domus.infrastructure.sqlite_tasks import SQLiteTasks
 
-SCHEMA_VERSION = 42
+SCHEMA_VERSION = 43
 APPLICATION_ID = 0x444F4D55
 BASE_STATEMENTS = (
     "CREATE TABLE installation(singleton INTEGER PRIMARY KEY CHECK(singleton=1), "
@@ -473,6 +473,11 @@ class SQLiteAudit:
 class SQLiteOutbox:
     connection: sqlite3.Connection
 
+    def high_water(self) -> int:
+        return int(
+            self.connection.execute("SELECT coalesce(max(position),0) FROM outbox").fetchone()[0]
+        )
+
     def append(self, event: OutboxEvent) -> None:
         self.connection.execute(
             "INSERT INTO outbox(event_id,household_id,event_type,payload,created_at) "
@@ -758,8 +763,9 @@ class SQLiteDatabase:
                             lists.create(home, NamedShoppingList.default(self.installation, home))
                         for statement in SHOPPING_NAMED_EXTRA_STATEMENTS:
                             connection.execute(statement)
-                    for statement in SEQUENCE_STATEMENTS:
-                        connection.execute(statement)
+                    if version < 42:
+                        for statement in SEQUENCE_STATEMENTS:
+                            connection.execute(statement)
                     connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 if version < SCHEMA_VERSION:
                     _migration_integrity(connection)

@@ -9,7 +9,8 @@ from test_app_image import image as image
 
 
 @pytest.mark.parametrize("mode", ["native", "standalone"])
-def test_packaged_sequence_keeps_deadline_and_settled_tasks_on_restart(image, mode):
+@pytest.mark.parametrize("trigger", ["manual", "approval"])
+def test_packaged_sequence_keeps_deadline_and_settled_tasks_on_restart(image, mode, trigger):
     fixtures = Path(__file__).parent
     result = docker(
         "run",
@@ -27,6 +28,7 @@ def test_packaged_sequence_keeps_deadline_and_settled_tasks_on_restart(image, mo
         image,
         "/tmp/automation_sequences_runtime.py",
         mode,
+        trigger,
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -35,4 +37,5 @@ def test_packaged_sequence_keeps_deadline_and_settled_tasks_on_restart(image, mo
         "task_effects": 2,
         "worker_joined": True,
         "deadline_retained": True,
+        "reopened_approval_skipped": trigger == "approval",
     }

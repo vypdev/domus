@@ -6,11 +6,16 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from test_automation_sequence_execution import enabled
+from test_daily_automation_control import setup
 
+from domus.application.automation_sequences import AutomationSequences
+from domus.domain.automation import AutomationSequence, WaitStep
 from domus.domain.errors import StorageFailure
 from domus.domain.storage import Installation
 from domus.infrastructure import sqlite as storage
 from domus.infrastructure.sqlite_snapshots import _verify_database
+from domus.infrastructure.task_cursor import TaskCursor
 
 
 @pytest.mark.parametrize(
@@ -60,10 +65,39 @@ def test_real_predecessor_migrates_with_exact_existing_definitions_and_receipts(
     reopened.initialize(require_existing=True)
     with closing(sqlite3.connect(target)) as connection:
         connection.row_factory = sqlite3.Row
-        assert _verify_database(connection, reopened, previous=False) == 42
+        assert _verify_database(connection, reopened, previous=False) == 43
         assert before == {
             name: connection.execute("SELECT * FROM " + name).fetchall() for name in tables
         }
         assert (
             connection.execute("SELECT count(*) FROM automation_sequence_runs").fetchone()[0] == 0
         )
+
+
+def test_schema_42_advances_without_recreating_sequence_tables(tmp_path, monkeypatch):
+    with monkeypatch.context() as previous:
+        previous.setattr(storage, "SCHEMA_VERSION", 42)
+        daily, database, actor, clock = setup(tmp_path)
+        service = AutomationSequences(
+            database,
+            daily.scope,
+            actor,
+            actor.current,
+            clock,
+            daily.identifiers,
+            daily.planner,
+            TaskCursor(clock, b"migration-42".ljust(32, b"-")),
+        )
+        rule, request = enabled(service, AutomationSequence("manual", None, (WaitStep(30),)))
+        receipt = service.admit("manual-42", request)
+        run = service.run(receipt.result.decode()["run_id"])
+    with closing(sqlite3.connect(database.path)) as connection:
+        connection.row_factory = sqlite3.Row
+        assert _verify_database(connection, database, previous=True) == 42
+    database.initialize(require_existing=True)
+    with closing(sqlite3.connect(database.path)) as connection:
+        connection.row_factory = sqlite3.Row
+        assert _verify_database(connection, database, previous=False) == 43
+    assert service.run(run.run_id) == run
+    assert service.history(rule, 1, None).runs == (run,)
+    assert service.admit("manual-42", request) == receipt

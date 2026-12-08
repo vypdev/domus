@@ -235,7 +235,10 @@ def _records(connection: sqlite3.Connection, version: int, installation: Install
             verify_inventory_locations(connection, lifecycle=version >= 38)
         if version >= 32:
             verify_automation_drafts(
-                connection, allow_daily=version >= 34, allow_sequences=version >= 42
+                connection,
+                allow_daily=version >= 34,
+                allow_sequences=version >= 42,
+                allow_approvals=version >= 43,
             )
         if version >= 33:
             verify_automation_controls(connection)

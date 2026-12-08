@@ -13,6 +13,7 @@ const plan: SequencePlan = {version: 3, trigger: {kind: 'manual'}, condition: nu
 const rule: SequenceRule = {draft: {id: 'sequence', revision: two, title: 'First task', stepCount: 3}, plan,
   active: null, approved: null, proposed: null, adoption: null, control: null, mayGrantTasks: true, mayAdmitManual: false};
 const empty = {items: [], next: null};
+const approvalPlan: SequencePlan = {...plan, version: 4, trigger: {kind: 'task.approved', definition_id: 'chosen'}};
 const save = {type: 'write', action: 'save', target: null,
   body: JSON.stringify({...plan, rule_id: null, expected_revision: '0'})} as const;
 
@@ -23,6 +24,7 @@ function fixture() {
     removeItem: (key: string) => {contents.delete(key);}};
   const journal = new AutomationSequenceJournal(storage);
   const server = {
+    sources: vi.fn<SequenceServer['sources']>(() => settled(empty)),
     drafts: vi.fn<SequenceServer['drafts']>(() => settled(empty)),
     rule: vi.fn<SequenceServer['rule']>(() => settled(rule)),
     history: vi.fn<SequenceServer['history']>(() => settled(empty)),
@@ -154,6 +156,65 @@ function detail(run = completed) {
       task_operation_id: step.taskOperationId, task_occurrence_id: step.taskOccurrenceId,
     }))};
 }
+
+test('approval HTTP reads protect source paging and distinguish a reopened decision', async () => {
+  const approvalRun: SequenceRunDetail = {...completed, plan: approvalPlan, status: 'no_action',
+    settled: 0, matched: false, results: [], availableTasks: [], approvalReopened: true, sourceTaskId: 'original-task'};
+  const approvalRule = {draft: {rule_id: 'sequence', revision: '2', title: 'First task',
+    steps: 3, plan: JSON.stringify(approvalPlan)}, control: {rule_revision: '2', control_revision: '1', enabled: true},
+    active_trigger: 'task.approved', approved_next: null, proposed_next: null, adoption_next: null,
+    may_grant_tasks: true, may_admit_manual: false, approval_title: 'Clean filters'};
+  const transport = vi.fn(async (route: string) => {
+    if (route.includes('/tasks/definitions')) return response(route, {items: [
+      {definition_id: 'chosen', title: 'Clean filters', state: 'active', priority: 'normal', tags: [], revision: '1'},
+    ], next_cursor: 'next'});
+    if (route.endsWith('/runs/run')) return response(route, {...detail(approvalRun),
+      source_task_id: 'original-task', approval_reopened: true});
+    return response(route, approvalRule);
+  });
+  const client = new HttpAutomationSequences(target, transport);
+  expect(sequencePlan(approvalPlan)).toEqual(approvalPlan);
+  expect(() => sequencePlan({...approvalPlan, version: 3})).toThrow();
+  expect(() => sequencePlan({...plan, version: 4})).toThrow();
+  expect(await client.sources(scope, 'after ?').result).toEqual({items: [{id: 'chosen', title: 'Clean filters'}], next: 'next'});
+  expect(transport.mock.lastCall?.[0]).toContain('&cursor=after%20%3F');
+  transport.mockImplementationOnce(async route => response(route, {items: [], next_cursor: null}));
+  expect(await client.sources(scope, null).result).toEqual(empty);
+  transport.mockImplementationOnce(async route => response(route, wireError('permission_denied'), 403));
+  expect(await client.sources(scope, null).result).toBeNull();
+  transport.mockImplementationOnce(async route => response(route, wireError('server_unavailable'), 503));
+  await expect(client.sources(scope, null).result).rejects.toBeInstanceOf(EntryReadError);
+  expect(await client.rule(scope, 'sequence').result).toMatchObject({approvalTitle: 'Clean filters', plan: approvalPlan});
+  transport.mockImplementationOnce(async route => response(route, {...approvalRule, approval_title: null}));
+  expect(await client.rule(scope, 'sequence').result).toMatchObject({approvalTitle: null});
+  expect(await client.run(scope, 'run').result).toEqual(approvalRun);
+  transport.mockImplementationOnce(async route => response(route, {...detail(approvalRun), source_task_id: null,
+    approval_reopened: true}));
+  expect(await client.run(scope, 'run').result).toMatchObject({sourceTaskId: null});
+});
+
+test('the controller appends bounded source pages and retires them when access changes', async () => {
+  const f = fixture();
+  const controller = f.owner();
+  controller.bind(scope);
+  const source = {id: 'chosen', title: 'Clean filters'};
+  f.server.sources.mockReturnValueOnce(settled({items: [source], next: 'more'}))
+    .mockReturnValueOnce(settled({items: [{id: 'another', title: 'Clean windows'}], next: null}))
+    .mockReturnValueOnce(settled(null));
+  await controller.handle({type: 'sources'});
+  expect(f.last()?.sources).toMatchObject({items: [source]});
+  await controller.handle({type: 'more-sources'});
+  expect(f.server.sources).toHaveBeenLastCalledWith(scope, 'more');
+  expect(f.last()?.sources?.items).toHaveLength(2);
+  await controller.handle({type: 'more-sources'});
+  expect(f.server.sources).toHaveBeenCalledTimes(2);
+  await controller.handle({type: 'sources'});
+  expect(f.last()?.sources).toBeNull();
+  await controller.handle({type: 'sources'});
+  expect(f.last()?.sources).toEqual(empty);
+  controller.bind(null);
+  expect(f.last()).toBeNull();
+});
 
 function request(action: SequenceRequest['action'], body: unknown, target: string | null = 'sequence'): SequenceRequest {
   return {action, target, body: JSON.stringify(body), scope: scope.key, key: 'same-key'};
@@ -421,6 +482,74 @@ test('a late read or returned original cannot repaint a retired member context',
 
 afterEach(() => document.querySelectorAll('domus-automation-sequences').forEach(element => element.remove()));
 
+test('approval authoring reviews the selected task and hides restricted source details', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule, run: null, history: null, preview: null, editRevision: 1,
+    busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  const intents = vi.fn(), tasks = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  component.addEventListener('domus-automation-task-intent', tasks);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const choose = (index: number, value: string | null) => root.querySelectorAll('vyp-ha-select')[index]
+    .dispatchEvent(new CustomEvent('ha-select-request', {detail: {value}}));
+  const button = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(value => value.state.label.startsWith(label))!;
+  const press = (label: string) => button(label).dispatchEvent(new CustomEvent('ha-press-request'));
+  choose(0, 'not-a-trigger');
+  expect(intents).not.toHaveBeenCalled();
+  choose(0, 'task.approved');
+  await component.updateComplete;
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'sources'});
+  expect(button('Save draft').disabled).toBe(true);
+  press('Preview');
+  await component.updateComplete;
+  expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  press('Load tasks');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'sources'});
+  component.view = {...initial, sources: empty};
+  await component.updateComplete;
+  expect(root.textContent).toContain('No task definitions are available.');
+  component.view = {...initial, sources: {items: [{id: 'chosen', title: 'Clean filters'}], next: 'more'}};
+  await component.updateComplete;
+  press('More tasks');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'more-sources'});
+  choose(1, null);
+  choose(1, 'not-visible');
+  expect(button('Save draft').disabled).toBe(true);
+  choose(1, 'chosen');
+  await component.updateComplete;
+  press('Preview');
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'preview', plan: approvalPlan});
+  press('Save draft');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject(approvalPlan);
+  const saved = {...initial, editRevision: 2, rule: {...rule, plan: approvalPlan, approvalTitle: 'Clean filters'}};
+  const skipped: SequenceRunDetail = {...completed, plan: approvalPlan, approvalReopened: true,
+    sourceTaskId: 'approved-task', status: 'no_action', settled: 0, matched: false, results: [], availableTasks: []};
+  component.view = {...saved, run: skipped, history: {items: [skipped], next: null}};
+  await component.updateComplete;
+  component.view = {...saved, sources: {items: [{id: 'chosen', title: 'Clean filters'}], next: null}, run: skipped};
+  await component.updateComplete;
+  press('Enable revision');
+  await component.updateComplete;
+  const dialog = root.querySelector('vyp-ha-dialog')!;
+  expect(dialog.state.description).toContain('Task to watch · Clean filters');
+  dialog.dispatchEvent(new CustomEvent('ha-dialog-request', {detail: {action: 'confirm'}}));
+  expect(intents.mock.lastCall?.[0].detail.action).toBe('enable');
+  expect(root.textContent).toContain('Skipped because the task was reopened');
+  root.querySelector<HTMLAnchorElement>('a[href="#tasks"]')!.click();
+  expect(tasks.mock.lastCall?.[0].detail).toMatchObject({occurrenceId: 'approved-task'});
+  press('Enable revision');
+  component.view = {...saved, sources: null, run: skipped};
+  await component.updateComplete;
+  expect(dialog.open).toBe(false);
+  expect(root.textContent).not.toContain('Clean filters');
+  expect(root.querySelector('a[href="#tasks"]')).toBeNull();
+  expect(button('Enable revision').disabled).toBe(true);
+});
+
 test('narrow Spanish editor reorders steps, retains focus and reviews replacement before sending', async () => {
   const component = document.createElement('domus-automation-sequences');
   component.style.width = '390px';
@@ -541,7 +670,7 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   expect(paragraphs()).toContain('Proposed next time for the draft · Nov 23, 2026, 7:30 AM · Europe/Madrid (UTC+01:00) · First occurrence if the time repeats');
   const adoptionRow = 'Next time after adoption for the enabled revision · Nov 24, 2026, 7:30 AM · UTC (UTC+00:00) · First occurrence if the time repeats';
   expect(paragraphs()).toContain(adoptionRow);
-  component.view = {...initial, rule: {...daily, proposed: null, plan: {...daily.plan, trigger: {kind: 'manual'}}}};
+  component.view = {...initial, rule: {...daily, proposed: null, plan: {...daily.plan, version: 3, trigger: {kind: 'manual'}}}};
   await component.updateComplete;
   expect(root.textContent).not.toContain('Proposed next time for the draft');
   expect(paragraphs()).toContain(adoptionRow);

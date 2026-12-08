@@ -3,6 +3,9 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
+Edge.131 can start a sequence after approval of a selected task and shows skipped
+approvals in run history. The update uses schema 43.
+
 Edge.130 includes the full set of licenses and notices for the updated UI components.
 It retains schema 42 and existing household data.
 
@@ -238,7 +241,7 @@ After verifying access, recover an interrupted request explicitly; reopening the
 interface never repeats it automatically. Granular permission denials still offer
 the corresponding workspace's current recovery action.
 
-The current candidate uses SQLite schema 42. Keep a
+The current candidate uses SQLite schema 43. Keep a
 compatible image and cold data backup before upgrading a previous preview.
 See [installation and operation](https://github.com/vypdev/domus/blob/develop/addon-edge/DOCS.md) for the source pin and rollback
 instructions.

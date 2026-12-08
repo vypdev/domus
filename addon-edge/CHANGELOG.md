@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-edge.131
+
+- Start a sequence after a new explicit approval of the selected task.
+- Record approvals skipped because the task reopened before the run was admitted.
+- Migrate to schema 43 while preserving earlier manual and daily sequences.
+
 ## 0.0.0-edge.130
 
 - Include all notices from the published `@vypdev/ha-ui` package.
