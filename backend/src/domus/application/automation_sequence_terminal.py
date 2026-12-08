@@ -118,4 +118,6 @@ def terminal_run_at_current_revision(
 
 
 def initial_run(run: AutomationSequenceRun) -> AutomationSequenceRun:
+    if run.approval is not None and run.approval.reopened:
+        return run
     return replace(run, progress=SequenceProgress(run.progress.plan), results=(), revision=1)

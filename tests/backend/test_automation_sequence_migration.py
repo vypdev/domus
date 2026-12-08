@@ -60,7 +60,7 @@ def test_real_predecessor_migrates_with_exact_existing_definitions_and_receipts(
     reopened.initialize(require_existing=True)
     with closing(sqlite3.connect(target)) as connection:
         connection.row_factory = sqlite3.Row
-        assert _verify_database(connection, reopened, previous=False) == 42
+        assert _verify_database(connection, reopened, previous=False) == 43
         assert before == {
             name: connection.execute("SELECT * FROM " + name).fetchall() for name in tables
         }

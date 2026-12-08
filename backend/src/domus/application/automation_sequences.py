@@ -32,6 +32,7 @@ from domus.domain.automation import (
     AutomationDraft,
     AutomationSequence,
     DailyTrigger,
+    TaskApprovalTrigger,
 )
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
@@ -50,6 +51,7 @@ from domus.domain.identity import (
 )
 from domus.domain.recurrence_time import ResolvedTime, TimePolicy
 from domus.domain.storage import CommandKey, JsonDocument, JsonObject, Receipt, validate_identifier
+from domus.domain.tasks import TaskDefinition
 
 SAVE_SEQUENCE = "automation.sequence.save"
 ENABLE_SEQUENCE = "automation.sequence.enable"
@@ -107,6 +109,7 @@ class SequenceView:
     proposed: ResolvedTime | None
     adoption: ResolvedTime | None
     may_grant_tasks: bool
+    approval_title: str | None = None
 
     @property
     def may_admit_manual(self) -> bool:
@@ -134,6 +137,7 @@ class SequenceRunPage:
 class SequenceRunView:
     run: AutomationSequenceRun
     available_tasks: tuple[str, ...]
+    source_task_id: str | None = None
 
     @property
     def results(self) -> tuple[JsonObject, ...]:
@@ -208,6 +212,18 @@ def _draft(
     return draft
 
 
+def _require_approval_source(
+    unit: UnitOfWork, home: str, human: HumanIdentity, plan: AutomationSequence
+) -> TaskDefinition | None:
+    if isinstance(plan.trigger, TaskApprovalTrigger):
+        TaskAccess(human).require(unit, home, Permission.TASKS_READ)
+        definition = unit.tasks.definition(home, plan.trigger.definition_id)
+        if definition is None:
+            raise NotFound("task_definition_missing")
+        return definition
+    return None
+
+
 def _check_control(
     unit: UnitOfWork, home: str, request: SequenceControlRequest
 ) -> AutomationControl | None:
@@ -279,6 +295,7 @@ class AutomationSequences:
         with self.transactions.read() as unit:
             home = self.scope.require(unit).household_id
             require_configuration(unit, home, human)
+            _require_approval_source(unit, home, human, plan)
             return evaluate_sequence(unit, home, plan)
 
     def _cursor_binding(
@@ -365,6 +382,10 @@ class AutomationSequences:
                 permission = False
             else:
                 permission = True
+            try:
+                approval = _require_approval_source(unit, home, human, draft.rule)
+            except Forbidden, NotFound:
+                approval = None
             return SequenceView(
                 draft,
                 unit.automation_controls.get(home, rule_id),
@@ -372,6 +393,7 @@ class AutomationSequences:
                 proposed,
                 adoption,
                 permission,
+                None if approval is None else approval.content.title,
             )
 
     def save(
@@ -394,6 +416,7 @@ class AutomationSequences:
         )
 
         def apply(unit: UnitOfWork) -> Change:
+            _require_approval_source(unit, home, authority.human, plan)
             if rule_id is not None and _draft(unit, home, rule_id).revision != expected_revision:
                 raise Conflict("revision_conflict")
             for product in plan.stock_products():
@@ -425,6 +448,7 @@ class AutomationSequences:
                 ):
                     raise Conflict("automation_sequence_already_enabled")
                 grant_tasks = authority.effect_permission(unit, draft.rule)
+                _require_approval_source(unit, home, authority.human, draft.rule)
                 for product in draft.rule.stock_products():
                     owned_product(unit, home, product)
                 self._enable(unit, request, draft)
@@ -492,7 +516,15 @@ class AutomationSequences:
             request.expected_control_revision,
         )
         unit.automation_sequences.save_activation(
-            SequenceActivation(binding, draft.rule, next_time, None if next_time is None else now)
+            SequenceActivation(
+                binding,
+                draft.rule,
+                next_time,
+                None if next_time is None else now,
+                approval_cursor=unit.outbox.high_water()
+                if isinstance(trigger, TaskApprovalTrigger)
+                else None,
+            )
         )
 
     def _adopt(
@@ -628,7 +660,17 @@ class AutomationSequences:
                 except Forbidden:
                     continue
                 links.append(task_id)
-            return SequenceRunView(run, tuple(links))
+            source = None
+            if run.approval is not None:
+                task = unit.tasks.occurrence(home, run.approval.occurrence_id)
+                if task is not None:
+                    try:
+                        access.require(unit, home, Permission.TASKS_READ, occurrence=task)
+                    except Forbidden:
+                        pass
+                    else:
+                        source = task.occurrence_id
+            return SequenceRunView(run, tuple(links), source)
 
     def original(self, action: str, key: str) -> Receipt:
         authority = self._authority(self.read_actor(), action, key)

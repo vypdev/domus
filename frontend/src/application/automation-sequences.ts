@@ -5,21 +5,27 @@ import {EntryReadError} from './ports';
 import type {EntryEntropy, EntryRead} from './ports';
 
 export type SequenceStep = Readonly<{kind: 'task.create'; title: string} | {kind: 'wait'; seconds: number}>;
-export type SequencePlan = Readonly<{version: 3; trigger: Readonly<{kind: 'manual'} | {kind: 'daily'; time: string}>;
-  condition: DraftCondition | null; steps: readonly SequenceStep[]}>;
+export type SequencePlan = Readonly<(
+  {version: 3; trigger: Readonly<{kind: 'manual'} | {kind: 'daily'; time: string}>}
+  | {version: 4; trigger: Readonly<{kind: 'task.approved'; definition_id: string}>}
+) & {condition: DraftCondition | null; steps: readonly SequenceStep[]}>;
+export type SequenceSource = Readonly<{id: string; title: string}>;
 export type SequenceDraft = Readonly<{id: string; revision: Revision; title: string | null; stepCount: number}>;
-export type SequenceRule = Readonly<{draft: SequenceDraft; plan: SequencePlan; active: 'manual' | 'daily' | null;
+export type SequenceRule = Readonly<{draft: SequenceDraft; plan: SequencePlan; active: SequencePlan['trigger']['kind'] | null;
   control: Readonly<{revision: Revision; ruleRevision: Revision; enabled: boolean}> | null;
   approved: ReviewedDailyTime | null; proposed: ReviewedDailyTime | null;
-  adoption: ReviewedDailyTime | null; mayGrantTasks: boolean; mayAdmitManual: boolean}>;
+  adoption: ReviewedDailyTime | null; mayGrantTasks: boolean; mayAdmitManual: boolean;
+  approvalTitle?: string | null}>;
 export const SEQUENCE_STATUSES = ['queued', 'running', 'waiting', 'completed', 'no_action', 'cancelled', 'denied', 'failed'] as const;
 export type SequenceStatus = typeof SEQUENCE_STATUSES[number];
 export type SequenceRun = Readonly<{id: string; ruleId: string; ruleRevision: Revision; revision: Revision;
-  status: SequenceStatus; admittedAt: number; deadline: number | null; settled: number; total: number}>;
+  status: SequenceStatus; admittedAt: number; deadline: number | null; settled: number; total: number;
+  approvalReopened?: true}>;
 export type SequenceResult = Readonly<{index: number; completedAt: number; deadline: number | null;
   taskOperationId: string | null; taskOccurrenceId: string | null}>;
 export type SequenceRunDetail = SequenceRun & Readonly<{plan: SequencePlan; matched: boolean | null;
-  planned: ReviewedDailyTime | null; results: readonly SequenceResult[]; availableTasks: readonly string[]}>;
+  planned: ReviewedDailyTime | null; results: readonly SequenceResult[]; availableTasks: readonly string[];
+  sourceTaskId?: string | null}>;
 export type SequencePage<T> = Readonly<{items: readonly T[]; next: string | null}>;
 export const SEQUENCE_ACTIONS = ['save', 'enable', 'disable', 'adopt', 'admit', 'stop', 'retry'] as const;
 export type SequenceAction = typeof SEQUENCE_ACTIONS[number];
@@ -28,6 +34,7 @@ type WriteReceipt = Readonly<{kind: 'committed' | 'historical'; operationId: str
 export type SequenceWrite = WriteReceipt | Readonly<{kind: 'missing'}> | Readonly<{kind: 'rejected'}> | Readonly<{kind: 'conflict'}>;
 
 export interface SequenceServer {
+  sources(scope: DraftScope, cursor: string | null): EntryRead<SequencePage<SequenceSource> | null>;
   drafts(scope: DraftScope, cursor: string | null): EntryRead<SequencePage<SequenceDraft>>;
   rule(scope: DraftScope, ruleId: string): EntryRead<SequenceRule>;
   history(scope: DraftScope, ruleId: string, cursor: string | null): EntryRead<SequencePage<SequenceRun>>;
@@ -44,7 +51,8 @@ export interface SequenceJournal {
   clear(request: SequenceRequest): void;
 }
 
-export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover' | 'resend' | 'more-runs' | 'refresh-conflict'}>
+export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover' | 'resend' | 'more-runs' | 'refresh-conflict'
+  | 'sources' | 'more-sources'}>
   | Readonly<{type: 'open' | 'history' | 'run'; id: string}>
   | Readonly<{type: 'preview'; plan: SequencePlan}>
   | Readonly<{type: 'write'; action: SequenceAction; target: string | null; body: string}>;
@@ -52,7 +60,8 @@ export type SequenceNotice = 'denied' | 'unavailable' | 'uncertain' | 'missing' 
 export type SequenceView = Readonly<{drafts: SequencePage<SequenceDraft> | null; rule: SequenceRule | null;
   history: SequencePage<SequenceRun> | null; run: SequenceRunDetail | null; preview: boolean | null;
   editRevision: number; busy: boolean; pending: boolean; readOnly: boolean; notice: SequenceNotice | null;
-  operationId: string | null; editConflict?: Readonly<{id: string; revision: Revision}>}>;
+  operationId: string | null; editConflict?: Readonly<{id: string; revision: Revision}>;
+  sources?: SequencePage<SequenceSource> | null}>;
 
 export function sequenceControlBody(rule: SequenceRule, action: SequenceAction): string {
   const review = action === 'enable' ? rule.proposed : action === 'adopt' ? rule.adoption : null;
@@ -78,6 +87,7 @@ export class AutomationSequenceController {
   private operationId: string | null = null;
   private editRevision = 0;
   private editConflict: SequenceDraft | undefined;
+  private sources: SequencePage<SequenceSource> | null | undefined;
 
   constructor(private readonly server: SequenceServer, private readonly journal: SequenceJournal,
     private readonly entropy: EntryEntropy, private readonly publish: (view: SequenceView | null) => void) {}
@@ -104,6 +114,7 @@ export class AutomationSequenceController {
     this.drafts = this.rule = this.history = this.run = this.preview = this.operationId = null;
     this.editRevision++;
     this.editConflict = undefined;
+    this.sources = undefined;
   }
 
   private emit(): void {
@@ -112,6 +123,7 @@ export class AutomationSequenceController {
       editRevision: this.editRevision, notice: this.notice, operationId: this.operationId,
       pending: this.pending !== null, busy: this.owned !== null, readOnly: this.scope.readOnly,
       editConflict: this.editConflict,
+      ...this.sources === undefined ? {} : {sources: this.sources},
     });
   }
 
@@ -134,6 +146,14 @@ export class AutomationSequenceController {
 
   private loadDrafts(scope: DraftScope, cursor: string | null, notice: SequenceNotice | null = null) {
     return this.use(this.server.drafts(scope, cursor), page => {this.drafts = page; this.notice = notice;});
+  }
+
+  private loadSources(scope: DraftScope, cursor: string | null) {
+    return this.use(this.server.sources(scope, cursor), page => {
+      if (page === null) this.sources = null;
+      else if (cursor === null || !this.sources) this.sources = page;
+      else this.sources = {items: [...this.sources.items, ...page.items], next: page.next};
+    });
   }
 
   private open(scope: DraftScope, id: string) {
@@ -206,6 +226,10 @@ export class AutomationSequenceController {
       return this.use(this.server.send(scope, request), result => this.finish(scope, request, result, false), true);
     }
     switch (intent.type) {
+      case 'sources': return this.loadSources(scope, null);
+      case 'more-sources':
+        if (this.sources?.next) return this.loadSources(scope, this.sources.next);
+        break;
       case 'refresh-conflict': return this.refreshConflictedDraft(scope);
       case 'drafts': return this.loadDrafts(scope, null, this.pending === null ? null : 'uncertain');
       case 'more-drafts':

@@ -11,6 +11,7 @@ from domus.application.automation_sequence_documents import (
     sequence_run_document,
 )
 from domus.application.automation_sequence_execution import (
+    ADMIT_APPROVAL_SEQUENCE,
     ADMIT_DAILY_SEQUENCE,
     original_sequence_admission,
 )
@@ -170,6 +171,18 @@ class SQLiteAutomationSequences:
             )
         )
 
+    def approval_rules(self, household_id: str, after: str, limit: int) -> tuple[str, ...]:
+        _limit(limit, 100)
+        return tuple(
+            row[0]
+            for row in self.connection.execute(
+                "SELECT rule_id FROM automation_sequence_activations "
+                "WHERE household_id=? AND rule_id>? "
+                "AND json_type(document,'$.approval_cursor')='integer' ORDER BY rule_id LIMIT ?",
+                (household_id, after, limit),
+            )
+        )
+
     def pending_count(self, household_id: str, *, rule_id: str | None = None, limit: int) -> int:
         _limit(limit, 1001)
         scope, parameters = ("", ()) if rule_id is None else (" AND rule_id=?", (rule_id,))
@@ -190,18 +203,24 @@ class SQLiteAutomationSequences:
     def admit(self, run: AutomationSequenceRun) -> None:
         binding = run.binding
         self._scope(binding.installation)
-        if run.revision != 1 or run.progress.status is not SequenceStatus.QUEUED:
+        expected = (
+            SequenceStatus.NO_ACTION
+            if run.approval is not None and run.approval.reopened
+            else SequenceStatus.QUEUED
+        )
+        if run.revision != 1 or run.progress.status is not expected:
             raise InvalidInput("invalid_automation_sequence_admission")
         changed = self.connection.execute(
             "INSERT INTO automation_sequence_runs "
             "(household_id,run_id,rule_id,rule_revision,revision,status,wait_until,document) "
-            "VALUES(?,?,?,?,?,'queued',NULL,?) ON CONFLICT(household_id,run_id) DO NOTHING",
+            "VALUES(?,?,?,?,?,?,NULL,?) ON CONFLICT(household_id,run_id) DO NOTHING",
             (
                 binding.household_id,
                 run.run_id,
                 binding.rule_id,
                 binding.rule_revision,
                 run.revision,
+                run.progress.status.value,
                 sequence_run_document(run).encoded,
             ),
         ).rowcount
@@ -301,13 +320,14 @@ def verify_automation_sequences(connection: sqlite3.Connection, installation: In
             if active is None or active.binding != binding:
                 raise StorageFailure("invalid_automation_sequence_activation")
         receipts = SQLiteReceipts(connection)
-        command = (
-            CommandKey(home, binding.principal, ADMIT_DAILY_SEQUENCE, run.run_id)
-            if run.planned is not None
-            else CommandKey(
+        if run.approval is not None:
+            command = CommandKey(home, binding.principal, ADMIT_APPROVAL_SEQUENCE, run.run_id)
+        elif run.planned is not None:
+            command = CommandKey(home, binding.principal, ADMIT_DAILY_SEQUENCE, run.run_id)
+        else:
+            command = CommandKey(
                 home, cast(str, run.admission_actor), ADMIT_SEQUENCE, cast(str, run.admission_key)
             )
-        )
         admission = receipts.get(command)
         if (
             admission is None
@@ -315,6 +335,14 @@ def verify_automation_sequences(connection: sqlite3.Connection, installation: In
             or original_sequence_admission(admission) != initial_run(run)
         ):
             raise StorageFailure("invalid_automation_sequence_admission_proof")
+        if run.approval is not None:
+            payload = JsonDocument.from_value(
+                {"plan": run.progress.plan.document().encoded, "event_key": run.approval.event_key}
+            )
+            if admission.payload_fingerprint != payload.fingerprint:
+                raise StorageFailure("invalid_automation_sequence_admission_proof")
+            if run.approval.reopened:
+                continue
         progress = run.progress
         if progress.status is SequenceStatus.FAILED:
             # Only wait entry can fail. The condition matched and no deadline was committed.

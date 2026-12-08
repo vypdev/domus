@@ -8,6 +8,7 @@ from domus.domain.automation import AutomationSequence
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceActivation,
+    SequenceApproval,
     SequenceBinding,
     SequenceHalt,
     SequenceProgress,
@@ -61,6 +62,11 @@ def activation_document(value: SequenceActivation) -> JsonDocument:
             "last_nominal": value.last_nominal.isoformat()
             if value.last_nominal is not None
             else None,
+            **(
+                {"approval_cursor": value.approval_cursor}
+                if value.approval_cursor is not None
+                else {}
+            ),
         }
     )
 
@@ -75,6 +81,7 @@ def read_activation(encoded: str, plan: AutomationSequence) -> SequenceActivatio
             _time(data["next_time"]),
             cast(int | None, data["startup_cutoff_ms"]),
             None if frontier is None else date.fromisoformat(cast(str, frontier)),
+            cast(int | None, data.get("approval_cursor")),
         )
         if activation_document(value).encoded != encoded:
             raise InvalidInput("invalid_automation_sequence_activation")
@@ -105,6 +112,14 @@ def _result(data: JsonObject) -> SequenceStepResult:
 
 def sequence_run_document(value: AutomationSequenceRun) -> JsonDocument:
     progress = value.progress
+    approval = value.approval
+    approval_fields: JsonObject = {}
+    if approval is not None:
+        approval_fields["approval"] = {
+            "event_key": approval.event_key,
+            "occurrence_id": approval.occurrence_id,
+            "reopened": approval.reopened,
+        }
     results: list[JsonValue] = [_result_value(result) for result in value.results]
     return JsonDocument.from_value(
         {
@@ -124,6 +139,7 @@ def sequence_run_document(value: AutomationSequenceRun) -> JsonDocument:
             "status": progress.status.value,
             "results": results,
             "revision": value.revision,
+            **approval_fields,
         }
     )
 
@@ -132,6 +148,7 @@ def read_sequence_run(encoded: str) -> AutomationSequenceRun:
     try:
         data = JsonDocument(encoded).decode()
         halt = data["halt_reason"]
+        approval = cast(JsonObject | None, data.get("approval"))
         value = AutomationSequenceRun(
             _binding(data["binding"]),
             cast(str, data["run_id"]),
@@ -149,6 +166,13 @@ def read_sequence_run(encoded: str) -> AutomationSequenceRun:
             _time(data["planned"]),
             tuple(_result(item) for item in cast(list[JsonObject], data["results"])),
             cast(int, data["revision"]),
+            None
+            if approval is None
+            else SequenceApproval(
+                cast(str, approval["event_key"]),
+                cast(str, approval["occurrence_id"]),
+                cast(bool, approval["reopened"]),
+            ),
         )
         if sequence_run_document(value).encoded != encoded:
             raise InvalidInput("invalid_automation_sequence_run")

@@ -13,6 +13,7 @@ from domus.domain.task_values import TaskContent
 AUTOMATION_RULE_VERSION = 1
 DAILY_AUTOMATION_RULE_VERSION = 2
 SEQUENCE_AUTOMATION_RULE_VERSION = 3
+APPROVAL_SEQUENCE_RULE_VERSION = 4
 MAX_RULE_NODES = 64
 MAX_CONDITION_DEPTH = 8
 MAX_SEQUENCE_STEPS = MAX_RULE_NODES - 1
@@ -35,6 +36,29 @@ class DailyTrigger:
 
 
 type AutomationTrigger = Literal["manual"] | DailyTrigger
+
+
+@dataclass(frozen=True, slots=True)
+class TaskApprovalTrigger:
+    definition_id: str
+
+    def __post_init__(self) -> None:
+        validate_identifier(self.definition_id)
+
+
+type SequenceTrigger = AutomationTrigger | TaskApprovalTrigger
+
+
+def _read_sequence_trigger(version: int, value: JsonValue) -> SequenceTrigger:
+    if version == SEQUENCE_AUTOMATION_RULE_VERSION:
+        return _read_trigger(value)
+    match value:
+        case {"kind": "task.approved", "definition_id": str() as definition_id, **extra} if (
+            not extra
+        ):
+            return TaskApprovalTrigger(definition_id)
+        case _:
+            raise InvalidInput("invalid_automation_rule")
 
 
 def _read_trigger(value: JsonValue) -> AutomationTrigger:
@@ -243,14 +267,16 @@ def _read_step(value: JsonValue) -> SequenceStep:
 
 @dataclass(frozen=True, slots=True)
 class AutomationSequence:
-    """A closed v3 plan shared by the Manual and Daily sequence entrypoints."""
+    """The typed plan shared by all sequence entrypoints."""
 
-    trigger: AutomationTrigger
+    trigger: SequenceTrigger
     condition: Condition | None
     steps: tuple[SequenceStep, ...]
 
     def __post_init__(self) -> None:
-        if self.trigger != "manual" and not isinstance(self.trigger, DailyTrigger):
+        if self.trigger != "manual" and not isinstance(
+            self.trigger, (DailyTrigger, TaskApprovalTrigger)
+        ):
             raise InvalidInput("invalid_automation_rule")
         if type(self.steps) is not tuple or not 1 <= len(self.steps) <= MAX_SEQUENCE_STEPS:
             raise InvalidInput("invalid_automation_steps")
@@ -265,10 +291,20 @@ class AutomationSequence:
         return any(isinstance(step, TaskStep) for step in self.steps)
 
     def document(self) -> JsonDocument:
+        trigger = self.trigger
+        if isinstance(trigger, TaskApprovalTrigger):
+            version = APPROVAL_SEQUENCE_RULE_VERSION
+            trigger_value: JsonObject = {
+                "kind": "task.approved",
+                "definition_id": trigger.definition_id,
+            }
+        else:
+            version = SEQUENCE_AUTOMATION_RULE_VERSION
+            trigger_value = _trigger_value(trigger)
         return JsonDocument.from_value(
             {
-                "version": SEQUENCE_AUTOMATION_RULE_VERSION,
-                "trigger": _trigger_value(self.trigger),
+                "version": version,
+                "trigger": trigger_value,
                 "condition": None if self.condition is None else _condition_value(self.condition),
                 "steps": [_step_value(step) for step in self.steps],
             }
@@ -286,12 +322,15 @@ class AutomationSequence:
                 "condition": condition,
                 "steps": list() as steps,
                 **extra,
-            } if version == SEQUENCE_AUTOMATION_RULE_VERSION and not extra:
+            } if (
+                version in (SEQUENCE_AUTOMATION_RULE_VERSION, APPROVAL_SEQUENCE_RULE_VERSION)
+                and not extra
+            ):
                 # Check the step bound before interpreting individual fields.
                 if not 1 <= len(steps) <= MAX_SEQUENCE_STEPS:
                     raise InvalidInput("invalid_automation_steps")
                 return cls(
-                    _read_trigger(trigger),
+                    _read_sequence_trigger(version, trigger),
                     None if condition is None else _read_condition(condition),
                     tuple(_read_step(step) for step in steps),
                 )

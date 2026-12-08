@@ -5,10 +5,12 @@ from dataclasses import dataclass
 from typing import cast
 
 from domus.domain.automation import (
+    APPROVAL_SEQUENCE_RULE_VERSION,
     SEQUENCE_AUTOMATION_RULE_VERSION,
     AutomationDraft,
     AutomationRule,
     AutomationSequence,
+    TaskApprovalTrigger,
 )
 from domus.domain.errors import Conflict, InvalidInput, StorageFailure
 from domus.domain.storage import JsonDocument
@@ -23,7 +25,8 @@ AUTOMATION_DRAFT_STATEMENT = (
 )
 _SEQUENCE_VERSION = (
     "CASE WHEN json_valid(definition) THEN "
-    f"coalesce(json_extract(definition,'$.version'),0)={SEQUENCE_AUTOMATION_RULE_VERSION} "
+    f"coalesce(json_extract(definition,'$.version'),0) IN "
+    f"({SEQUENCE_AUTOMATION_RULE_VERSION},{APPROVAL_SEQUENCE_RULE_VERSION}) "
     "ELSE 0 END"
 )
 
@@ -130,6 +133,7 @@ def verify_automation_drafts(
     *,
     allow_daily: bool,
     allow_sequences: bool = False,
+    allow_approvals: bool = False,
 ) -> None:
     previous: tuple[str, str] | None = None
     revision = 0
@@ -151,6 +155,7 @@ def verify_automation_drafts(
             draft.revision != revision
             or draft.rule.document().encoded != row["definition"]
             or (not allow_daily and draft.rule.trigger != "manual")
+            or (not allow_approvals and isinstance(draft.rule.trigger, TaskApprovalTrigger))
         ):
             raise StorageFailure("invalid_automation_draft_record")
         previous = scope

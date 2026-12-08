@@ -15,22 +15,29 @@ from domus.application.commands import AtomicCommands, Change
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.ports import Clock, Identifiers, Transactions, UnitOfWork
 from domus.application.task_creation_command import TaskCreationCommand
+from domus.application.task_events import lifecycle_page
 from domus.application.task_requests import CreateTask
-from domus.domain.automation import DailyTrigger, TaskStep, WaitStep
+from domus.domain.automation import DailyTrigger, TaskApprovalTrigger, TaskStep, WaitStep
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceActivation,
+    SequenceApproval,
     SequenceHalt,
     SequenceProgress,
     SequenceStatus,
     SequenceStepResult,
+    sequence_approval_key,
     sequence_daily_key,
     sequence_step_key,
 )
 from domus.domain.errors import Conflict, Forbidden, InvalidInput, NotFound, StorageFailure
 from domus.domain.storage import CommandKey, JsonDocument, Receipt
+from domus.domain.task_events import TaskEventKind
+from domus.domain.task_values import VerificationState
 
 ADMIT_DAILY_SEQUENCE = "automation.sequence.daily.admit"
+ADMIT_APPROVAL_SEQUENCE = "automation.sequence.approval.admit"
+_APPROVAL_PAGE_SIZE = 25
 
 
 def require_sequence_capacity(unit: UnitOfWork, home: str, rule_id: str) -> None:
@@ -88,6 +95,18 @@ class SequenceDailyAuthority:
 
 
 @dataclass(frozen=True, slots=True)
+class SequenceApprovalAuthority:
+    scope: MaintenanceScope
+    activation: SequenceActivation
+    command: CommandKey
+
+    def require(self, command: CommandKey, unit: UnitOfWork) -> None:
+        current = require_active_sequence(unit, self.scope, self.activation.binding.rule_id)
+        if command != self.command or current != self.activation:
+            raise Forbidden("automation_sequence_grant_denied")
+
+
+@dataclass(frozen=True, slots=True)
 class SequenceTaskAuthority:
     scope: MaintenanceScope
     run: AutomationSequenceRun
@@ -123,6 +142,82 @@ class SequenceExecution:
     identifiers: Identifiers
     planner: DailyAutomationPlanner
     startup_ms: int
+
+    def admit_approval(
+        self, rule_id: str, *, should_continue: Callable[[], bool]
+    ) -> ScheduledAutomationStep:
+        with self.transactions.write() as unit:
+            current = require_active_sequence(unit, self.scope, rule_id)
+            trigger, cursor = current.plan.trigger, current.approval_cursor
+            if not isinstance(trigger, TaskApprovalTrigger) or cursor is None:
+                raise Conflict("automation_sequence_requires_approval")
+            if not should_continue():
+                return ScheduledAutomationStep("stopped", rule_id)
+            binding = current.binding
+            home = binding.household_id
+            page = lifecycle_page(unit, binding.installation, home, _APPROVAL_PAGE_SIZE, cursor)
+            next_position = cursor
+            for event in page.items:
+                next_position = event.position
+                if (
+                    event.kind is TaskEventKind.VERIFIED
+                    and event.cycle.verification is VerificationState.APPROVED
+                    and event.definition_id == trigger.definition_id
+                ):
+                    break
+            else:
+                if next_position != cursor:
+                    unit.automation_sequences.save_activation(
+                        replace(current, approval_cursor=next_position)
+                    )
+                return ScheduledAutomationStep("idle", rule_id)
+
+            run_id = sequence_approval_key(binding, event.event_key)
+            command = CommandKey(home, binding.principal, ADMIT_APPROVAL_SEQUENCE, run_id)
+            payload = JsonDocument.from_value(
+                {"plan": current.plan.document().encoded, "event_key": event.event_key}
+            )
+            authority = SequenceApprovalAuthority(self.scope, current, command)
+            commands = AtomicCommands(self.transactions, authority, self.clock, self.identifiers)
+            previous = commands.replay_in(unit, command, payload)
+            updated = replace(current, approval_cursor=next_position)
+            if previous is not None:
+                admitted = original_sequence_admission(previous)
+                if (
+                    admitted.run_id != run_id
+                    or admitted.binding != binding
+                    or admitted.progress.plan != current.plan
+                    or admitted.approval is None
+                    or admitted.approval.event_key != event.event_key
+                    or admitted.approval.occurrence_id != event.cycle.occurrence_id
+                ):
+                    raise StorageFailure("invalid_automation_sequence_admission")
+                unit.automation_sequences.save_activation(updated)
+                return ScheduledAutomationStep("retained", rule_id, run_id, previous)
+            work = unit.tasks.occurrence(home, event.cycle.occurrence_id)
+            if work is None:
+                raise StorageFailure("invalid_task_event")
+            reopened = work.current_cycle_id != event.cycle.cycle_id
+            if not reopened:
+                require_sequence_capacity(unit, home, rule_id)
+            run = AutomationSequenceRun(
+                binding,
+                run_id,
+                self.clock.now(),
+                SequenceProgress(current.plan, condition_matched=False if reopened else None),
+                approval=SequenceApproval(event.event_key, work.occurrence_id, reopened),
+            )
+
+            def apply(target: UnitOfWork) -> Change:
+                target.automation_sequences.admit(run)
+                fact = _admission_fact(run)
+                return Change(fact, fact, fact, requires_delivery=False)
+
+            receipt = commands.in_unit(unit, command, payload, apply)
+            unit.automation_sequences.save_activation(updated)
+            return ScheduledAutomationStep(
+                "skipped" if reopened else "admitted", rule_id, run_id, receipt
+            )
 
     def admit_daily(
         self, rule_id: str, *, should_continue: Callable[[], bool]
@@ -287,6 +382,11 @@ class SequenceExecution:
 def original_sequence_admission(receipt: Receipt) -> AutomationSequenceRun:
     result = receipt.result.decode()
     run = read_sequence_run(cast(str, result.get("admitted")))
-    if run.run_id != result.get("run_id") or run.progress.status is not SequenceStatus.QUEUED:
+    expected = (
+        SequenceStatus.NO_ACTION
+        if run.approval is not None and run.approval.reopened
+        else SequenceStatus.QUEUED
+    )
+    if run.run_id != result.get("run_id") or run.progress.status is not expected:
         raise StorageFailure("invalid_automation_sequence_admission")
     return run

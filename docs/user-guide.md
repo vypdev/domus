@@ -669,8 +669,9 @@ future time and does not resume a cancelled queue.
 ### Task sequences
 
 Open **Household**, find **Automation sequences**, and choose **Show sequences**.
-Choose a Manual or Daily trigger and add task or wait steps in the order you want
-them to run. Use **Move up** and **Move down** to reorder them. A wait uses whole
+Choose **Manual**, **Daily** or **When a task is approved** and add task or wait
+steps in the order you want them to run. For an approval trigger, pick the task
+definition under **Task to watch**. Use **Move up** and **Move down** to reorder steps. A wait uses whole
 seconds. For example, enter `7200` for a two-hour wait. **Preview** checks the
 condition with current household data. Enter a product ID to check whether its
 stock is below the household minimum. **Group or negate this condition** lets
@@ -685,6 +686,12 @@ first scheduled time. When the household time policy changes, review the propose
 time for the enabled revision before choosing **Adopt new timing**. Run a Manual
 sequence with **Run sequence**.
 
+For an approval sequence, review the selected task before enabling. Only explicit
+approvals recorded after activation can start a run. Completing a task without
+review and rejecting a completion leave the sequence idle. If a task reopens
+before Domus admits the run, history records the skipped approval. An approval
+of a later completion can start a separate run.
+
 If someone saves the same draft first, Domus keeps your edits and shows the
 latest saved plan. Review both and choose **Keep my edits for the next
 revision**, then save again when ready.
@@ -696,7 +703,8 @@ an uncertain request, choose **Check original request**. Domus offers to resend
 the same request after it confirms the original is absent.
 
 The [task sequence specification](../specs/automation-task-sequences.md) describes
-the limits, saved timing and execution permissions.
+the limits, saved timing and execution permissions. The [approval trigger specification](../specs/automation-task-approval-sequences.md)
+describes the activation boundary and recovery rules.
 
 ## Channels and privacy
 

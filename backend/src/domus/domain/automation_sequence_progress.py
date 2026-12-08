@@ -10,6 +10,7 @@ from domus.domain.automation import (
     AutomationSequence,
     DailyTrigger,
     SequenceStep,
+    TaskApprovalTrigger,
     TaskStep,
     WaitStep,
 )
@@ -187,8 +188,14 @@ class SequenceActivation:
     next_time: ResolvedTime | None = None
     startup_cutoff_ms: int | None = None
     last_nominal: date | None = None
+    approval_cursor: int | None = None
 
     def __post_init__(self) -> None:
+        if isinstance(self.plan.trigger, TaskApprovalTrigger):
+            if type(self.approval_cursor) is not int or not 0 <= self.approval_cursor <= 2**63 - 1:
+                raise InvalidInput("invalid_automation_sequence_activation")
+        elif self.approval_cursor is not None:
+            raise InvalidInput("invalid_automation_sequence_activation")
         if isinstance(self.plan.trigger, DailyTrigger):
             if (
                 not isinstance(self.next_time, ResolvedTime)
@@ -240,6 +247,19 @@ class SequenceStepResult:
 
 
 @dataclass(frozen=True, slots=True)
+class SequenceApproval:
+    event_key: str
+    occurrence_id: str
+    reopened: bool = False
+
+    def __post_init__(self) -> None:
+        validate_identifier(self.event_key)
+        validate_identifier(self.occurrence_id)
+        if type(self.reopened) is not bool:
+            raise InvalidInput("invalid_automation_sequence_run")
+
+
+@dataclass(frozen=True, slots=True)
 class AutomationSequenceRun:
     """Pin one sequenced admission and its retained effects."""
 
@@ -253,6 +273,7 @@ class AutomationSequenceRun:
     planned: ResolvedTime | None = None
     results: tuple[SequenceStepResult, ...] = ()
     revision: int = 1
+    approval: SequenceApproval | None = None
 
     def __post_init__(self) -> None:
         validate_identifier(self.run_id)
@@ -263,6 +284,8 @@ class AutomationSequenceRun:
         ):
             raise InvalidInput("invalid_automation_sequence_run")
         trigger = self.progress.plan.trigger
+        if not isinstance(trigger, TaskApprovalTrigger) and self.approval is not None:
+            raise InvalidInput("invalid_automation_sequence_run")
         if isinstance(trigger, DailyTrigger):
             if (
                 self.admitted_by is not None
@@ -273,6 +296,25 @@ class AutomationSequenceRun:
             ):
                 raise InvalidInput("invalid_automation_sequence_run")
             require_sequence_time(trigger, self.planned)
+        elif isinstance(trigger, TaskApprovalTrigger):
+            approval = self.approval
+            if (
+                not isinstance(approval, SequenceApproval)
+                or self.planned is not None
+                or self.admitted_by is not None
+                or self.admission_actor is not None
+                or self.admission_key is not None
+                or self.run_id != sequence_approval_key(self.binding, approval.event_key)
+                or (
+                    approval.reopened
+                    and (
+                        self.revision != 1
+                        or self.progress
+                        != SequenceProgress(self.progress.plan, condition_matched=False)
+                    )
+                )
+            ):
+                raise InvalidInput("invalid_automation_sequence_run")
         else:
             if (
                 self.planned is not None
@@ -309,5 +351,15 @@ def sequence_daily_key(binding: SequenceBinding, planned: ResolvedTime) -> str:
             "principal": binding.principal,
             "rule_revision": binding.rule_revision,
             "nominal_date": planned.nominal.local.date().isoformat(),
+        }
+    ).fingerprint
+
+
+def sequence_approval_key(binding: SequenceBinding, event_key: str) -> str:
+    return JsonDocument.from_value(
+        {
+            "purpose": "automation.sequence.approval",
+            "principal": binding.principal,
+            "event": event_key,
         }
     ).fingerprint

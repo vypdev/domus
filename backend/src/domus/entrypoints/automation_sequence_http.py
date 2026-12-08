@@ -22,6 +22,8 @@ from domus.domain.automation import (
     AutomationDraft,
     AutomationSequence,
     DailyTrigger,
+    SequenceTrigger,
+    TaskApprovalTrigger,
     TaskStep,
     WaitStep,
 )
@@ -29,6 +31,7 @@ from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceStatus,
 )
+from domus.domain.errors import InvalidInput
 from domus.entrypoints.automation_http import (
     _WRITE_HEADERS,
     ConditionBody,
@@ -58,14 +61,21 @@ class SequenceWaitBody(StrictModel):
     seconds: int = Field(ge=0, le=MAX_SEQUENCE_WAIT_SECONDS)
 
 
+class TaskApprovalTriggerBody(StrictModel):
+    kind: Literal["task.approved"]
+    definition_id: Identifier
+
+
 type SequenceStepBody = Annotated[
     CreateTaskProposalBody | SequenceWaitBody, Field(discriminator="kind")
 ]
 
 
 class SequencePlanBody(StrictModel):
-    version: Literal[3]
-    trigger: Annotated[ManualTriggerBody | DailyTriggerBody, Field(discriminator="kind")]
+    version: Literal[3, 4]
+    trigger: Annotated[
+        ManualTriggerBody | DailyTriggerBody | TaskApprovalTriggerBody, Field(discriminator="kind")
+    ]
     condition: ConditionBody | None
     steps: list[SequenceStepBody] = Field(min_length=1, max_length=MAX_SEQUENCE_STEPS)
 
@@ -77,10 +87,18 @@ class SequencePlanBody(StrictModel):
         return value
 
     def domain(self) -> AutomationSequence:
+        if isinstance(self.trigger, TaskApprovalTriggerBody) != (self.version == 4):
+            raise InvalidInput("invalid_automation_rule")
+        trigger: SequenceTrigger
+        match self.trigger:
+            case TaskApprovalTriggerBody(definition_id=definition_id):
+                trigger = TaskApprovalTrigger(definition_id)
+            case DailyTriggerBody(time=local_time):
+                trigger = DailyTrigger(local_time)
+            case _:
+                trigger = "manual"
         return AutomationSequence(
-            DailyTrigger(self.trigger.time)
-            if isinstance(self.trigger, DailyTriggerBody)
-            else "manual",
+            trigger,
             None if self.condition is None else _condition(self.condition),
             tuple(
                 TaskStep(step.title)
@@ -114,7 +132,7 @@ class SequenceDraftSummary(StrictModel):
 
 
 class SequenceDraftDetail(SequenceDraftSummary):
-    plan: str = Field(max_length=65_536, description="Canonical JSON of the flat version 3 plan.")
+    plan: str = Field(max_length=65_536, description="Canonical JSON of the versioned plan.")
 
     @classmethod
     def of(cls, value: AutomationDraft[AutomationSequence]) -> SequenceDraftDetail:
@@ -149,12 +167,13 @@ class SequenceControlDetail(StrictModel):
 class SequenceViewDetail(StrictModel):
     draft: SequenceDraftDetail
     control: SequenceControlDetail | None
-    active_trigger: Literal["manual", "daily"] | None
+    active_trigger: Literal["manual", "daily", "task.approved"] | None
     approved_next: DailyTimeBody | None
     proposed_next: DailyTimeBody | None
     adoption_next: DailyTimeBody | None
     may_grant_tasks: bool
     may_admit_manual: bool
+    approval_title: str | None = None
 
 
 class SequenceRunSummary(StrictModel):
@@ -167,6 +186,7 @@ class SequenceRunSummary(StrictModel):
     wait_until_ms: int | None
     settled_steps: int
     total_steps: int
+    approval_reopened: Literal[True] | None = None
 
     @classmethod
     def fields(cls, run: AutomationSequenceRun) -> dict[str, object]:
@@ -180,6 +200,11 @@ class SequenceRunSummary(StrictModel):
             "wait_until_ms": run.progress.wait_until_ms,
             "settled_steps": run.progress.index,
             "total_steps": len(run.progress.plan.steps),
+            **(
+                {"approval_reopened": True}
+                if run.approval is not None and run.approval.reopened
+                else {}
+            ),
         }
 
 
@@ -192,11 +217,12 @@ class SequenceStepDetail(StrictModel):
 
 
 class SequenceRunDetail(SequenceRunSummary):
-    plan: str = Field(max_length=65_536, description="Canonical JSON of the pinned version 3 plan.")
+    plan: str = Field(max_length=65_536, description="Canonical JSON of the pinned versioned plan.")
     planned: DailyTimeBody | None
     condition_matched: bool | None
     results: tuple[SequenceStepDetail, ...]
     available_tasks: tuple[Identifier, ...]
+    source_task_id: Identifier | None = None
 
 
 class SequenceRunPageDetail(StrictModel):
@@ -268,7 +294,7 @@ def create_automation_sequence_router(
     ) -> ReceiptResponse:
         return _receipt(context(request).automation_sequences.original(action, key))
 
-    @router.get("/{rule_id}", response_model=SequenceViewDetail)
+    @router.get("/{rule_id}", response_model=SequenceViewDetail, response_model_exclude_unset=True)
     def view(
         request: Request, rule_id: Identifier, query: Annotated[_EmptyQuery, Query()]
     ) -> SequenceViewDetail:
@@ -287,6 +313,8 @@ def create_automation_sequence_router(
             if active is None
             else "manual"
             if active.plan.trigger == "manual"
+            else "task.approved"
+            if isinstance(active.plan.trigger, TaskApprovalTrigger)
             else "daily",
             approved_next=None
             if active is None or active.next_time is None
@@ -295,6 +323,11 @@ def create_automation_sequence_router(
             adoption_next=None if value.adoption is None else DailyTimeBody.of(value.adoption),
             may_grant_tasks=value.may_grant_tasks,
             may_admit_manual=value.may_admit_manual,
+            **(
+                {"approval_title": value.approval_title}
+                if isinstance(value.draft.rule.trigger, TaskApprovalTrigger)
+                else {}
+            ),
         )
 
     @router.post(
@@ -312,7 +345,9 @@ def create_automation_sequence_router(
             return _receipt(service.admit(_key(request), body.domain(rule_id)))
         return _receipt(service.configure(_key(request), _CONTROL[action], body.domain(rule_id)))
 
-    @router.get("/{rule_id}/runs", response_model=SequenceRunPageDetail)
+    @router.get(
+        "/{rule_id}/runs", response_model=SequenceRunPageDetail, response_model_exclude_unset=True
+    )
     def history(
         request: Request, rule_id: Identifier, query: Annotated[PageQuery, Query()]
     ) -> SequenceRunPageDetail:
@@ -325,7 +360,9 @@ def create_automation_sequence_router(
             next_cursor=page.next_cursor,
         )
 
-    @router.get("/runs/{run_id}", response_model=SequenceRunDetail)
+    @router.get(
+        "/runs/{run_id}", response_model=SequenceRunDetail, response_model_exclude_unset=True
+    )
     def run(
         request: Request, run_id: Identifier, query: Annotated[_EmptyQuery, Query()]
     ) -> SequenceRunDetail:
@@ -336,9 +373,12 @@ def create_automation_sequence_router(
                 **SequenceRunSummary.fields(value),
                 "plan": value.progress.plan.document().encoded,
                 "planned": None if value.planned is None else DailyTimeBody.of(value.planned),
-                "condition_matched": value.progress.condition_matched,
+                "condition_matched": None
+                if value.approval is not None and value.approval.reopened
+                else value.progress.condition_matched,
                 "results": view.results,
                 "available_tasks": view.available_tasks,
+                **({"source_task_id": view.source_task_id} if value.approval is not None else {}),
             }
         )
 

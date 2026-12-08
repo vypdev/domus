@@ -34,7 +34,7 @@ def test_packaged_named_lists_preserve_legacy_facts_and_reopen(image, version):
     assert run.returncode == 0, run.stdout + run.stderr
     result = json.loads(run.stdout)
     assert result["inputSchema"] == version
-    assert result["outputSchema"] == 42
+    assert result["outputSchema"] == 43
     assert result["oldReceipts"] > 0
     assert result["oldExtras"] == (10 if version == 40 else 0)
     assert result["aggregateAndExactOwnership"] is True

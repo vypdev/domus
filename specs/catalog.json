@@ -1120,7 +1120,8 @@
       "specs": [
         "specs/household-automation.md",
         "specs/automation-scheduled-execution.md",
-        "specs/automation-task-sequences.md"
+        "specs/automation-task-sequences.md",
+        "specs/automation-task-approval-sequences.md"
       ],
       "workflows": [
         ".github/workflows/ci_check.yml"
@@ -1210,6 +1211,9 @@
         "tests/fixtures/sqlite/v35-daily-automation-source.provenance.json",
         "tests/fixtures/sqlite/v35-daily-automation-source.sql",
         "tests/backend/test_scheduled_automation_cancellation.py",
+        "tests/backend/test_task_approval_sequences.py",
+        "tests/backend/test_automation_sequence_http.py",
+        "frontend/tests/automation-sequences.test.ts",
         "tests/backend/test_app_package.py"
       ],
       "documentation": [

@@ -5,9 +5,10 @@ from dataclasses import replace
 
 from test_automation_drafts import read
 from test_automation_preview import CONTEXT, USER
+from test_task_http import checked, create
 from test_task_runtime import api as api
 
-from domus.domain.identity import Permission, PermissionRule
+from domus.domain.identity import Member, MemberStatus, Permission, PermissionRule, Role
 
 BASE = "/api/v1/automation/sequences"
 
@@ -74,3 +75,99 @@ def test_sequence_writes_and_bounded_reads_through_the_composed_server(api):
     assert restricted["results"] == [created | {"task_occurrence_id": None}]
     assert post(path + "/stop", "stop", {"revision": detail["revision"]}).status_code == 200
     assert read(api, path).json()["status"] == "cancelled"
+
+
+def test_approval_sequence_authors_and_verifiers_use_both_business_compositions(api):
+    api.user(USER, True)
+    task = create(api, title="Clean filters")["result"]
+    definition, occurrence = task["definition_id"], task["occurrence_id"]
+    with api.store.write() as unit:
+        unit.members.save(
+            Member("restricted", "home", "b" * 32, Role.RESTRICTED, MemberStatus.ACTIVE, 1),
+            0,
+        )
+    definitions = api.client.get("/api/v1/tasks/definitions").json()["items"]
+    assert definitions[0]["definition_id"] == definition
+    plan = {
+        "version": 4,
+        "trigger": {"kind": "task.approved", "definition_id": definition},
+        "condition": None,
+        "steps": [{"kind": "task.create", "title": "Check the filters"}],
+    }
+
+    def post(path, key, payload):
+        return api.client.post(path, json=payload, headers=api.headers(key) | CONTEXT)
+
+    assert post(BASE + "/preview", "preview-old-version", plan | {"version": 3}).status_code == 422
+    daily = {"kind": "daily", "time": "07:15"}
+    assert (
+        post(BASE + "/preview", "preview-invalid-daily", plan | {"trigger": daily}).status_code
+        == 422
+    )
+    assert (
+        post(BASE + "/preview", "preview-daily", plan | {"version": 3, "trigger": daily}).json()[
+            "matched"
+        ]
+        is True
+    )
+    assert post(BASE + "/preview", "preview", plan).json()["matched"] is True
+    saved = post(BASE, "save", plan | {"rule_id": None, "expected_revision": "0"})
+    assert saved.status_code == 200, saved.text
+    rule = saved.json()["result"]["rule_id"]
+    route = BASE + "/" + rule
+    assert read(api, route).json()["approval_title"] == "Clean filters"
+    assert (
+        post(
+            route + "/commands/enable",
+            "enable",
+            {"revision": "1", "expected_control_revision": "0"},
+        ).status_code
+        == 200
+    )
+    assert read(api, route).json()["active_trigger"] == "task.approved"
+    source = "/occurrences/" + occurrence
+    done = checked(
+        api,
+        "post",
+        source + "/complete",
+        {"expected_revision": 1, "performer_ids": ["restricted"], "performed_at": 90},
+        "complete",
+    )
+    cycle = done["result"]["cycle"]
+    assert cycle["verification"] == "pending"
+    worker = api.runtime.automation_worker
+    worker._tick(lambda: True)
+    assert read(api, route + "/runs").json()["runs"] == []
+    checked(
+        api,
+        "post",
+        source + "/verify",
+        {"expected_revision": 2, "cycle_id": cycle["cycle_id"], "decision": "approved"},
+        "approve",
+    )
+    checked(
+        api,
+        "post",
+        source + "/reopen",
+        {"expected_revision": 3, "cycle_id": cycle["cycle_id"], "reason": "Repeat"},
+        "reopen",
+    )
+    worker._tick(lambda: True)
+    (run,) = read(api, route + "/runs").json()["runs"]
+    assert run["approval_reopened"] is True and run["status"] == "no_action"
+    path = BASE + "/runs/" + run["run_id"]
+    details = read(api, path).json()
+    assert details["source_task_id"] == occurrence and details["results"] == []
+    assert json.loads(details["plan"]) == plan
+    with api.store.write() as unit:
+        author = unit.members.by_user("home", USER)
+        unit.members.save(
+            replace(
+                author,
+                revision=author.revision + 1,
+                exceptions=(PermissionRule(Permission.TASKS_READ, False),),
+            ),
+            author.revision,
+        )
+    assert read(api, path).json()["source_task_id"] is None
+    assert read(api, route).json()["approval_title"] is None

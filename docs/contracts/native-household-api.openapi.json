@@ -9570,7 +9570,7 @@
         "additionalProperties": false,
         "properties": {
           "plan": {
-            "description": "Canonical JSON of the flat version 3 plan.",
+            "description": "Canonical JSON of the versioned plan.",
             "maxLength": 65536,
             "title": "Plan",
             "type": "string"
@@ -9700,7 +9700,8 @@
             "discriminator": {
               "mapping": {
                 "daily": "#/components/schemas/DailyTriggerBody",
-                "manual": "#/components/schemas/ManualTriggerBody"
+                "manual": "#/components/schemas/ManualTriggerBody",
+                "task.approved": "#/components/schemas/TaskApprovalTriggerBody"
               },
               "propertyName": "kind"
             },
@@ -9710,12 +9711,18 @@
               },
               {
                 "$ref": "#/components/schemas/DailyTriggerBody"
+              },
+              {
+                "$ref": "#/components/schemas/TaskApprovalTriggerBody"
               }
             ],
             "title": "Trigger"
           },
           "version": {
-            "const": 3,
+            "enum": [
+              3,
+              4
+            ],
             "title": "Version",
             "type": "integer"
           }
@@ -9749,6 +9756,18 @@
             "title": "Admitted At",
             "type": "integer"
           },
+          "approval_reopened": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Reopened"
+          },
           "available_tasks": {
             "items": {
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
@@ -9769,7 +9788,7 @@
             "title": "Condition Matched"
           },
           "plan": {
-            "description": "Canonical JSON of the pinned version 3 plan.",
+            "description": "Canonical JSON of the pinned versioned plan.",
             "maxLength": 65536,
             "title": "Plan",
             "type": "string"
@@ -9810,6 +9829,18 @@
           "settled_steps": {
             "title": "Settled Steps",
             "type": "integer"
+          },
+          "source_task_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Task Id"
           },
           "status": {
             "$ref": "#/components/schemas/SequenceStatus"
@@ -9884,6 +9915,18 @@
           "admitted_at": {
             "title": "Admitted At",
             "type": "integer"
+          },
+          "approval_reopened": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Reopened"
           },
           "revision": {
             "$ref": "#/components/schemas/RevisionText"
@@ -9979,7 +10022,8 @@
             "discriminator": {
               "mapping": {
                 "daily": "#/components/schemas/DailyTriggerBody",
-                "manual": "#/components/schemas/ManualTriggerBody"
+                "manual": "#/components/schemas/ManualTriggerBody",
+                "task.approved": "#/components/schemas/TaskApprovalTriggerBody"
               },
               "propertyName": "kind"
             },
@@ -9989,12 +10033,18 @@
               },
               {
                 "$ref": "#/components/schemas/DailyTriggerBody"
+              },
+              {
+                "$ref": "#/components/schemas/TaskApprovalTriggerBody"
               }
             ],
             "title": "Trigger"
           },
           "version": {
-            "const": 3,
+            "enum": [
+              3,
+              4
+            ],
             "title": "Version",
             "type": "integer"
           }
@@ -10106,7 +10156,8 @@
               {
                 "enum": [
                   "manual",
-                  "daily"
+                  "daily",
+                  "task.approved"
                 ],
                 "type": "string"
               },
@@ -10125,6 +10176,17 @@
                 "type": "null"
               }
             ]
+          },
+          "approval_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Title"
           },
           "approved_next": {
             "anyOf": [
@@ -10830,6 +10892,27 @@
         ],
         "title": "SuccessorVisibility",
         "type": "string"
+      },
+      "TaskApprovalTriggerBody": {
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "task.approved",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "definition_id"
+        ],
+        "title": "TaskApprovalTriggerBody",
+        "type": "object"
       },
       "TaskCategory": {
         "properties": {
