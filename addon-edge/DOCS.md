@@ -3,7 +3,7 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
-Edge.132 adds Shopping request steps to automation sequences and uses schema 44.
+Edge.133 includes Shopping request steps to automation sequences and uses schema 44.
 Stop Edge.131 and keep its matching schema-43 cold backup before upgrading.
 Restore that backup with Edge.131 if you must roll back. See the
 [automation user guide](../docs/user-guide.md#task-sequences) for selecting a product,

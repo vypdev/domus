@@ -3,7 +3,7 @@
 Development preview of Domus installed as a Home Assistant app. Open it through
 HA's Open Web UI using your existing Home Assistant session.
 
-Edge.132 lets automation sequences request an exact quantity of an existing
+Edge.133 lets automation sequences request an exact quantity of an existing
 Pantry product in a named Shopping list. The update uses schema 44.
 
 Edge.131 can start a sequence after approval of a selected task and shows skipped

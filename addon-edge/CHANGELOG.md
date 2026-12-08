@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.133
+
+- Preserve a sequence draft when its Shopping choices cannot be loaded with current access.
+
 ## 0.0.0-edge.132
 
 - Request an exact quantity of a Pantry product in a named Shopping list from a sequence.
