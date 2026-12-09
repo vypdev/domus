@@ -35,6 +35,8 @@ from domus.domain.task_values import TaskContent
 from domus.infrastructure.sqlite import SQLiteDatabase, SQLiteOutbox
 from domus.infrastructure.sqlite_snapshots import _verify_database
 
+WRITER_WAIT_SECONDS = 5.0
+
 
 def enabled(tmp_path):
     service, store, actor, clock = setup(tmp_path)
@@ -143,7 +145,13 @@ def test_queued_work_survives_a_real_database_reopen_without_becoming_startup_su
 def test_concurrent_workers_admit_and_execute_one_trigger_once(tmp_path):
     _, engine, store, _, clock, schedule = enabled(tmp_path)
     clock.now.return_value = schedule.next_time.instant_ms
-    other = replace(engine, transactions=SQLiteDatabase(store.path, store.installation))
+    store.busy_timeout = WRITER_WAIT_SECONDS
+    other = replace(
+        engine,
+        transactions=SQLiteDatabase(
+            store.path, store.installation, busy_timeout=WRITER_WAIT_SECONDS
+        ),
+    )
     with ThreadPoolExecutor(max_workers=2) as pool:
         steps = list(pool.map(lambda worker: worker.admit("daily"), (engine, other)))
     assert sorted(step.status for step in steps) == ["admitted", "future"]
@@ -173,7 +181,7 @@ def competing_writers(monkeypatch, leader, follower, first, second):
 
     with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as pool:
         # Give the contending writer longer than the test's event deadlines.
-        patch.setattr(follower, "busy_timeout", 5.0)
+        patch.setattr(follower, "busy_timeout", WRITER_WAIT_SECONDS)
         patch.setattr(SQLiteDatabase, "write", gated)
         leading = pool.submit(first)
         assert entered.wait(3)
@@ -308,6 +316,7 @@ def test_admission_receipt_failure_rolls_back_the_queue_and_cursor_together(tmp_
 
 def test_disable_serializes_with_the_atomic_task_effect_and_retains_actual_outcome(tmp_path):
     service, engine, store, _, clock, schedule = enabled(tmp_path)
+    store.busy_timeout = WRITER_WAIT_SECONDS
     step = due(engine, clock, schedule)
     with store.read() as unit:
         current = unit.scheduled_automations.schedule("home", "daily")
