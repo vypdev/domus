@@ -65,8 +65,8 @@ def test_image_requires_supervisor_configuration_and_never_falls_back_to_an_admi
     assert "Traceback" not in result.stderr
 
 
-def ready(name: str, *, standalone: bool = False) -> None:
-    deadline = time.monotonic() + 20
+def ready(name: str, *, standalone: bool = False, startup_timeout: float = 20) -> None:
+    deadline = time.monotonic() + startup_timeout
     while True:
         result = docker(
             "exec",
@@ -84,10 +84,17 @@ def ready(name: str, *, standalone: bool = False) -> None:
                 else "urllib.request.urlopen('http://127.0.0.1:8099/health', timeout=2)"
             ),
         )
-        if result.returncode == 0 or time.monotonic() >= deadline:
-            break
+        if result.returncode == 0:
+            return
+        if time.monotonic() >= deadline:
+            state = docker("inspect", "--format", "{{json .State}}", name)
+            logs = docker("logs", "--tail", "30", name)
+            pytest.fail(
+                f"{name} did not become ready in {startup_timeout:g} seconds\n"
+                f"{result.stderr}\nContainer state: {state.stdout or state.stderr}\n"
+                f"Container logs:\n{logs.stdout}{logs.stderr}"
+            )
         time.sleep(0.1)
-    assert result.returncode == 0, result.stderr
 
 
 def stopped(name: str) -> None:

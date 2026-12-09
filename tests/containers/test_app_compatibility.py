@@ -340,7 +340,8 @@ def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot
             image,
         )
         assert result.returncode == 0, result.stderr
-        ready(new)
+        # Replaying legacy migrations under emulation can outlast a normal startup.
+        ready(new, startup_timeout=60)
         replay = docker(
             "exec",
             "--user",
@@ -407,7 +408,7 @@ def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot
         )
         assert active["state"] == "active"
         assert docker("start", new).returncode == 0
-        ready(new)
+        ready(new, startup_timeout=60)
         replay = docker(
             "exec",
             "--user",
