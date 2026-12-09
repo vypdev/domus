@@ -156,6 +156,7 @@ const EN = {
   emptyShoppingList: 'There are no shopping needs on this page.', moreShoppingList: 'Show more shopping items',
   showSources: 'Show shopping sources', emptySources: 'There are no current sources for this product.',
   moreSources: 'Show more sources', pantrySource: 'Pantry', taskSource: 'Tasks', manualSource: 'Manual extras',
+  additionalRequests: 'Additional requests', automatedRequest: 'Automation request', clearAutomatedRequest: 'Clear request',
   extraItem: 'Item to add as an extra', extraName: 'Extra item name', extraQuantity: 'Extra quantity',
   extraNoteOptional: 'Note (optional)', extraNoteHelp: 'Up to 1,000 characters. Line breaks and tabs are kept.',
   extraPriority: 'Priority', requestNote: 'Note', priorityLow: 'Low', priorityNormal: 'Normal',
@@ -234,6 +235,8 @@ const EN = {
 } as const;
 
 const ES: Record<keyof typeof EN, string> = {
+  additionalRequests: 'Solicitudes adicionales', automatedRequest: 'Solicitud de automatización',
+  clearAutomatedRequest: 'Retirar solicitud',
   barcodeTitle: 'Buscar producto por código de barras',
   barcodeNumber: 'Dígitos bajo el código de barras',
   barcodeHelp: 'Introduce 8, 12, 13 o 14 dígitos. Por ejemplo, 036000291452. Conserva los ceros iniciales.',

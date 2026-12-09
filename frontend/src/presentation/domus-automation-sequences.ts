@@ -18,8 +18,11 @@ import {selectState} from '@vypdev/ha-ui/select-contracts';
 import type {DraftCondition} from '../application/automation-drafts';
 import type {ReviewedDailyTime} from '../application/automation-daily';
 import {sequenceControlBody} from '../application/automation-sequences';
-import type {SequenceAction, SequenceDraft, SequenceIntent, SequencePlan, SequenceRule, SequenceRunDetail, SequenceView} from '../application/automation-sequences';
+import type {SequenceAction, SequenceDraft, SequenceIntent, SequencePlan, SequenceRule, SequenceRunDetail, SequenceStep, SequenceView} from '../application/automation-sequences';
+import {intakeQuantity} from '../domain/inventory';
+import type {BaseUnit} from '../domain/inventory';
 import {taskText} from '../domain/tasks';
+import {inventoryMessage, inventoryUnitMessage} from './inventory-messages';
 import type {Language} from './messages';
 import {formatUtcOffset} from './utc-offset';
 
@@ -27,6 +30,15 @@ const COPY = {
   en: {
     name: 'Automation sequences', addTask: 'Add task', addWait: 'Add wait', new: 'New sequence',
     duration: 'Wait in seconds', title: 'Task title', movesUp: 'Move up', movesDown: 'Move down', remove: 'Remove',
+    addShopping: 'Add Shopping request', shoppingProduct: 'Pantry product', shoppingList: 'Destination shopping list',
+    shoppingQuantity: 'Quantity to request', shoppingOptions: 'Load products and lists', moreProducts: 'More products',
+    moreLists: 'More shopping lists', shoppingRequest: 'Shopping request', shoppingOpen: 'Open request in Shopping',
+    shoppingSequence: 'Shopping sequence', shoppingNoProducts: 'Add a Pantry product before configuring this step.',
+    shoppingUnavailable: 'The request is no longer available in Shopping.',
+    shoppingBlocked: 'Review the Shopping permission, product and destination list before starting a new run.',
+    shoppingGrant: 'This household rule can request the products shown in the saved plan.',
+    shoppingPermission: 'You need permission to add Shopping requests for this revision.',
+    shoppingInvalid: 'Choose a product and list, then enter a positive quantity in the shown unit.',
     trigger: 'Trigger', manual: 'Manual', daily: 'Daily', dailyTime: 'Daily time (HH:MM)',
     approval: 'When a task is approved', source: 'Task to watch', loadSources: 'Load tasks', moreSources: 'More tasks',
     noSources: 'No task definitions are available.', sourceUnavailable: 'The task is unavailable with current access.',
@@ -59,6 +71,7 @@ const COPY = {
     recover: 'Check original request', resend: 'Retry the original request', busy: 'Checking sequences…',
     accessDenied: 'Your current permissions do not allow access to these sequences.',
     unavailable: 'Could not load the requested sequence information. Try again.',
+    shoppingOptionsDenied: 'Could not access products and shopping lists. Check your access and try again.',
     uncertain: 'The request result is unknown. Check the original request before making another change.',
     missing: 'The original request was not found. You can resend it with the same details.',
     conflict: 'The state changed. Review the current revision before retrying.',
@@ -78,6 +91,15 @@ const COPY = {
   es: {
     name: 'Secuencias de automatización', addTask: 'Añadir tarea', addWait: 'Añadir espera', new: 'Nueva secuencia',
     duration: 'Espera en segundos', title: 'Título de la tarea', movesUp: 'Subir', movesDown: 'Bajar', remove: 'Quitar',
+    addShopping: 'Añadir solicitud de compra', shoppingProduct: 'Producto de la despensa', shoppingList: 'Lista de compra de destino',
+    shoppingQuantity: 'Cantidad solicitada', shoppingOptions: 'Cargar productos y listas', moreProducts: 'Más productos',
+    moreLists: 'Más listas de compra', shoppingRequest: 'Solicitud de compra', shoppingOpen: 'Abrir solicitud en Compras',
+    shoppingSequence: 'Secuencia de compra', shoppingNoProducts: 'Añade un producto a la despensa para configurar este paso.',
+    shoppingUnavailable: 'La solicitud ya no está disponible en Compras.',
+    shoppingBlocked: 'Revisa el permiso de Compras, el producto y la lista de destino antes de iniciar otra ejecución.',
+    shoppingGrant: 'Esta regla del hogar puede solicitar los productos que se muestran en el plan guardado.',
+    shoppingPermission: 'Necesitas permiso para añadir solicitudes de compra en esta revisión.',
+    shoppingInvalid: 'Elige un producto y una lista e introduce una cantidad positiva en la unidad indicada.',
     trigger: 'Activador', manual: 'Manual', daily: 'Diario', dailyTime: 'Hora diaria (HH:MM)',
     approval: 'Cuando se aprueba una tarea', source: 'Tarea que activa la secuencia', loadSources: 'Cargar tareas', moreSources: 'Más tareas',
     noSources: 'No hay definiciones de tareas disponibles.', sourceUnavailable: 'La tarea no está disponible con tu acceso actual.',
@@ -110,6 +132,7 @@ const COPY = {
     recover: 'Consultar solicitud original', resend: 'Reenviar la solicitud original', busy: 'Consultando secuencias…',
     accessDenied: 'Tus permisos actuales no permiten acceder a estas secuencias.',
     unavailable: 'No se pudo cargar la información de la secuencia. Vuelve a intentarlo.',
+    shoppingOptionsDenied: 'No se pudo acceder a los productos y las listas de compra. Comprueba tu acceso y vuelve a intentarlo.',
     uncertain: 'No se conoce el resultado. Consulta la solicitud original antes de hacer otro cambio.',
     missing: 'No se encontró la solicitud original. Puedes reenviarla con los mismos datos.',
     conflict: 'El estado cambió. Revisa la revisión actual antes de reintentar.',
@@ -128,7 +151,9 @@ const COPY = {
   },
 } as const;
 type Copy = keyof typeof COPY.en;
-type Edit = Readonly<{kind: 'task.create' | 'wait'; value: string}>;
+type ShoppingEdit = Readonly<{kind: 'shopping.add-extra'; productId: string; listId: string;
+  unit: BaseUnit | null; quantity: string}>;
+type Edit = Readonly<{kind: 'task.create' | 'wait'; value: string}> | ShoppingEdit;
 type Write = Extract<SequenceIntent, {type: 'write'}>;
 type ReplaceCondition = (value: DraftCondition, sameMeaning?: boolean) => void;
 const MAX_PLAN_NODES = 64;
@@ -190,7 +215,7 @@ export class DomusAutomationSequences extends LitElement {
   private invalid = false;
   private previewCurrent = false;
   private confirmation: Readonly<{intent: Write; description: Copy; timing: ReviewedDailyTime | null;
-    approvalTitle: string | null}> | null = null;
+    approvalTitle: string | null; shopping: readonly string[]}> | null = null;
 
   constructor() {super(); this.view = null; this.language = 'en';}
 
@@ -206,8 +231,10 @@ export class DomusAutomationSequences extends LitElement {
   private reset(rule: SequenceRule | null = null): void {
     const plan = rule?.plan;
     this.draft = rule?.draft ?? null;
-    this.edits = plan?.steps.map(step => ({kind: step.kind, value: step.kind === 'wait'
-      ? String(step.seconds) : step.title})) ?? [{kind: 'task.create', value: ''}];
+    this.edits = plan?.steps.map(step => step.kind === 'shopping.add-extra'
+      ? {kind: step.kind, productId: step.product_id, listId: step.list_id, unit: step.base_unit, quantity: step.quantity}
+      : {kind: step.kind, value: step.kind === 'wait' ? String(step.seconds) : step.title})
+      ?? [{kind: 'task.create', value: ''}];
     this.trigger = plan?.trigger.kind ?? 'manual';
     this.time = plan?.trigger.kind === 'daily' ? plan.trigger.time : '08:00';
     this.definitionId = plan?.trigger.kind === 'task.approved' ? plan.trigger.definition_id : '';
@@ -241,29 +268,91 @@ export class DomusAutomationSequences extends LitElement {
     this.focusControl(rows.length ? 'step-' + Math.min(position ?? index, rows.length - 1) : 'add-task');
   }
   private add(kind: Edit['kind']): void {
-    this.edits = [...this.edits, {kind, value: kind === 'wait' ? '0' : ''}];
+    const step: Edit = kind === 'shopping.add-extra'
+      ? {kind, productId: '', listId: '', unit: null, quantity: ''}
+      : {kind, value: kind === 'wait' ? '0' : ''};
+    this.edits = [...this.edits, step];
+    this.previewCurrent = false;
+    if (kind === 'shopping.add-extra' && (!this.view?.shoppingProducts || !this.view.shoppingLists))
+      this.intent({type: 'shopping-options'});
     this.requestUpdate(); this.focusControl('step-' + (this.edits.length - 1));
   }
   private get stepLimit(): number {
     const conditionNodes = isEmptyCondition(this.conditionDraft) ? 0 : conditionSize(this.conditionDraft);
     return MAX_PLAN_NODES - 1 - conditionNodes;
   }
+  private shoppingStep(step: ShoppingEdit, index: number, blocked: boolean) {
+    const products = this.view?.shoppingProducts?.items ?? [];
+    const lists = this.view?.shoppingLists?.items ?? [];
+    const productOptions = products.map(product => ({value: product.id, label: product.name}));
+    const listOptions = lists.map(list => ({value: list.id, label: list.label}));
+    if (step.productId && !productOptions.some(option => option.value === step.productId))
+      productOptions.unshift({value: step.productId, label: step.productId});
+    if (step.listId && !listOptions.some(option => option.value === step.listId))
+      listOptions.unshift({value: step.listId, label: step.listId});
+    const update = (changes: Partial<ShoppingEdit>) => {
+      this.edits = this.edits.map((item, position) => position === index ? {...step, ...changes} : item);
+      this.previewCurrent = false;
+      this.requestUpdate();
+    };
+    const unit = step.unit === null ? '' : ' · ' + inventoryMessage(step.unit, this.language);
+    return html`<vyp-ha-select id=${'step-' + index} .value=${step.productId || null}
+      .state=${selectState({label: this.copy('shoppingProduct'), options: productOptions, clearable: false})}
+      ?disabled=${blocked || productOptions.length === 0} @ha-select-request=${(event: SelectValueEvent) => {
+        const product = products.find(item => item.id === event.detail.value);
+        if (product) update({productId: product.id, unit: product.unit});
+      }}></vyp-ha-select>
+      <vyp-ha-select id=${'shopping-list-' + index} .value=${step.listId || null}
+        .state=${selectState({label: this.copy('shoppingList'), options: listOptions, clearable: false})}
+        ?disabled=${blocked || listOptions.length === 0} @ha-select-request=${(event: SelectValueEvent) => {
+          const list = lists.find(item => item.id === event.detail.value);
+          if (list) update({listId: list.id});
+        }}></vyp-ha-select>
+      ${this.field('quantity-' + index, this.copy('shoppingQuantity') + unit, step.quantity,
+        quantity => update({quantity}), blocked || step.unit === null, 24)}
+      ${this.view?.shoppingProducts && products.length === 0 && !this.view.shoppingProducts.next
+        ? html`<p role="status">${this.copy('shoppingNoProducts')}</p>` : nothing}
+      <div class="actions">
+        ${this.button('shoppingOptions', () => this.intent({type: 'shopping-options'}), blocked)}
+        ${this.view?.shoppingProducts?.next ? this.button('moreProducts',
+          () => this.intent({type: 'shopping-options', next: 'products'}), blocked) : nothing}
+        ${this.view?.shoppingLists?.next ? this.button('moreLists',
+          () => this.intent({type: 'shopping-options', next: 'lists'}), blocked) : nothing}
+      </div>`;
+  }
+
+  private stepSummary(step: SequenceStep): string {
+    if (step.kind === 'task.create') return step.title;
+    if (step.kind === 'wait') return this.copy('duration') + ' · ' + step.seconds;
+    const product = this.view?.shoppingProducts?.items.find(item => item.id === step.product_id)?.name ?? step.product_id;
+    const list = this.view?.shoppingLists?.items.find(item => item.id === step.list_id)?.label ?? step.list_id;
+    const quantity = this.language === 'es' ? step.quantity.replace('.', ',') : step.quantity;
+    const unit = inventoryMessage(inventoryUnitMessage(step.base_unit, step.quantity), this.language);
+    return [this.copy('shoppingRequest'), product, quantity + ' ' + unit, list].join(' · ');
+  }
   private getPlan(): SequencePlan {
     if (!this.edits.length || this.edits.length > this.stepLimit
         || this.trigger === 'daily' && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(this.time)) throw new Error('invalid_sequence');
     const condition = isEmptyCondition(this.conditionDraft) ? null : normalizeCondition(this.conditionDraft);
-    const steps = this.edits.map(step => {
+    const steps: SequenceStep[] = this.edits.map(step => {
         if (step.kind === 'task.create') return {kind: step.kind, title: taskText(step.value, 160, true)};
+        if (step.kind === 'shopping.add-extra') {
+          const unit = step.unit;
+          const quantity = unit === null ? null : intakeQuantity(step.quantity, unit);
+          if (!step.productId || !step.listId || unit === null || quantity === null) throw new Error('invalid_shopping_step');
+          return {kind: step.kind, product_id: step.productId, list_id: step.listId, base_unit: unit, quantity};
+        }
         const seconds = Number(step.value);
         if (!/^[0-9]+$/u.test(step.value) || !Number.isSafeInteger(seconds) || seconds > 2_592_000)
           throw new Error('invalid_wait');
         return {kind: step.kind, seconds};
       });
+    const shopping = steps.some(step => step.kind === 'shopping.add-extra');
     if (this.trigger === 'task.approved') {
       if (!this.definitionId) throw new Error('invalid_sequence');
-      return {version: 4, trigger: {kind: 'task.approved', definition_id: this.definitionId}, condition, steps};
+      return {version: shopping ? 5 : 4, trigger: {kind: 'task.approved', definition_id: this.definitionId}, condition, steps};
     }
-    return {version: 3, trigger: this.trigger === 'daily' ? {kind: 'daily', time: this.time} : {kind: 'manual'},
+    return {version: shopping ? 5 : 3, trigger: this.trigger === 'daily' ? {kind: 'daily', time: this.time} : {kind: 'manual'},
       condition, steps};
   }
   private submit(preview: boolean): void {
@@ -353,8 +442,7 @@ export class DomusAutomationSequences extends LitElement {
       <p>${this.copy('reviewConflict')}</p>
       <p>${plan.trigger.kind === 'daily' ? this.copy('daily') + ' · ' + plan.trigger.time : this.copy('manual')}</p>
       ${plan.condition === null ? html`<p>${this.copy('noCondition')}</p>` : this.conditionSummary(plan.condition)}
-      <ol>${plan.steps.map((step, index) => html`<li>${index + 1}. ${step.kind === 'wait'
-        ? this.copy('duration') + ' · ' + step.seconds : step.title}</li>`)}</ol>
+      <ol>${plan.steps.map((step, index) => html`<li>${index + 1}. ${this.stepSummary(step)}</li>`)}</ol>
       ${this.button('keepEdits', () => {
         this.draft = rule.draft;
         this.requestUpdate();
@@ -385,10 +473,12 @@ export class DomusAutomationSequences extends LitElement {
           this.focusControl('stock-product');
         })}
       <ol>${this.edits.map((step, index) => {
-        const label = (index + 1) + '. ' + this.copy(step.kind === 'wait' ? 'duration' : 'title');
-        return html`<li>${this.field('step-' + index, label, step.value, value => {
-          this.edits = this.edits.map((item, position) => position === index ? {...item, value} : item);
-        }, blocked, step.kind === 'wait' ? 7 : 320)}
+        const label = (index + 1) + '. ' + this.copy(step.kind === 'wait' ? 'duration'
+          : step.kind === 'shopping.add-extra' ? 'shoppingRequest' : 'title');
+        return html`<li>${step.kind === 'shopping.add-extra' ? this.shoppingStep(step, index, blocked)
+          : this.field('step-' + index, label, step.value, value => {
+            this.edits = this.edits.map((item, position) => position === index ? {...step, value} : item);
+          }, blocked, step.kind === 'wait' ? 7 : 320)}
         <div class="actions">
           ${this.button('movesUp', () => this.change(index, index - 1), blocked || index === 0, this.copy('movesUp') + ' · ' + label)}
           ${this.button('movesDown', () => this.change(index, index + 1), blocked || index === this.edits.length - 1, this.copy('movesDown') + ' · ' + label)}
@@ -398,10 +488,13 @@ export class DomusAutomationSequences extends LitElement {
       <div class="actions">
         ${this.button('addTask', () => this.add('task.create'), blocked || full || this.edits.filter(step => step.kind === 'task.create').length >= 32, this.copy('addTask'), 'add-task')}
         ${this.button('addWait', () => this.add('wait'), blocked || full)}
+        ${this.button('addShopping', () => this.add('shopping.add-extra'), blocked || full)}
         ${this.button('preview', () => this.submit(true), !canPreview || this.trigger === 'task.approved' && (!this.definitionId || this.view?.sources === null))}
         ${this.button('save', () => this.submit(false), blocked || conflicted || this.trigger === 'task.approved' && (!this.definitionId || this.view?.sources === null), this.copy('save'), 'save-sequence')}
       </div>
       ${this.invalid ? html`<p role="alert">${this.copy('invalid')}</p>` : nothing}
+      ${this.invalid && this.edits.some(step => step.kind === 'shopping.add-extra')
+        ? html`<p>${this.copy('shoppingInvalid')}</p>` : nothing}
     </div>`;
   }
   private approvalSource(blocked: boolean) {
@@ -439,8 +532,8 @@ export class DomusAutomationSequences extends LitElement {
     return resolution === 'gap_first_valid' ? `${timing} · ${this.copy(resolution)} · ${policy}` : `${timing} · ${policy}`;
   }
   private confirm(intent: Write, description: Copy, timing: ReviewedDailyTime | null = null,
-    approvalTitle: string | null = null): void {
-    this.confirmation = {intent, description, timing, approvalTitle}; this.requestUpdate();
+    approvalTitle: string | null = null, shopping: readonly string[] = []): void {
+    this.confirmation = {intent, description, timing, approvalTitle, shopping}; this.requestUpdate();
   }
   private ruleDetails(view: SequenceView, blocked: boolean) {
     const rule = view.rule;
@@ -451,23 +544,28 @@ export class DomusAutomationSequences extends LitElement {
     const approvalTitle = view.sources === null ? null : rule.approvalTitle ?? null;
     const manual = enabled && rule.active === 'manual';
     const createsTasks = rule.plan.steps.some(step => step.kind === 'task.create');
+    const shopping = rule.plan.steps.filter(step => step.kind === 'shopping.add-extra');
+    const shoppingDenied = shopping.length > 0 && !rule.mayGrantShopping;
     const changedTiming = rule.approved !== null && rule.adoption !== null
       && (rule.approved.policy.zone !== rule.adoption.policy.zone || rule.approved.policy.repeatedTime !== rule.adoption.policy.repeatedTime
         || rule.approved.policy.dataIdentity !== rule.adoption.policy.dataIdentity);
     return html`<p>${this.copy('latest')} ${rule.draft.revision}${enabled ? html` · ${this.copy('enabled')} ${rule.control?.ruleRevision}` : nothing}</p>
-      ${rule.plan.version === 4 ? html`<p>${approvalTitle ?? this.copy('sourceUnavailable')}</p>` : nothing}
+      ${rule.plan.trigger.kind === 'task.approved' ? html`<p>${approvalTitle ?? this.copy('sourceUnavailable')}</p>` : nothing}
       ${rule.approved ? html`<p>${this.copy('approved')} · ${this.reviewedTiming(rule.approved)}</p>` : nothing}
       ${rule.proposed ? html`<p>${this.copy('proposed')} · ${this.reviewedTiming(rule.proposed)}</p>` : nothing}
       ${changedTiming ? html`<p>${this.copy('adoption')} · ${this.reviewedTiming(rule.adoption)}</p>` : nothing}
       ${rule.plan.trigger.kind === 'daily' && rule.proposed === null || rule.active === 'daily' && rule.adoption === null
         ? html`<p role="status">${this.copy('timingUnavailable')}</p>` : nothing}
       ${manual && !rule.mayAdmitManual ? html`<p>${this.copy('runPermission')}</p>` : nothing}
+      ${shoppingDenied ? html`<p>${this.copy('shoppingPermission')}</p>` : nothing}
+      ${shopping.length ? html`<ul>${shopping.map(step => html`<li>${this.stepSummary(step)}</li>`)}</ul>` : nothing}
       <div class="actions">
-        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : createsTasks ? 'grant' : 'enableWait', rule.proposed, approvalTitle),
+        ${this.button('enable', () => this.confirm(write('enable'), enabled ? 'replace' : createsTasks ? 'grant'
+          : shopping.length ? 'shoppingGrant' : 'enableWait', rule.proposed, approvalTitle, shopping.map(step => this.stepSummary(step))),
           blocked || enabled && rule.control?.ruleRevision === rule.draft.revision
           || rule.plan.trigger.kind === 'daily' && rule.proposed === null
-          || rule.plan.version === 4 && approvalTitle === null
-          || !rule.mayGrantTasks && createsTasks)}
+          || rule.plan.trigger.kind === 'task.approved' && approvalTitle === null
+          || !rule.mayGrantTasks && createsTasks || shoppingDenied)}
         ${enabled ? this.button('disable', () => this.confirm(write('disable'), 'stopHelp'), blocked) : nothing}
         ${manual ? this.button('admit', () => this.intent(write('admit')), blocked || !rule.mayAdmitManual) : nothing}
         ${enabled && changedTiming ? this.button('adopt', () => this.confirm(write('adopt'), 'adoptHelp', rule.adoption), blocked) : nothing}
@@ -479,17 +577,24 @@ export class DomusAutomationSequences extends LitElement {
       body: JSON.stringify({revision: run.revision})}, action === 'stop' ? 'stopHelp' : 'retryHelp');
     const pending = run.status === 'waiting' || run.status === 'running' || run.status === 'queued';
     return html`<p>${this.copy(run.approvalReopened ? 'approvalSkipped' : run.status)}${run.deadline === null ? nothing : html` · ${this.timeAt(run.deadline)}`}</p>
-      ${run.plan.version === 4 ? run.sourceTaskId && view.sources !== null ? this.taskLink(run.sourceTaskId, 'sourceLink')
+      ${run.plan.trigger.kind === 'task.approved' ? run.sourceTaskId && view.sources !== null ? this.taskLink(run.sourceTaskId, 'sourceLink')
         : html`<p>${this.copy('sourceUnavailable')}</p>` : nothing}
       ${!run.approvalReopened && run.matched !== null ? html`<p>${this.copy(run.matched ? 'matched' : 'unmatched')}</p>` : nothing}
       ${run.status === 'cancelled' && run.availableTasks.length ? html`<p>${this.copy('kept')}</p>` : nothing}
+      ${run.status === 'denied' && run.plan.steps[run.settled]?.kind === 'shopping.add-extra'
+        ? html`<p>${this.copy('shoppingBlocked')}</p>` : nothing}
       ${run.approvalReopened ? nothing : html`<ol>${run.plan.steps.map((step, index) => {
         const result = run.results[index];
-        return html`<li><p>${index + 1}. ${step.kind === 'wait'
-          ? this.copy('duration') + ' · ' + step.seconds : step.title}
+        return html`<li><p>${index + 1}. ${this.stepSummary(step)}
           ${result ? html` · ${this.timeAt(result.completedAt)}` : nothing}</p>
           ${result?.taskOperationId ? !result.taskOccurrenceId || !run.availableTasks.includes(result.taskOccurrenceId)
-            ? html`<p>${this.copy('archived')}</p>` : this.taskLink(result.taskOccurrenceId, 'task') : nothing}</li>`;
+            ? html`<p>${this.copy('archived')}</p>` : this.taskLink(result.taskOccurrenceId, 'task') : nothing}
+          ${result?.shopping ? html`<small>${this.copy('operation')} · <code>${result.shopping.operationId}</code></small>
+            ${result.shopping.listId && result.shopping.productId
+              ? html`<a href=${'#shopping/list:' + result.shopping.listId + '/product:' + result.shopping.productId}>
+                  ${this.copy('shoppingOpen')}</a>`
+              : html`<p>${this.copy('shoppingUnavailable')}</p>`}` : nothing}
+          </li>`;
       })}</ol>`}
       <div class="actions">
         ${this.button('refresh', () => this.intent({type: 'run', id: run.id}), view.busy)}
@@ -525,7 +630,8 @@ export class DomusAutomationSequences extends LitElement {
           ${view.pending && view.notice === 'missing' ? this.button('resend', () => this.intent({type: 'resend'}), blocked && (view.busy || view.readOnly)) : nothing}
         </div>
         ${view.drafts ? html`<ol>${view.drafts.items.map(draft => html`<li>${this.button('open',
-          () => this.intent({type: 'open', id: draft.id}), view.busy, this.copy('open') + ' · ' + (draft.title ?? this.copy('allWait')))}</li>`)}</ol>
+          () => this.intent({type: 'open', id: draft.id}), view.busy, this.copy('open') + ' · '
+            + (draft.title ?? this.copy(draft.requestsShopping ? 'shoppingSequence' : 'allWait')))}</li>`)}</ol>
           ${view.drafts.next ? this.button('more', () => this.intent({type: 'more-drafts'}), view.busy) : nothing}` : nothing}
         ${conflict === null ? nothing : this.reviewConflict(view.rule, conflict.revision, blocked)}
         ${view.drafts === null ? nothing : this.edit(blocked, !view.busy, conflict !== null)}
@@ -541,7 +647,8 @@ export class DomusAutomationSequences extends LitElement {
       <vyp-ha-dialog .open=${confirm !== null} .state=${dialogState({title: this.copy('confirm'),
         description: confirm === null ? '' : this.copy(confirm.description)
           + (confirm.timing === null ? '' : ' ' + this.reviewedTiming(confirm.timing))
-          + (confirm.approvalTitle === null ? '' : ' ' + this.copy('approvalHelp') + ' ' + this.copy('source') + ' · ' + confirm.approvalTitle),
+          + (confirm.approvalTitle === null ? '' : ' ' + this.copy('approvalHelp') + ' ' + this.copy('source') + ' · ' + confirm.approvalTitle)
+          + (confirm.shopping.length ? ' ' + confirm.shopping.join('. ') : ''),
         confirmLabel: this.copy('confirm'),
         cancelLabel: this.copy('cancel'), closeLabel: this.copy('cancel')})}
         @ha-dialog-request=${(event: DialogRequestEvent) => {

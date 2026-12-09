@@ -39,7 +39,7 @@ from domus.infrastructure.task_cursor import TaskCursor
 
 
 def exercise(mode, approval):
-    assert SCHEMA_VERSION == 43
+    assert SCHEMA_VERSION == 44
     clock, actor, identifiers = Clock(), Actor(), SecureIdentifiers()
 
     def owned(root):

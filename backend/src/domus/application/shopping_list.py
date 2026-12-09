@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Literal
 
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.ports import Transactions, UnitOfWork
@@ -40,6 +41,12 @@ class ExtraAttribution:
     member_id: str
     author_alias: str | None
     created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class AutomatedExtraAttribution:
+    created_at: str
+    kind: Literal["automation"] = "automation"
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,7 +191,7 @@ class ShoppingSourceView:
     stock: str
     incoming: str
     to_buy: str
-    attribution: ExtraAttribution | None
+    attribution: ExtraAttribution | AutomatedExtraAttribution | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,7 +201,8 @@ class ShoppingSourcesView:
     next_cursor: str | None
 
 
-def _attribution(unit: UnitOfWork, home: str, extra: ShoppingExtra) -> ExtraAttribution:
+def _member_attribution(unit: UnitOfWork, home: str, extra: ShoppingExtra) -> ExtraAttribution:
+    assert extra.member_id is not None
     author = unit.presentations.get(home, extra.member_id)
     assert author is not None
     return ExtraAttribution(extra.member_id, author.alias, str(extra.created_at))
@@ -211,7 +219,7 @@ def free_extra(unit: UnitOfWork, home: str, extra: ShoppingExtra) -> ShoppingLis
         "0",
         amount,
         amount,
-        _attribution(unit, home, extra),
+        _member_attribution(unit, home, extra),
     )
 
 
@@ -238,6 +246,14 @@ class ShoppingProjection:
         )
 
     def view(self, unit: UnitOfWork, home: str, source: ShoppingNeed) -> ShoppingSourceView:
+        attribution: ExtraAttribution | AutomatedExtraAttribution | None = None
+        if source.kind is NeedKind.EXTRA:
+            extra = self.extras[source.origin_id]
+            attribution = (
+                _member_attribution(unit, home, extra)
+                if extra.automation is None
+                else AutomatedExtraAttribution(str(extra.created_at))
+            )
         return ShoppingSourceView(
             source.source_id,
             source.kind,
@@ -249,9 +265,7 @@ class ShoppingProjection:
             stock_quantity(source.stock),
             stock_quantity(source.incoming),
             stock_quantity(source.to_buy),
-            _attribution(unit, home, self.extras[source.origin_id])
-            if source.kind is NeedKind.EXTRA
-            else None,
+            attribution,
         )
 
 

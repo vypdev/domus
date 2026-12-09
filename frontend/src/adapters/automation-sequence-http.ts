@@ -4,6 +4,7 @@ import type {SequenceDraft, SequencePlan, SequenceRequest, SequenceResult, Seque
   SequenceRun, SequenceRunDetail, SequenceServer, SequenceStep, SequenceWrite} from '../application/automation-sequences';
 import type {DraftScope} from '../application/automation-drafts';
 import {revisionValue} from '../domain/administration';
+import {BASE_UNITS, intakeQuantity} from '../domain/inventory';
 import {taskText} from '../domain/tasks';
 import {draftCondition} from './automation-condition-values';
 import {dailyTime} from './automation-daily-values';
@@ -18,43 +19,58 @@ const PAGE = 25;
 
 export function sequencePlan(value: unknown): SequencePlan {
   const row = fields(value, ['version', 'trigger', 'condition', 'steps'], []);
-  check((row.version === 3 || row.version === 4) && Array.isArray(row.steps) && row.steps.length > 0 && row.steps.length <= 63);
+  check((row.version === 3 || row.version === 4 || row.version === 5)
+    && Array.isArray(row.steps) && row.steps.length > 0 && row.steps.length <= 63);
   const steps: SequenceStep[] = row.steps.map(value => {
-    const step = fields(value, ['kind'], ['title', 'seconds']);
-    const kind = choice(step.kind, ['task.create', 'wait'] as const);
+    const step = fields(value, ['kind'], ['title', 'seconds', 'product_id', 'list_id', 'base_unit', 'quantity']);
+    const kind = choice(step.kind, ['task.create', 'wait', 'shopping.add-extra'] as const);
     if (kind === 'task.create') return {kind, title: taskText(fields(step, ['kind', 'title'], []).title, 160, true)};
+    if (kind === 'shopping.add-extra') {
+      const request = fields(step, ['kind', 'product_id', 'list_id', 'base_unit', 'quantity'], []);
+      const base = choice(request.base_unit, BASE_UNITS);
+      const quantity = text(request.quantity, 19);
+      check(intakeQuantity(quantity, base) === quantity);
+      return {kind, product_id: identifier(request.product_id), list_id: identifier(request.list_id),
+        base_unit: base, quantity};
+    }
     const seconds = fields(step, ['kind', 'seconds'], []).seconds;
     check(typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= 0 && seconds <= 2_592_000);
     return {kind, seconds};
   });
-  check(steps.filter(step => step.kind === 'task.create').length <= 32);
+  check(steps.filter(step => step.kind === 'task.create').length <= 32
+    && steps.some(step => step.kind === 'shopping.add-extra') === (row.version === 5));
   const condition = draftCondition(row.condition, steps.length + 1);
-  if (row.version === 4) {
+  const selected = fields(row.trigger, ['kind'], ['time', 'definition_id']);
+  if (selected.kind === 'task.approved') {
     const trigger = fields(row.trigger, ['kind', 'definition_id'], []);
-    check(trigger.kind === 'task.approved');
-    return {version: 4, trigger: {kind: trigger.kind, definition_id: identifier(trigger.definition_id)}, condition, steps};
+    check(row.version === 4 || row.version === 5);
+    return {version: row.version, trigger: {kind: 'task.approved', definition_id: identifier(trigger.definition_id)},
+      condition, steps};
   }
+  check(row.version === 3 || row.version === 5);
   const trigger = fields(row.trigger, ['kind'], ['time']);
   const kind = choice(trigger.kind, ['manual', 'daily'] as const);
   check(kind === 'manual' ? !Object.hasOwn(trigger, 'time') : isDailyTime(trigger.time));
-  return {version: 3, trigger: kind === 'daily' ? {kind, time: text(trigger.time, 5)} : {kind}, condition, steps};
+  return {version: row.version, trigger: kind === 'daily' ? {kind, time: text(trigger.time, 5)} : {kind}, condition, steps};
 }
 
 function draft(value: unknown): SequenceDraft {
-  const row = fields(value, ['rule_id', 'revision', 'title', 'steps'], ['plan']);
+  const row = fields(value, ['rule_id', 'revision', 'title', 'steps'], ['plan', 'requests_shopping']);
   const steps = integer(row.steps, 1);
-  check(steps <= 63);
+  check(steps <= 63 && (row.requests_shopping === undefined || row.requests_shopping === true));
   return {id: identifier(row.rule_id), revision: revisionValue(row.revision),
-    title: row.title === null ? null : taskText(row.title, 160, true), stepCount: steps};
+    title: row.title === null ? null : taskText(row.title, 160, true), stepCount: steps,
+    ...row.requests_shopping === true ? {requestsShopping: true} : {}};
 }
 
 function rule(value: unknown, id: string): SequenceRule {
   const row = fields(value, ['draft', 'control', 'active_trigger', 'approved_next', 'proposed_next',
-    'adoption_next', 'may_grant_tasks', 'may_admit_manual'], ['approval_title']);
+    'adoption_next', 'may_grant_tasks', 'may_admit_manual'], ['approval_title', 'may_grant_shopping']);
   const saved = draft(row.draft);
   check(saved.id === id);
-  const plan = sequencePlan(wireJSON(text(fields(row.draft, ['rule_id', 'revision', 'title', 'steps', 'plan'], []).plan, 65_536)));
-  check(plan.steps.length === saved.stepCount);
+  const plan = sequencePlan(wireJSON(text(fields(row.draft, ['rule_id', 'revision', 'title', 'steps', 'plan'],
+    ['requests_shopping']).plan, 65_536)));
+  check(plan.steps.length === saved.stepCount && (saved.requestsShopping === true) === (plan.version === 5));
   const active = row.active_trigger === null ? null : choice(row.active_trigger, ['manual', 'daily', 'task.approved'] as const);
   const next = row.approved_next === null ? null : dailyTime(row.approved_next);
   const proposed = row.proposed_next === null ? null : dailyTime(row.proposed_next);
@@ -65,7 +81,9 @@ function rule(value: unknown, id: string): SequenceRule {
   check((active !== null) === (control?.enabled === true));
   return {draft: saved, plan, active, approved: next, proposed, adoption, mayGrantTasks: boolean(row.may_grant_tasks),
     mayAdmitManual: boolean(row.may_admit_manual),
-    ...plan.version === 4 ? {approvalTitle: row.approval_title === null ? null : taskText(row.approval_title, 160, true)} : {},
+    ...plan.trigger.kind === 'task.approved'
+      ? {approvalTitle: row.approval_title === null ? null : taskText(row.approval_title, 160, true)} : {},
+    ...row.may_grant_shopping === undefined ? {} : {mayGrantShopping: boolean(row.may_grant_shopping)},
     control: control === null ? null : {revision: revisionValue(control.control_revision),
       ruleRevision: revisionValue(control.rule_revision), enabled: boolean(control.enabled)}};
 }
@@ -87,14 +105,24 @@ function summary(value: unknown): SequenceRun {
 }
 
 function stepResult(value: unknown): SequenceResult {
-  const row = fields(value, ['index', 'completed_at', 'task_operation_id', 'task_occurrence_id', 'deadline_ms'], []);
+  const row = fields(value, ['index', 'completed_at', 'task_operation_id', 'task_occurrence_id', 'deadline_ms'], ['shopping']);
   const taskOperationId = row.task_operation_id === null ? null : identifier(row.task_operation_id);
   const taskOccurrenceId = row.task_occurrence_id === null ? null : identifier(row.task_occurrence_id);
   const deadline = row.deadline_ms === null ? null : integer(row.deadline_ms, 0);
   const completedAt = integer(row.completed_at, 0);
-  check(deadline === null ? taskOperationId !== null
-    : taskOccurrenceId === null && taskOperationId === null && deadline <= completedAt);
-  return {index: integer(row.index, 0), completedAt, taskOperationId, taskOccurrenceId, deadline};
+  const base = {index: integer(row.index, 0), completedAt, taskOperationId, taskOccurrenceId, deadline};
+  if (row.shopping === undefined) {
+    check(deadline === null ? taskOperationId !== null
+      : taskOccurrenceId === null && taskOperationId === null && deadline <= completedAt);
+    return base;
+  }
+  check(deadline === null && taskOperationId === null && taskOccurrenceId === null);
+  const source = fields(row.shopping, ['operation_id', 'extra_id', 'list_id', 'product_id'], []);
+  const extraId = source.extra_id === null ? null : identifier(source.extra_id);
+  const listId = source.list_id === null ? null : identifier(source.list_id);
+  const productId = source.product_id === null ? null : identifier(source.product_id);
+  check((extraId === null) === (listId === null) && (extraId === null) === (productId === null));
+  return {...base, shopping: {operationId: identifier(source.operation_id), extraId, listId, productId}};
 }
 
 function run(value: unknown, id: string): SequenceRunDetail {
@@ -104,15 +132,21 @@ function run(value: unknown, id: string): SequenceRunDetail {
   check(result.id === id && result.total === plan.steps.length
     && Array.isArray(row.results) && row.results.length === result.settled);
   const results = row.results.map(stepResult);
-  check(results.every((step, index) => step.index === index
-    && (step.deadline !== null) === (plan.steps[index].kind === 'wait')));
+  check(results.every((step, index) => {
+    const planned = plan.steps[index];
+    if (step.index !== index || (step.deadline !== null) !== (planned.kind === 'wait')) return false;
+    if (planned.kind !== 'shopping.add-extra') return step.shopping === undefined;
+    return step.shopping !== undefined && (step.shopping.extraId === null
+      || step.shopping.listId === planned.list_id && step.shopping.productId === planned.product_id);
+  }));
   const planned = row.planned === null ? null : dailyTime(row.planned);
   check((planned !== null) === (plan.trigger.kind === 'daily'));
   check(Array.isArray(row.available_tasks) && row.available_tasks.length <= results.length);
   const availableTasks = row.available_tasks.map(identifier);
   check(availableTasks.every(id => results.some(step => step.taskOccurrenceId === id)));
   return {...result, plan, results, planned, availableTasks,
-    ...plan.version === 4 ? {sourceTaskId: row.source_task_id === null ? null : identifier(row.source_task_id)} : {},
+    ...plan.trigger.kind === 'task.approved'
+      ? {sourceTaskId: row.source_task_id === null ? null : identifier(row.source_task_id)} : {},
     matched: row.condition_matched === null ? null : boolean(row.condition_matched)};
 }
 
@@ -133,9 +167,11 @@ function receipt(value: unknown, request: SequenceRequest, scope: DraftScope): S
   if (kind === 'historical' || row.archived_by !== null) identifier(row.archived_by);
   integer(row.created_at, 0);
   const fact = fields(row.result, ['member_id', 'requires_task_permission'],
-    ['rule_id', 'run_id', 'revision', 'admitted', 'rule_revision', 'control_revision', 'enabled', 'status']);
+    ['rule_id', 'run_id', 'revision', 'admitted', 'rule_revision', 'control_revision', 'enabled', 'status',
+      'requires_shopping_permission']);
   check(fact.member_id === scope.memberId);
   boolean(fact.requires_task_permission);
+  check(fact.requires_shopping_permission === undefined || fact.requires_shopping_permission === true);
   const id = fact.rule_id === undefined ? null : identifier(fact.rule_id);
   const runId = fact.run_id === undefined ? null : identifier(fact.run_id);
   const body = wireJSON(request.body) as Record<string, unknown>;

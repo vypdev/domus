@@ -65,8 +65,8 @@ def test_image_requires_supervisor_configuration_and_never_falls_back_to_an_admi
     assert "Traceback" not in result.stderr
 
 
-def ready(name: str, *, standalone: bool = False) -> None:
-    deadline = time.monotonic() + 20
+def ready(name: str, *, standalone: bool = False, startup_timeout: float = 20) -> None:
+    deadline = time.monotonic() + startup_timeout
     while True:
         result = docker(
             "exec",
@@ -84,10 +84,17 @@ def ready(name: str, *, standalone: bool = False) -> None:
                 else "urllib.request.urlopen('http://127.0.0.1:8099/health', timeout=2)"
             ),
         )
-        if result.returncode == 0 or time.monotonic() >= deadline:
-            break
+        if result.returncode == 0:
+            return
+        if time.monotonic() >= deadline:
+            state = docker("inspect", "--format", "{{json .State}}", name)
+            logs = docker("logs", "--tail", "30", name)
+            pytest.fail(
+                f"{name} did not become ready in {startup_timeout:g} seconds\n"
+                f"{result.stderr}\nContainer state: {state.stdout or state.stderr}\n"
+                f"Container logs:\n{logs.stdout}{logs.stderr}"
+            )
         time.sleep(0.1)
-    assert result.returncode == 0, result.stderr
 
 
 def stopped(name: str) -> None:
@@ -129,7 +136,7 @@ def data_volume(image: str):
 def test_real_nonroot_listener_rejects_forgery_and_retains_storage_and_replay_on_restart(
     image: str,
     data_volume: str,
-    expected_schema: int = 43,
+    expected_schema: int = 44,
 ) -> None:
     name = "domus-persistent-test-" + uuid.uuid4().hex
     try:
@@ -535,7 +542,7 @@ def test_packaged_console_restore_restart_and_latest_history_rollback(
         )
     )
     assert activated["state"] == "active"
-    assert activated["activation"]["rollback_snapshot"]["schema_version"] == 43
+    assert activated["activation"]["rollback_snapshot"]["schema_version"] == 44
     assert docker("start", name).returncode == 0
     ready(name, standalone=mode == "standalone")
     active = successful(packaged_fixture(image, volume, "active", delivery))

@@ -5,8 +5,8 @@
 - Catalog capability ID: household-automation
 - Last verified: not applicable to this prospective increment
 - Owners: Domus household product and engineering maintainers
-- Scope: Flat task-creation and wait sequences in the existing Manual and Daily engine
-- Related issues/PRs: [Domus #164](https://github.com/vypdev/domus/issues/164)
+- Scope: Typed task, wait and Shopping request steps in the durable sequence engine
+- Related issues/PRs: [Domus #164](https://github.com/vypdev/domus/issues/164) and [Domus #199](https://github.com/vypdev/domus/issues/199)
 - Required review gates: product UX, architecture, testing, documentation, security/operations
 - Open decisions blocking readiness: none identified in the adopted issue scope
 
@@ -48,8 +48,16 @@ A definition is a saved immutable revision. The control identifies the enabled r
 | automation-task-sequences-R11 | Provide accessible simple authoring, review, controls and run history with the published components in both languages and deployment targets. |
 | automation-task-sequences-R12 | Migrate and restore predecessor data and retain historic originals, cancellation and rollback safety. |
 | automation-task-sequences-R13 | Verify supported coverage, both actual CPU images, the installed immutable Edge candidate, substantive review and the qualified destination. |
+| automation-task-sequences-R14 | An authorized author selects an existing Pantry product and named Shopping list, provides an exact positive quantity in the saved base unit and reviews the immutable action with no preview effects. |
+| automation-task-sequences-R15 | The current automation and Shopping request permissions are required to grant the operation. Worker admission checks the active rule scope, pinned plan, exact run and target. |
+| automation-task-sequences-R16 | The Shopping request and advancement commit atomically with an attributable receipt. Ordinary Buying and Inventory behavior remain governed by their owning commands. |
+| automation-task-sequences-R17 | Concurrent and repeated advancement recover one result. A distinct authorized run uses a distinct effect identity. A failed transaction cannot leave an effect or settled step. |
+| automation-task-sequences-R18 | Serialize stopping and revoking with admission of the next Shopping effect. Retain committed work and require deliberate activation for later runs. |
+| automation-task-sequences-R19 | Report an invalid target with retained prior effects and show links according to current Shopping and automation read permissions. |
+| automation-task-sequences-R20 | Display automation origin, retain prior manual authorship and support the existing authorized purchase and clear flows for the resulting demand. |
+| automation-task-sequences-R21 | Exercise both migration inputs, restoration and compatible rollback, installed Edge and both image architectures, languages and modes. Preserve required coverage, review and destination verification. |
 
-This increment covers task creation and waits in one flat sequence. Nested sequence branches, repetition, parallel actions, additional action kinds, event triggers, advanced editing and broader native HA exposure remain separate M4 increments.
+Issue #164 introduced task creation and waits in one flat sequence. Issue #199 adds tracked product demand in a named Shopping list. Nested branches, repetition, parallel actions, other action kinds, advanced editing and broader native HA exposure remain separate M4 increments.
 
 ## 5. Current versus proposed product journey
 
@@ -64,7 +72,7 @@ Example journey: a Manual rule creates a maintenance task, waits two hours and c
 
 ## 6. Functional behavior and state model
 
-- A new explicit rule version carries a flat nonempty step list, a Manual or Daily trigger and the existing all/any/not condition tree. A step is either a valid task creation proposal or an integer wait. An all-wait sequence may finish with no task created.
+- A new explicit rule version carries a flat nonempty step list, a Manual or Daily trigger and the existing all/any/not condition tree. A step is a valid task creation proposal, an integer wait or a tracked product request using the rules in the Shopping request action section. An all-wait sequence may finish with no task created.
 - Saving a new draft leaves the enabled revision, current grant and admitted plans intact. Replacing the enabled revision explicitly retires its previous binding and stops its pending later work. Retain the old definition for history and original recovery.
 - Manual admission uses a current authenticated request and explicit run authority. Daily admission pins its exact nominal identity and approved timing policy. Accept a request once under its original operation key or Daily trigger identity. Serialize admission and count unfinished work against both queue caps.
 - The worker advances at most the earliest unfinished run per rule. It records the initial condition outcome once. A false condition is terminal no-action. Current scope and authorization still apply to every eligible new effect.
@@ -192,26 +200,42 @@ Register this companion under the existing household automation catalog owner. U
 | automation-task-sequences-C34 | Delivery | R13 | Pass full source, architecture, global and per-authored-file coverage, contracts and catalog/link verification with case traceability. |
 | automation-task-sequences-C35 | Delivery | R07, R11, R13 | Exercise actual amd64 and ARM64 images and both compositions with English and Spanish browsing, an original-key recovery and a resumed wait. |
 | automation-task-sequences-C36 | Delivery | R12, R13 | Accept the exact installed Edge candidate in Home Assistant and the standalone composition, verify review, qualified develop destination and owned QA cleanup. |
+| automation-task-sequences-C37 | Typed action and preview | automation-task-sequences-R14 | Author, preview and enable a tracked Pantry product request with an eligible named list and exact quantity in the saved base unit. Retain all three fields through recoverable input and access errors in English and Spanish. |
+| automation-task-sequences-C38 | Effect authority | automation-task-sequences-R15 | Require current automation and Shopping request permissions to grant the effect. A queued step uses only the household rule's live grant and the pinned product, list and amount. A stale grant or mismatched scope cannot write. |
+| automation-task-sequences-C39 | Durable demand | automation-task-sequences-R16 | After a durable wait and restart, create one request in the intended list and retain explicit rule, revision, run, step and operation attribution. The purchase and stock ledgers retain their prior facts. |
+| automation-task-sequences-C40 | Original-operation recovery | automation-task-sequences-R17 | Concurrent advancement and original-operation recovery produce one request and receipt. A distinct authorized run can create another request. A failed storage transaction leaves neither an effect nor a settled step. |
+| automation-task-sequences-C41 | Stop and revoke | automation-task-sequences-R18 | Revocation or stop prevents the next effect when it wins serialization. A committed request remains visible. Re-enablement allows a future run with explicit approval. |
+| automation-task-sequences-C42 | Outcome and navigation | automation-task-sequences-R19 | Missing or invalid product or destination yields a visible terminal reason with any earlier settled steps retained. Current Shopping permissions govern links from run history. |
+| automation-task-sequences-C43 | Shopping lifecycle | automation-task-sequences-R20 | A household member can purchase or clear automation demand using existing checks. Manual requests keep member attribution and continue through the existing controls. |
+| automation-task-sequences-C44 | Qualification | automation-task-sequences-R21 | Upgrade from the previous schema and schema 20, restore both pre-effect and committed snapshots and exercise the compatible rollback path. Verify the pinned Edge image in both modes, languages and architectures with all required coverage and review gates. |
 
 ## 17. Requirements traceability
 
 | Requirement | Cases | Implementation and evidence |
 |---|---|---|
-| R01 | C01, C05, C28 | Rule model, protected codecs and historical command fixtures |
-| R02 | C02, C03, C04, C11 | Domain budgets and serialized bounded admission |
-| R03 | C05, C06, C14 | Shared preview and persisted condition checkpoint |
-| R04 | C07, C08, C09, C10, C16 | Manual/Daily admission, revision, timing and original recovery |
-| R05 | C22, C23 | Scoped control and current effect authority |
-| R06 | C11, C12, C13, C14, C17 | Run and wait persistence and worker scheduler |
-| R07 | C15, C16, C18, C23, C29, C35 | Owning task use case, transactional result and recovery |
-| R08 | C10, C20, C24, C25, C26, C32 | Enabled binding, cancellation and stop transaction |
-| R09 | C06, C18, C26, C27, C33 | Run and step history, permission and original-result affordance |
-| R10 | C04, C28, C29, C30, C33 | Versioned journal/transport, historical compatibility and draft retention |
-| R11 | C31, C32, C33, C35 | Member guide, published controls and bilingual real journeys |
-| R12 | C19, C20, C21, C36 | Migration, activated restore, rollback and operations evidence |
-| R13 | C34, C35, C36 | Original CI artifacts, compiled images, installed acceptance and destination |
+| R01 | automation-task-sequences-C01, automation-task-sequences-C05, automation-task-sequences-C28 | Rule model, protected codecs and historical command fixtures |
+| R02 | automation-task-sequences-C02, automation-task-sequences-C03, automation-task-sequences-C04, automation-task-sequences-C11 | Domain budgets and serialized bounded admission |
+| R03 | automation-task-sequences-C05, automation-task-sequences-C06, automation-task-sequences-C14 | Shared preview and persisted condition checkpoint |
+| R04 | automation-task-sequences-C07, automation-task-sequences-C08, automation-task-sequences-C09, automation-task-sequences-C10, automation-task-sequences-C16 | Manual/Daily admission, revision, timing and original recovery |
+| R05 | automation-task-sequences-C22, automation-task-sequences-C23 | Scoped control and current effect authority |
+| R06 | automation-task-sequences-C11, automation-task-sequences-C12, automation-task-sequences-C13, automation-task-sequences-C14, automation-task-sequences-C17 | Run and wait persistence and worker scheduler |
+| R07 | automation-task-sequences-C15, automation-task-sequences-C16, automation-task-sequences-C18, automation-task-sequences-C23, automation-task-sequences-C29, automation-task-sequences-C35 | Owning task use case, transactional result and recovery |
+| R08 | automation-task-sequences-C10, automation-task-sequences-C20, automation-task-sequences-C24, automation-task-sequences-C25, automation-task-sequences-C26, automation-task-sequences-C32 | Enabled binding, cancellation and stop transaction |
+| R09 | automation-task-sequences-C06, automation-task-sequences-C18, automation-task-sequences-C26, automation-task-sequences-C27, automation-task-sequences-C33 | Run and step history, permission and original-result affordance |
+| R10 | automation-task-sequences-C04, automation-task-sequences-C28, automation-task-sequences-C29, automation-task-sequences-C30, automation-task-sequences-C33 | Versioned journal/transport, historical compatibility and draft retention |
+| R11 | automation-task-sequences-C31, automation-task-sequences-C32, automation-task-sequences-C33, automation-task-sequences-C35 | Member guide, published controls and bilingual real journeys |
+| R12 | automation-task-sequences-C19, automation-task-sequences-C20, automation-task-sequences-C21, automation-task-sequences-C36 | Migration, activated restore, rollback and operations evidence |
+| R13 | automation-task-sequences-C34, automation-task-sequences-C35, automation-task-sequences-C36 | Original CI artifacts, compiled images, installed acceptance and destination |
+| automation-task-sequences-R14 | automation-task-sequences-C37 | Shopping request sequence verification |
+| automation-task-sequences-R15 | automation-task-sequences-C38 | Shopping request sequence verification |
+| automation-task-sequences-R16 | automation-task-sequences-C39 | Shopping request sequence verification |
+| automation-task-sequences-R17 | automation-task-sequences-C40 | Shopping request sequence verification |
+| automation-task-sequences-R18 | automation-task-sequences-C41 | Shopping request sequence verification |
+| automation-task-sequences-R19 | automation-task-sequences-C42 | Shopping request sequence verification |
+| automation-task-sequences-R20 | automation-task-sequences-C43 | Shopping request sequence verification |
+| automation-task-sequences-R21 | automation-task-sequences-C44 | Shopping request sequence verification |
 
-Case suffixes resolve within this companion's immutable namespace. Map each executed case to source assertions or installed evidence in the qualification record.
+Case references use their immutable, fully qualified identifiers from this companion. Map each executed case to source assertions or installed evidence in the qualification record.
 
 ## 18. Implementation sequence
 
@@ -224,6 +248,29 @@ Case suffixes resolve within this companion's immutable namespace. Map each exec
 ## 19. Definition of Done
 
 Verify canonical structure, fresh case definitions and reciprocal catalog ownership. Run local document link checks with `uv run --no-dev domus-check docs`. Keep application and authored-file coverage at 100 percent, exercise concurrency and failures with authoritative results, and qualify the immutable Edge candidate in both compositions and languages. Substantive review, full product CI, exact destination CI and Branch Sync must pass for their applicable reviewed and merged revisions. Preserve required installation rollback and remove owned temporary test state.
+
+## Shopping request action from an automation sequence
+
+Domus #199 extends the existing flat sequence engine and supported triggers. The owning contract uses the command lifecycle in this specification and the existing [Shopping management](./shopping-management.md) and [named lists](./shopping-named-lists.md) specifications. The base is the validated merge of [Domus #198](https://github.com/vypdev/domus/pull/198). [CI attempt 2](https://github.com/vypdev/domus/actions/runs/48038262011/attempts/2) and [Branch Sync](https://github.com/vypdev/domus/actions/runs/48038262269) passed for that exact commit.
+
+### Authoring and authorization
+
+- Add a typed shopping request action to the sequence domain and its canonical transport. The product and named list remain household-scoped references. General can be selected explicitly. The exact stored base unit and positive quantity are part of the review and pinned effect. Keep existing task and wait documents byte-compatible.
+- Preview reads the product and list using existing Shopping access and reports any missing target before enablement. The editor uses published fields and buttons, the same authorized product/list options as Shopping and a localized quantity field. Choosing a different product updates its unit. Recover a failed read without discarding the entered plan.
+- Enabling a revision checks the automation permission and the existing `shopping.request` permission. A mixed revision additionally checks the permission for every other effect. Persist the grant scope with the approved revision and bind execution to the household rule. The effect transaction verifies the current activation, pinned plan, exact run and step, live grant and the target product and list.
+- Preserve the existing controls for Manual, Daily and task-approval triggers. A Manual submission recovers through the existing original-operation UI with the current authorization and no repeated effects.
+
+### Demand and history
+
+- Extend the existing tracked Shopping extra model with an explicit automation origin. Keep the creator relation for manual extras and a disjoint origin for automatic extras. The latter records rule, revision, run and step, with its operation linked through the standard receipt. No human creator is substituted for the rule.
+- Keep the existing Shopping availability, quantity rules and purchase/clear paths. Reuse the tracked-request mutation for worker and human calls within the same unit of work. The worker commits the extra, canonical receipt, audit/outbox fact and advancement together. Operation identity is scoped to the rule and exact run/step. A duplicate delivery recovers the committed step. A subsequent run has its own effect identity.
+- Project automated requests alongside other extra demand. Preserve the existing wire representation for member attribution. A distinct attribution form shows that the request comes from automation. Current Shopping and automation read permissions govern links between the Shopping source and the actual run result. A list rename preserves the original destination identity.
+- Keep task and wait results compatible. A Shopping result identifies its actual operation, request and destination. The historical verifier checks the run/step and request provenance against the committed receipt. A failure or revocation retains earlier work and prevents unauthorized later writes.
+
+### Compatibility and verification
+
+- Preserve existing Shopping records, quantities, list ownership and historic run documents. If the schema changes, verify the strict new constraints, upgrade from actual schema 43 and independent schema 20, and activate checkpoints before and after the committed effect. Verify the preceding Edge image against its compatible checkpoint for rollback.
+- Scope tests to the owning command, end-to-end effects, revision control, manual coexistence, recovery through restart/restore and input retention. Verify the installed Edge candidate in Ingress and standalone, both languages, mobile touch and desktop keyboard. Retain the full amd64/ARM64 image evidence and coverage including authored files.
 
 ## 20. References and decisions
 

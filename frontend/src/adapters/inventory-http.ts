@@ -322,6 +322,14 @@ function extraAttribution(value: unknown) {
   return value === null ? null : attribution(fields(value, ['member_id','author_alias','created_at'], []));
 }
 
+function shoppingSourceAttribution(value: unknown): ShoppingSource['attribution'] {
+  if (value !== null && typeof value === 'object' && 'kind' in value) {
+    const row = fields(value, ['kind', 'created_at'], []);
+    return {kind: choice(row.kind, ['automation'] as const), createdAt: taskTime(row.created_at)};
+  }
+  return extraAttribution(value);
+}
+
 function shoppingItem(value: unknown): ShoppingItem {
   const row = fields(value, ['product_id','extra_id','name','base_unit','pantry','tasks','manual','total','attribution'], []);
   const productId = nullableId(row.product_id), extraId = nullableId(row.extra_id), unit = choice(row.base_unit, BASE_UNITS);
@@ -373,7 +381,7 @@ function shoppingSource(value: unknown, unit: BaseUnit): ShoppingSource {
   const kind = choice(row.kind, SHOPPING_SOURCE_KINDS), lineId = nullableId(row.line_id);
   const quantity = shoppingAmount(row.quantity, unit), reserved = shoppingAmount(row.reserved, unit);
   const stock = shoppingAmount(row.stock, unit), incoming = shoppingAmount(row.incoming, unit);
-  const toBuy = shoppingAmount(row.to_buy, unit), author = extraAttribution(row.attribution);
+  const toBuy = shoppingAmount(row.to_buy, unit), author = shoppingSourceAttribution(row.attribution);
   check(stockUnits(quantity) === stockUnits(reserved) + stockUnits(stock) + stockUnits(incoming) + stockUnits(toBuy));
   check((kind === 'task') === (lineId !== null));
   check((kind === 'extra') === (author !== null));

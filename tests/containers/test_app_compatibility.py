@@ -78,6 +78,11 @@ def previous_image(request):
             "48ae368e1499513ccdde43f4d1784cfeb9a5ad8a",
             "0.0.0-edge.130",
         ),
+        "schema43": (
+            "DOMUS_SCHEMA43_IMAGE",
+            "e44685a173e30d3ea893e2a237c2c9ff7d9a4766",
+            "0.0.0-edge.131",
+        ),
         "schema36": (
             "DOMUS_SCHEMA36_IMAGE",
             "31553dda1f3782b916c16b13818154cdc66ec520",
@@ -215,6 +220,7 @@ def protected_compatible_pair(previous_image, volume, schema, *, capture):
         "schema40",
         "schema41",
         "schema42",
+        "schema43",
     ],
     indirect=True,
 )
@@ -258,11 +264,12 @@ def test_actual_older_image_refuses_selected_generation_without_changing_any_fil
         ("schema40", 40),
         ("schema41", 41),
         ("schema42", 42),
+        ("schema43", 43),
     ],
     indirect=["previous_image"],
 )
 def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot(
-    image, previous_image, data_volume, old_schema, expected_schema=43
+    image, previous_image, data_volume, old_schema, expected_schema=44
 ):
     old = "domus-upgrade-old-" + uuid.uuid4().hex
     new = "domus-upgrade-new-" + uuid.uuid4().hex
@@ -333,7 +340,8 @@ def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot
             image,
         )
         assert result.returncode == 0, result.stderr
-        ready(new)
+        # Replaying legacy migrations under emulation can outlast a normal startup.
+        ready(new, startup_timeout=60)
         replay = docker(
             "exec",
             "--user",
@@ -400,7 +408,7 @@ def test_real_older_image_upgrades_replays_and_restores_its_pre_upgrade_snapshot
         )
         assert active["state"] == "active"
         assert docker("start", new).returncode == 0
-        ready(new)
+        ready(new, startup_timeout=60)
         replay = docker(
             "exec",
             "--user",

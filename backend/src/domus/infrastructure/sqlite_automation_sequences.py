@@ -18,18 +18,27 @@ from domus.application.automation_sequence_execution import (
 from domus.application.automation_sequence_terminal import initial_run, original_terminal
 from domus.application.automation_sequences import ADMIT_SEQUENCE
 from domus.application.task_requests import CreateTask
-from domus.domain.automation import AutomationSequence, TaskStep, WaitStep
+from domus.domain.automation import (
+    SHOPPING_REQUEST_ACTION,
+    AutomationSequence,
+    ShoppingStep,
+    TaskStep,
+    WaitStep,
+)
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceActivation,
     SequenceStatus,
+    SequenceStepResult,
     sequence_daily_key,
     sequence_step_key,
 )
 from domus.domain.errors import Conflict, InvalidInput, StorageFailure
+from domus.domain.shopping_needs import ShoppingAutomationSource, shopping_units
 from domus.domain.storage import CommandKey, Installation, JsonDocument
 from domus.infrastructure.sqlite_automation_controls import SQLiteAutomationControls
 from domus.infrastructure.sqlite_receipts import SQLiteReceipts
+from domus.infrastructure.sqlite_shopping import SQLiteShopping
 
 SEQUENCE_TABLES = {"automation_sequence_activations", "automation_sequence_runs"}
 _PENDING = "'queued','running','waiting'"
@@ -304,9 +313,65 @@ class SQLiteAutomationSequences:
         )
 
 
-def verify_automation_sequences(connection: sqlite3.Connection, installation: Installation) -> None:
+def _verify_shopping_effect(
+    connection: sqlite3.Connection,
+    run: AutomationSequenceRun,
+    step: ShoppingStep,
+    result: SequenceStepResult,
+    receipts: SQLiteReceipts,
+) -> tuple[str, str] | None:
+    effect = result.shopping
+    assert effect is not None
+    binding = run.binding
+    home = binding.household_id
+    receipt = receipts.get(
+        CommandKey(
+            home,
+            binding.principal,
+            SHOPPING_REQUEST_ACTION,
+            sequence_step_key(run.run_id, result.index),
+        )
+    )
+    if (
+        receipt is None
+        or receipt.operation_id != effect.operation_id
+        or receipt.created_at != result.completed_at
+        or receipt.payload_fingerprint != step.document().fingerprint
+        or receipt.result.decode() != {"extra_id": effect.extra_id, "list_id": step.list_id}
+        or effect.list_id != step.list_id
+    ):
+        raise StorageFailure("invalid_automation_sequence_shopping_proof")
+    extra = SQLiteShopping(connection).extra(home, effect.extra_id)
+    if receipt.historical:
+        if extra is not None:
+            raise StorageFailure("invalid_automation_sequence_shopping_proof")
+        return None
+    row = connection.execute(
+        "SELECT list_id FROM shopping_extras WHERE household_id=? AND extra_id=?",
+        (home, effect.extra_id),
+    ).fetchone()
+    if (
+        row is None
+        or row["list_id"] != step.list_id
+        or extra is None
+        or extra.product_id != step.product_id
+        or extra.base_unit is not step.base_unit
+        or extra.quantity != shopping_units(step.quantity, step.base_unit)
+        or extra.automation
+        != ShoppingAutomationSource(
+            binding.rule_id, binding.rule_revision, run.run_id, result.index
+        )
+    ):
+        raise StorageFailure("invalid_automation_sequence_shopping_proof")
+    return home, effect.extra_id
+
+
+def verify_automation_sequences(
+    connection: sqlite3.Connection, installation: Installation, *, allow_shopping: bool = True
+) -> None:
     sequences = SQLiteAutomationSequences(connection, installation)
     controls = SQLiteAutomationControls(connection)
+    shopping_effects: set[tuple[str, str]] = set()
     for row in connection.execute(_ACTIVATIONS):
         binding = sequences._activation(row).binding
         if not binding.permits(controls.get(binding.household_id, binding.rule_id)):
@@ -358,6 +423,13 @@ def verify_automation_sequences(connection: sqlite3.Connection, installation: In
                 raise StorageFailure("invalid_automation_sequence_terminal_proof")
         for result in run.results:
             step = run.progress.plan.steps[result.index]
+            if isinstance(step, ShoppingStep):
+                if not allow_shopping:
+                    raise StorageFailure("invalid_automation_sequence_shopping_proof")
+                current = _verify_shopping_effect(connection, run, step, result, receipts)
+                if current is not None:
+                    shopping_effects.add(current)
+                continue
             if not isinstance(step, TaskStep):
                 continue
             effect = receipts.get(
@@ -376,3 +448,13 @@ def verify_automation_sequences(connection: sqlite3.Connection, installation: In
                 or effect.result.decode().get("occurrence_id") != result.task_occurrence_id
             ):
                 raise StorageFailure("invalid_automation_sequence_task_proof")
+    if allow_shopping:
+        recorded = {
+            (row["household_id"], row["extra_id"])
+            for row in connection.execute(
+                "SELECT household_id,extra_id FROM shopping_extras "
+                "WHERE automation_rule_id IS NOT NULL"
+            )
+        }
+        if recorded != shopping_effects:
+            raise StorageFailure("invalid_automation_sequence_shopping_proof")

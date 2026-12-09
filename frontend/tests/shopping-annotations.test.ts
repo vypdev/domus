@@ -183,6 +183,27 @@ test('strict annotation decoders reject unsupported or misplaced metadata before
     .toMatchObject({kind:'pantry',annotation:null});
 });
 
+test('Shopping attributes sequence requests without exposing a member alias', async () => {
+  const automatic = {kind:'automation',created_at:'100'};
+  const from = (attribution:unknown) => ({...sources,sources:[{source:{...source,attribution},
+    annotation:{note:'',priority:'normal'}}]});
+  const detail = await http(from(automatic)).server.shoppingSources(scope,'product',null).result;
+  expect(detail.items[0]?.attribution).toEqual({kind:'automation',createdAt:'100'});
+  await expect(http(from({...automatic,author_alias:'private'})).server.shoppingSources(scope,'product',null).result)
+    .rejects.toMatchObject({code:'invalid_response'});
+  const {node,view} = await shoppingForm();
+  node.view = {...view,report:{...report,mayShop:true},shoppingSources:detail};
+  await node.updateComplete;
+  const root = node.shadowRoot!;
+  expect(root.textContent).toContain('Automation request');
+  const clear = Array.from(root.querySelectorAll('vyp-ha-button')).find(button =>
+    button.state.label === 'Clear request')!;
+  const intents = vi.fn();
+  node.addEventListener('domus-inventory-intent',intents);
+  clear.dispatchEvent(new CustomEvent('ha-press-request'));
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type:'submit',command:{action:'shopping.clear-extra',extra_id:'extra-one'}});
+});
+
 test('a full 25-note Unicode page fits its explicit bounded budget while unrelated reads retain the standard cap', async () => {
   const notes = Array.from({length:25},(_,i) => ({item:{...extra,extra_id:'free-'+i},
     annotation:{note:'😀'.repeat(1000),priority:'normal'}}));

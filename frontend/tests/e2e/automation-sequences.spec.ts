@@ -138,6 +138,108 @@ for (const mode of ['native', 'standalone'] as const) {
         await activate(workspace.getByRole('button', {name: new RegExp('^' + label('Completed', 'Completada'))}));
         await expect(workspace.getByRole('link', {name: label('Open task', 'Abrir tarea'), exact: true})).toHaveCount(2);
       });
+
+      test('requests a Pantry product in the reviewed named list and opens the retained Shopping result', async ({page, context, request}) => {
+        test.setTimeout(100_000);
+        const origin = 'http://127.0.0.1:' + (mode === 'native' ? '56174' : '56175');
+        const base = origin + (mode === 'native' ? ingress : '') + '/';
+        const api = base + 'api/v1/automation/sequences';
+        const commands = base + 'api/v1/inventory/commands';
+        const label = (english: string, spanish: string) => touch ? spanish : english;
+        const activate = async (target: Locator) => {
+          await expect(target).toBeEnabled();
+          if (touch) await target.tap();
+          else await target.press('Enter');
+        };
+        const select = async (control: Locator, name: string) => {
+          const combo = control.getByRole('combobox');
+          await expect(combo).toBeEnabled();
+          if (touch) {
+            await combo.tap();
+            await control.getByRole('option', {name, exact: true}).tap();
+          } else {
+            await combo.press('Home');
+            const options = await control.getByRole('option').allTextContents();
+            const index = options.findIndex(option => option.replace(/\s+/gu, ' ').trim() === name);
+            expect(index).toBeGreaterThanOrEqual(0);
+            for (let step = 0; step < index; step++) await combo.press('ArrowDown');
+            await combo.press('Enter');
+            await expect(combo).toBeFocused();
+          }
+          await expect(combo).toContainText(name);
+        };
+        expect((await request.post(origin + '/__fixture__/reset')).ok()).toBe(true);
+        if (mode === 'native') await context.addCookies([{name: 'ingress_session', value: 'f'.repeat(128),
+          domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Strict'}]);
+        await page.goto(base + '#household');
+        if (mode === 'standalone') {
+          await page.getByRole('button', {name: 'Sign in with Home Assistant', exact: true}).press('Enter');
+          await page.getByRole('link', {name: 'Continue as fixture user', exact: true}).press('Enter');
+        }
+        await page.getByRole('textbox', {name: 'Household name', exact: true}).fill('Shopping sequence QA');
+        await page.getByRole('textbox', {name: 'Timezone', exact: true}).fill('UTC');
+        await page.getByRole('button', {name: 'Create household', exact: true}).press('Enter');
+        const tabs = page.locator('vyp-ha-tabs');
+        await activate(tabs.getByRole('link', {name: 'Inventory', exact: true}));
+        const inventory = page.locator('domus-inventory');
+        await inventory.getByRole('textbox', {name: 'Product name', exact: true}).fill('QA filters');
+        await activate(inventory.getByRole('button', {name: 'Register product', exact: true}));
+        await expect(inventory.getByRole('article', {name: 'QA filters', exact: true})).toBeVisible();
+        await activate(tabs.getByRole('link', {name: 'Shopping', exact: true}));
+        const shopping = page.locator('domus-shopping-workspace');
+        await activate(shopping.getByRole('button', {name: 'New list', exact: true}));
+        await shopping.getByRole('textbox', {name: 'List name', exact: true}).fill('QA supplies');
+        const creatingList = page.waitForResponse(value => value.url() === commands && value.request().method() === 'POST');
+        await activate(shopping.getByRole('button', {name: 'Save list', exact: true}));
+        const createdList = await creatingList;
+        expect(createdList.status()).toBe(200);
+        const assertion = {'X-Domus-Context': (await createdList.request().allHeaders())['x-domus-context']};
+        const catalog = await page.request.get(base + 'api/v1/inventory/shopping-lists', {headers: assertion});
+        expect(catalog.ok()).toBe(true);
+        const listId = (await catalog.json()).lists.find((list: {label: string}) => list.label === 'QA supplies').list_id;
+        await page.getByLabel('Language', {exact: true}).selectOption(language);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        await activate(tabs.getByRole('link', {name: label('Household', 'Hogar'), exact: true}));
+        const workspace = page.locator('domus-automation-sequences');
+        const button = (english: string, spanish: string) => workspace.getByRole('button',
+          {name: label(english, spanish), exact: true});
+        await activate(button('Show sequences', 'Mostrar secuencias'));
+        await activate(button('Add Shopping request', 'Añadir solicitud de compra'));
+        await activate(button('Remove · 1. Task title', 'Quitar · 1. Título de la tarea'));
+        await select(workspace.locator('#step-0'), 'QA filters');
+        await select(workspace.locator('#shopping-list-0'), 'QA supplies');
+        await workspace.getByRole('textbox', {name: label('Quantity to request · pieces', 'Cantidad solicitada · unidades')}).fill('2');
+        const saving = page.waitForResponse(value => value.url() === api && value.request().method() === 'POST');
+        await activate(button('Save draft', 'Guardar borrador'));
+        expect((await saving).status()).toBe(200);
+        await activate(button('Enable revision', 'Activar revisión'));
+        await expect(workspace.getByRole('dialog')).toContainText(/QA filters.*2.*QA supplies/u);
+        const enabling = page.waitForResponse(value => value.url().endsWith('/commands/enable'));
+        await activate(button('Confirm', 'Confirmar'));
+        expect((await enabling).status()).toBe(200);
+        expect((await request.post(origin + '/__fixture__/automation-start')).ok()).toBe(true);
+        const admitting = page.waitForResponse(value => value.url().endsWith('/commands/admit'));
+        await activate(button('Run sequence', 'Ejecutar secuencia'));
+        const admitted = await admitting;
+        expect(admitted.status()).toBe(200);
+        const history = admitted.url().replace(/\/commands\/admit$/u, '/runs?limit=1');
+        await expect.poll(async () => {
+          const response = await page.request.get(history, {headers: assertion});
+          if (response.status() === 503) {
+            expect(await response.json()).toMatchObject({state: 'blocked', code: 'storage_busy'});
+            return null;
+          }
+          expect(response.ok()).toBe(true);
+          return (await response.json()).runs[0]?.status;
+        }, {timeout: 24_000}).toBe('completed');
+        await activate(button('Refresh run', 'Actualizar ejecución'));
+        const result = workspace.getByRole('link', {name: label('Open request in Shopping', 'Abrir solicitud en Compras'), exact: true});
+        await expect(result).toHaveAttribute('href', new RegExp('^#shopping/list:' + listId + '/product:'));
+        await activate(result);
+        await expect(shopping.locator('#shopping-list-title')).toHaveText('QA supplies');
+        await expect(shopping.getByText(label('Automation request · QA filters', 'Solicitud de automatización · QA filters'),
+          {exact: true})).toBeVisible();
+      });
     });
   }
 }

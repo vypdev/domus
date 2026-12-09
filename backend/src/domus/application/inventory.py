@@ -17,6 +17,7 @@ from domus.application.inventory_locations import (
 from domus.application.inventory_ports import InventoryRecords
 from domus.application.ports import Clock, Identifiers, Transactions, UnitOfWork
 from domus.application.shopping_list import NamedShoppingListView, require_named_list
+from domus.application.shopping_requests import ShoppingRequest, shopping_unit
 from domus.application.task_material_ports import InventoryMaterialResult, MaterialPostingRequest
 from domus.domain.errors import Conflict, InvalidInput, NotFound, StorageFailure
 from domus.domain.identity import HumanIdentity, Permission, validate_revision
@@ -53,7 +54,7 @@ from domus.domain.shopping import (
 )
 from domus.domain.shopping_annotations import ShoppingAnnotation
 from domus.domain.shopping_lists import NamedShoppingList, shopping_list_label_key
-from domus.domain.shopping_needs import ShoppingExtra
+from domus.domain.shopping_needs import shopping_units
 from domus.domain.storage import CommandKey, JsonDocument, Receipt, validate_identifier
 from domus.domain.task_material_values import (
     MaterialBinding,
@@ -223,22 +224,6 @@ def _stock_balance(stock: InventoryRecords, home: str, reference: str, delta: in
     return balance
 
 
-def _shopping_quantity(quantity: MaterialQuantity, unit: BaseUnit) -> int:
-    if quantity.is_zero:
-        raise InvalidInput("invalid_material_quantity")
-    if quantity.precision > unit.precision:
-        raise InvalidInput("invalid_material_precision")
-    return stock_units(quantity)
-
-
-def _shopping_unit(supplied: BaseUnit | None, *, stored: BaseUnit | None = None) -> BaseUnit:
-    if supplied is not None and (
-        not isinstance(supplied, BaseUnit) or (stored is not None and supplied is not stored)
-    ):
-        raise InvalidInput("invalid_inventory_unit")
-    return stored if stored is not None else supplied if supplied is not None else BaseUnit.PIECE
-
-
 def _shopping_item(
     product_id: str | None,
     name: str | None,
@@ -249,7 +234,7 @@ def _shopping_item(
         raise InvalidInput("invalid_shopping_item")
     if name is not None:
         validate_task_text(name, 160, required=True)
-    _shopping_unit(base_unit)
+    shopping_unit(base_unit)
     return JsonDocument.from_value(
         {
             "product_id": product_id,
@@ -524,7 +509,7 @@ class InventoryCommands:
         def apply(unit: UnitOfWork, member: str, command: CommandKey) -> JsonDocument:
             home, stock = self.household_id, unit.inventory
             product = self._product(stock, product_id)
-            moved = _shopping_quantity(quantity, product.base_unit)
+            moved = shopping_units(quantity, product.base_unit)
             locations = {PANTRY, *(location.location_id for location in stock.locations(home))}
             if source not in locations or destination not in locations:
                 raise NotFound("inventory_location_missing")
@@ -777,14 +762,14 @@ class InventoryCommands:
             product = self._product(unit.inventory, product_id)
             label, effective_unit = (
                 product.name,
-                _shopping_unit(base_unit, stored=product.base_unit),
+                shopping_unit(base_unit, stored=product.base_unit),
             )
             if unit.shopping.outstanding(home, product_id):
                 raise Conflict("shopping_purchase_open")
         else:
             assert name is not None
-            label, effective_unit = name, _shopping_unit(base_unit)
-        purchased = _shopping_quantity(quantity, effective_unit)
+            label, effective_unit = name, shopping_unit(base_unit)
+        purchased = shopping_units(quantity, effective_unit)
         purchase_id = self.identifiers.new()
         unit.shopping.add_purchase(
             home,
@@ -831,7 +816,7 @@ class InventoryCommands:
         if any((product is None) == (extra is None) for product, extra in selected):
             raise InvalidInput("invalid_shopping_item")
         for item in items:
-            _shopping_unit(item.base_unit)
+            shopping_unit(item.base_unit)
         payload = JsonDocument.from_value(
             {
                 "items": [
@@ -861,7 +846,7 @@ class InventoryCommands:
                     if extra.cleared_at is not None:
                         raise Conflict("shopping_extra_cleared")
                     name = extra.name
-                    base_unit = _shopping_unit(item.base_unit, stored=extra.base_unit)
+                    base_unit = shopping_unit(item.base_unit, stored=extra.base_unit)
                 purchase_ids.append(
                     self._record_purchase(
                         unit,
@@ -945,31 +930,10 @@ class InventoryCommands:
             payload = JsonDocument.from_value(payload.decode() | target_fields)
 
         def apply(unit: UnitOfWork, member: str, _command: CommandKey) -> JsonDocument:
-            if list_id is not None:
-                require_named_list(unit, self.household_id, list_id)
-            if product_id is None:
-                assert name is not None
-                label, effective_unit = name, _shopping_unit(base_unit)
-            else:
-                product = self._product(unit.inventory, product_id)
-                label, effective_unit = (
-                    product.name,
-                    _shopping_unit(base_unit, stored=product.base_unit),
-                )
-            extra = ShoppingExtra(
-                self.identifiers.new(),
-                product_id,
-                label,
-                effective_unit,
-                _shopping_quantity(quantity, effective_unit),
-                member,
-                self.clock.now(),
-                annotation=effective_annotation,
+            request = ShoppingRequest(
+                product_id, name, quantity, base_unit, list_id, effective_annotation
             )
-            if list_id is None:
-                unit.shopping.add_extra(self.household_id, extra)
-            else:
-                unit.shopping.add_extra(self.household_id, extra, list_id=list_id)
+            extra = request.add(unit, self.household_id, member, self.clock, self.identifiers)
             return JsonDocument.from_value({"extra_id": extra.extra_id, **target_fields})
 
         return self._execute(CatalogAction.ADD_EXTRA.value, key, payload, apply)
@@ -1009,7 +973,7 @@ class InventoryCommands:
 
         def apply(unit: UnitOfWork, member: str, _command: CommandKey) -> JsonDocument:
             purchase = self._purchase(unit, purchase_id)
-            received = _shopping_quantity(quantity, purchase.base_unit)
+            received = shopping_units(quantity, purchase.base_unit)
             changed = purchase.receive(received, expected_revision)
             receipt_id = self.identifiers.new()
             home = self.household_id

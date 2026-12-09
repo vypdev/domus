@@ -68,8 +68,8 @@ def test_real_previous_and20_migration_preserves_each_original_column_and_fact(t
     before = facts(store.path)
     store.initialize(require_existing=True)
     with store._connection() as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 43
-        assert storage._schema(connection) == storage._expected_schema(43)
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 44
+        assert storage._schema(connection) == storage._expected_schema(44)
         assert tuple(connection.execute("PRAGMA integrity_check").fetchone()) == ("ok",)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, prior in before.items():
@@ -83,7 +83,20 @@ def test_real_previous_and20_migration_preserves_each_original_column_and_fact(t
                 column_order = [
                     row[1] for row in connection.execute("PRAGMA table_info(shopping_extras)")
                 ]
-                assert column_order == [*prior["columns"], "list_id"]
+                assert column_order == [
+                    *prior["columns"],
+                    "list_id",
+                    "automation_rule_id",
+                    "automation_rule_revision",
+                    "automation_run_id",
+                    "automation_step_index",
+                ]
+                assert (
+                    connection.execute(
+                        "SELECT 1 FROM shopping_extras WHERE automation_rule_id IS NOT NULL"
+                    ).fetchall()
+                    == []
+                )
         home = connection.execute("SELECT household_id FROM households").fetchone()[0]
         default = NamedShoppingList.default(store.installation, home)
         assert tuple(

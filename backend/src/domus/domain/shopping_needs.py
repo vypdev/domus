@@ -3,9 +3,35 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from domus.domain.inventory import BaseUnit
+from domus.domain.errors import InvalidInput
+from domus.domain.identity import validate_revision
+from domus.domain.inventory import BaseUnit, stock_units
 from domus.domain.shopping_annotations import ShoppingAnnotation
-from domus.domain.storage import JsonDocument
+from domus.domain.storage import JsonDocument, validate_identifier
+from domus.domain.task_material_values import MaterialQuantity
+
+
+def shopping_units(quantity: MaterialQuantity, unit: BaseUnit) -> int:
+    if quantity.is_zero:
+        raise InvalidInput("invalid_material_quantity")
+    if quantity.precision > unit.precision:
+        raise InvalidInput("invalid_material_precision")
+    return stock_units(quantity)
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingAutomationSource:
+    rule_id: str
+    rule_revision: int
+    run_id: str
+    step_index: int
+
+    def __post_init__(self) -> None:
+        validate_identifier(self.rule_id)
+        validate_revision(self.rule_revision)
+        validate_identifier(self.run_id)
+        if type(self.step_index) is not int or self.step_index < 0:
+            raise InvalidInput("invalid_shopping_automation_source")
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,11 +41,18 @@ class ShoppingExtra:
     name: str
     base_unit: BaseUnit
     quantity: int
-    member_id: str
+    member_id: str | None
     created_at: int
     cleared_by: str | None = None
     cleared_at: int | None = None
     annotation: ShoppingAnnotation = ShoppingAnnotation()
+    automation: ShoppingAutomationSource | None = None
+
+    def __post_init__(self) -> None:
+        if (self.member_id is None) == (self.automation is None) or (
+            self.automation is not None and self.product_id is None
+        ):
+            raise InvalidInput("invalid_shopping_extra_origin")
 
 
 class NeedKind(StrEnum):

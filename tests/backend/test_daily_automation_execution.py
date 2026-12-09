@@ -35,6 +35,8 @@ from domus.domain.task_values import TaskContent
 from domus.infrastructure.sqlite import SQLiteDatabase, SQLiteOutbox
 from domus.infrastructure.sqlite_snapshots import _verify_database
 
+WRITER_WAIT_SECONDS = 5.0
+
 
 def enabled(tmp_path):
     service, store, actor, clock = setup(tmp_path)
@@ -94,7 +96,7 @@ def test_due_trigger_admits_durable_work_before_one_ordinary_task_command(tmp_pa
         )
     with closing(sqlite3.connect(store.path)) as db:
         db.row_factory = sqlite3.Row
-        assert _verify_database(db, store, previous=False) == 43
+        assert _verify_database(db, store, previous=False) == 44
 
 
 def test_only_offline_unadmitted_times_are_skipped_and_suppression_survives_restart(tmp_path):
@@ -143,7 +145,13 @@ def test_queued_work_survives_a_real_database_reopen_without_becoming_startup_su
 def test_concurrent_workers_admit_and_execute_one_trigger_once(tmp_path):
     _, engine, store, _, clock, schedule = enabled(tmp_path)
     clock.now.return_value = schedule.next_time.instant_ms
-    other = replace(engine, transactions=SQLiteDatabase(store.path, store.installation))
+    store.busy_timeout = WRITER_WAIT_SECONDS
+    other = replace(
+        engine,
+        transactions=SQLiteDatabase(
+            store.path, store.installation, busy_timeout=WRITER_WAIT_SECONDS
+        ),
+    )
     with ThreadPoolExecutor(max_workers=2) as pool:
         steps = list(pool.map(lambda worker: worker.admit("daily"), (engine, other)))
     assert sorted(step.status for step in steps) == ["admitted", "future"]
@@ -172,6 +180,8 @@ def competing_writers(monkeypatch, leader, follower, first, second):
             yield unit
 
     with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as pool:
+        # Give the contending writer longer than the test's event deadlines.
+        patch.setattr(follower, "busy_timeout", WRITER_WAIT_SECONDS)
         patch.setattr(SQLiteDatabase, "write", gated)
         leading = pool.submit(first)
         assert entered.wait(3)
@@ -306,6 +316,7 @@ def test_admission_receipt_failure_rolls_back_the_queue_and_cursor_together(tmp_
 
 def test_disable_serializes_with_the_atomic_task_effect_and_retains_actual_outcome(tmp_path):
     service, engine, store, _, clock, schedule = enabled(tmp_path)
+    store.busy_timeout = WRITER_WAIT_SECONDS
     step = due(engine, clock, schedule)
     with store.read() as unit:
         current = unit.scheduled_automations.schedule("home", "daily")
@@ -428,7 +439,7 @@ def test_real_durable_backlog_stops_at_rule_and_household_capacity(tmp_path, sco
         assert unit.tasks.definitions("home") == ()
     with closing(sqlite3.connect(store.path)) as db:
         db.row_factory = sqlite3.Row
-        assert _verify_database(db, store, previous=False) == 43
+        assert _verify_database(db, store, previous=False) == 44
 
 
 def test_a_stale_persisted_cursor_does_not_reemit_an_already_known_trigger(tmp_path):
@@ -483,7 +494,7 @@ def test_maximum_supported_rule_still_enables_admits_executes_and_survives_check
     assert engine.execute(step.trigger_key).status == "created"
     with closing(sqlite3.connect(store.path)) as db:
         db.row_factory = sqlite3.Row
-        assert _verify_database(db, store, previous=False) == 43
+        assert _verify_database(db, store, previous=False) == 44
 
 
 def test_rule_owned_execution_continues_after_the_activator_leaves_without_human_proof(tmp_path):

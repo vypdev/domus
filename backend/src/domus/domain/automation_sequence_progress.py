@@ -10,6 +10,7 @@ from domus.domain.automation import (
     AutomationSequence,
     DailyTrigger,
     SequenceStep,
+    ShoppingStep,
     TaskApprovalTrigger,
     TaskStep,
     WaitStep,
@@ -131,6 +132,11 @@ class SequenceProgress:
             raise Conflict("automation_sequence_task_unavailable")
         return replace(self, index=self.index + 1)
 
+    def finish_shopping(self) -> SequenceProgress:
+        if self.status is not SequenceStatus.RUNNING or not isinstance(self.step, ShoppingStep):
+            raise Conflict("automation_sequence_shopping_unavailable")
+        return replace(self, index=self.index + 1)
+
     def halt(self, reason: SequenceHalt) -> SequenceProgress:
         if not self.status.pending:
             raise Conflict("automation_sequence_finished")
@@ -220,18 +226,38 @@ class SequenceActivation:
 
 
 @dataclass(frozen=True, slots=True)
+class ShoppingStepResult:
+    operation_id: str
+    extra_id: str
+    list_id: str
+
+    def __post_init__(self) -> None:
+        for value in (self.operation_id, self.extra_id, self.list_id):
+            validate_identifier(value)
+
+
+@dataclass(frozen=True, slots=True)
 class SequenceStepResult:
     index: int
     completed_at: int
     task_operation_id: str | None = None
     task_occurrence_id: str | None = None
     deadline_ms: int | None = None
+    shopping: ShoppingStepResult | None = None
 
     def __post_init__(self) -> None:
         if type(self.index) is not int or not 0 <= self.index < MAX_SEQUENCE_STEPS:
             raise InvalidInput("invalid_automation_step_index")
         _instant(self.completed_at)
-        if self.deadline_ms is None:
+        if self.shopping is not None:
+            if (
+                not isinstance(self.shopping, ShoppingStepResult)
+                or self.deadline_ms is not None
+                or self.task_operation_id is not None
+                or self.task_occurrence_id is not None
+            ):
+                raise InvalidInput("invalid_automation_sequence_result")
+        elif self.deadline_ms is None:
             if self.task_operation_id is None or self.task_occurrence_id is None:
                 raise InvalidInput("invalid_automation_sequence_result")
             validate_identifier(self.task_operation_id)
@@ -334,6 +360,8 @@ class AutomationSequenceRun:
                 or result.index != index
                 or (result.deadline_ms is not None)
                 != isinstance(self.progress.plan.steps[index], WaitStep)
+                or (result.shopping is not None)
+                != isinstance(self.progress.plan.steps[index], ShoppingStep)
             ):
                 raise InvalidInput("invalid_automation_sequence_run")
 

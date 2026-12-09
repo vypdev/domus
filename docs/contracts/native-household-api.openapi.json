@@ -877,6 +877,25 @@
         "title": "AssignmentBody",
         "type": "object"
       },
+      "AutomatedExtraAttribution": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "automation",
+            "default": "automation",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at"
+        ],
+        "title": "AutomatedExtraAttribution",
+        "type": "object"
+      },
       "AutomationConditionResult": {
         "properties": {
           "conditions": {
@@ -9575,6 +9594,18 @@
             "title": "Plan",
             "type": "string"
           },
+          "requests_shopping": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests Shopping"
+          },
           "revision": {
             "$ref": "#/components/schemas/RevisionText"
           },
@@ -9641,6 +9672,18 @@
       "SequenceDraftSummary": {
         "additionalProperties": false,
         "properties": {
+          "requests_shopping": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests Shopping"
+          },
           "revision": {
             "$ref": "#/components/schemas/RevisionText"
           },
@@ -9721,7 +9764,8 @@
           "version": {
             "enum": [
               3,
-              4
+              4,
+              5
             ],
             "title": "Version",
             "type": "integer"
@@ -10043,7 +10087,8 @@
           "version": {
             "enum": [
               3,
-              4
+              4,
+              5
             ],
             "title": "Version",
             "type": "integer"
@@ -10058,6 +10103,105 @@
           "expected_revision"
         ],
         "title": "SequenceSaveBody",
+        "type": "object"
+      },
+      "SequenceShoppingBody": {
+        "additionalProperties": false,
+        "properties": {
+          "base_unit": {
+            "enum": [
+              "piece",
+              "gram",
+              "millilitre"
+            ],
+            "title": "Base Unit",
+            "type": "string"
+          },
+          "kind": {
+            "const": "shopping.add-extra",
+            "title": "Kind",
+            "type": "string"
+          },
+          "list_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "List Id",
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "Product Id",
+            "type": "string"
+          },
+          "quantity": {
+            "maxLength": 19,
+            "minLength": 1,
+            "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{0,5}[1-9])?$",
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "product_id",
+          "list_id",
+          "base_unit",
+          "quantity"
+        ],
+        "title": "SequenceShoppingBody",
+        "type": "object"
+      },
+      "SequenceShoppingResultDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "extra_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Id"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "operation_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          }
+        },
+        "required": [
+          "operation_id",
+          "extra_id",
+          "list_id",
+          "product_id"
+        ],
+        "title": "SequenceShoppingResultDetail",
         "type": "object"
       },
       "SequenceStatus": {
@@ -10077,6 +10221,7 @@
       "SequenceStepBody": {
         "discriminator": {
           "mapping": {
+            "shopping.add-extra": "#/components/schemas/SequenceShoppingBody",
             "task.create": "#/components/schemas/CreateTaskProposalBody",
             "wait": "#/components/schemas/SequenceWaitBody"
           },
@@ -10088,6 +10233,9 @@
           },
           {
             "$ref": "#/components/schemas/SequenceWaitBody"
+          },
+          {
+            "$ref": "#/components/schemas/SequenceShoppingBody"
           }
         ]
       },
@@ -10112,6 +10260,16 @@
           "index": {
             "title": "Index",
             "type": "integer"
+          },
+          "shopping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SequenceShoppingResultDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "task_occurrence_id": {
             "anyOf": [
@@ -10213,6 +10371,11 @@
           },
           "may_admit_manual": {
             "title": "May Admit Manual",
+            "type": "boolean"
+          },
+          "may_grant_shopping": {
+            "default": false,
+            "title": "May Grant Shopping",
             "type": "boolean"
           },
           "may_grant_tasks": {
@@ -10602,9 +10765,13 @@
                 "$ref": "#/components/schemas/ExtraAttribution"
               },
               {
+                "$ref": "#/components/schemas/AutomatedExtraAttribution"
+              },
+              {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Attribution"
           },
           "incoming": {
             "title": "Incoming",

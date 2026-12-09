@@ -14,10 +14,18 @@ from domus.application.automation_sequence_terminal import SequenceTerminals, or
 from domus.application.commands import AtomicCommands, Change
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.ports import Clock, Identifiers, Transactions, UnitOfWork
+from domus.application.shopping_requests import ShoppingRequest
 from domus.application.task_creation_command import TaskCreationCommand
 from domus.application.task_events import lifecycle_page
 from domus.application.task_requests import CreateTask
-from domus.domain.automation import DailyTrigger, TaskApprovalTrigger, TaskStep, WaitStep
+from domus.domain.automation import (
+    SHOPPING_REQUEST_ACTION,
+    DailyTrigger,
+    ShoppingStep,
+    TaskApprovalTrigger,
+    TaskStep,
+    WaitStep,
+)
 from domus.domain.automation_sequence_progress import (
     AutomationSequenceRun,
     SequenceActivation,
@@ -26,11 +34,13 @@ from domus.domain.automation_sequence_progress import (
     SequenceProgress,
     SequenceStatus,
     SequenceStepResult,
+    ShoppingStepResult,
     sequence_approval_key,
     sequence_daily_key,
     sequence_step_key,
 )
 from domus.domain.errors import Conflict, Forbidden, InvalidInput, NotFound, StorageFailure
+from domus.domain.shopping_needs import ShoppingAutomationSource
 from domus.domain.storage import CommandKey, JsonDocument, Receipt
 from domus.domain.task_events import TaskEventKind
 from domus.domain.task_values import VerificationState
@@ -113,25 +123,50 @@ class SequenceTaskAuthority:
     request: CreateTask
 
     def require(self, command: CommandKey, unit: UnitOfWork) -> None:
-        binding = self.run.binding
-        active = require_active_sequence(unit, self.scope, binding.rule_id)
+        _require_step_authority(command, unit, self.scope, self.run, "task.create")
         step = self.run.progress.step
-        if (
-            command
-            != CommandKey(
-                binding.household_id,
-                binding.principal,
-                "task.create",
-                sequence_step_key(self.run.run_id, self.run.progress.index),
-            )
-            or active.binding != binding
-            or active.plan != self.run.progress.plan
-            or unit.automation_sequences.run(binding.household_id, self.run.run_id) != self.run
-            or self.run.progress.status is not SequenceStatus.RUNNING
-            or not isinstance(step, TaskStep)
-            or self.request != CreateTask(step.task)
-        ):
+        if not isinstance(step, TaskStep) or self.request != CreateTask(step.task):
             raise Forbidden("automation_sequence_grant_denied")
+
+
+@dataclass(frozen=True, slots=True)
+class SequenceShoppingAuthority:
+    scope: MaintenanceScope
+    run: AutomationSequenceRun
+    step: ShoppingStep
+
+    def require(self, command: CommandKey, unit: UnitOfWork) -> None:
+        _require_step_authority(command, unit, self.scope, self.run, SHOPPING_REQUEST_ACTION)
+        if self.run.progress.step != self.step:
+            raise Forbidden("automation_sequence_grant_denied")
+
+
+def _require_step_authority(
+    command: CommandKey,
+    unit: UnitOfWork,
+    scope: MaintenanceScope,
+    run: AutomationSequenceRun,
+    action: str,
+) -> None:
+    binding = run.binding
+    active = require_active_sequence(unit, scope, binding.rule_id)
+    if (
+        command != _step_command(run, action)
+        or active.binding != binding
+        or active.plan != run.progress.plan
+        or unit.automation_sequences.run(binding.household_id, run.run_id) != run
+        or run.progress.status is not SequenceStatus.RUNNING
+    ):
+        raise Forbidden("automation_sequence_grant_denied")
+
+
+def _step_command(run: AutomationSequenceRun, action: str) -> CommandKey:
+    return CommandKey(
+        run.binding.household_id,
+        run.binding.principal,
+        action,
+        sequence_step_key(run.run_id, run.progress.index),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,14 +392,10 @@ class SequenceExecution:
                 return run, None
             result = SequenceStepResult(progress.index, now, deadline_ms=deadline)
             return run.advance(matured, result), None
-        # A queued or terminal run is handled before this step. Wait was the other plan variant.
+        if isinstance(step, ShoppingStep):
+            return self._request_shopping(unit, run, step)
         assert isinstance(step, TaskStep)
-        command = CommandKey(
-            home,
-            run.binding.principal,
-            "task.create",
-            sequence_step_key(run.run_id, progress.index),
-        )
+        command = _step_command(run, "task.create")
         request = CreateTask(step.task)
         authority = SequenceTaskAuthority(self.scope, run, request)
         receipt = TaskCreationCommand(
@@ -377,6 +408,46 @@ class SequenceExecution:
             cast(str, receipt.result.decode().get("occurrence_id")),
         )
         return run.advance(progress.finish_task(), result), receipt
+
+    def _request_shopping(
+        self, unit: UnitOfWork, run: AutomationSequenceRun, step: ShoppingStep
+    ) -> tuple[AutomationSequenceRun, Receipt | None]:
+        binding = run.binding
+        progress = run.progress
+        command = _step_command(run, SHOPPING_REQUEST_ACTION)
+        payload = step.document()
+        request = ShoppingRequest.from_step(step)
+        source = ShoppingAutomationSource(
+            binding.rule_id, binding.rule_revision, run.run_id, progress.index
+        )
+
+        def apply(current: UnitOfWork) -> Change:
+            extra = request.add(current, binding.household_id, source, self.clock, self.identifiers)
+            result = JsonDocument.from_value({"extra_id": extra.extra_id, "list_id": step.list_id})
+            event = JsonDocument.from_value({"version": 1, "kind": SHOPPING_REQUEST_ACTION})
+            return Change(result, payload, event)
+
+        authority = SequenceShoppingAuthority(self.scope, run, step)
+        commands = AtomicCommands(self.transactions, authority, self.clock, self.identifiers)
+        try:
+            receipt = commands.in_unit(unit, command, payload, apply)
+        except (NotFound, InvalidInput) as error:
+            # Target validation happens before insertion. Failures after that point roll back.
+            if error.code not in (
+                "inventory_product_missing",
+                "shopping_list_missing",
+                "invalid_inventory_unit",
+            ):
+                raise
+            return run.advance(progress.halt(SequenceHalt.DENIED)), None
+        result = receipt.result.decode()
+        if result.get("list_id") != step.list_id:
+            raise StorageFailure("invalid_automation_sequence_shopping_proof")
+        effect = ShoppingStepResult(
+            receipt.operation_id, cast(str, result.get("extra_id")), step.list_id
+        )
+        completed = SequenceStepResult(progress.index, receipt.created_at, shopping=effect)
+        return run.advance(progress.finish_shopping(), completed), receipt
 
 
 def original_sequence_admission(receipt: Receipt) -> AutomationSequenceRun:

@@ -34,7 +34,7 @@ def test_packaged_metadata_migrates_preserves_literals_restarts_and_restores(ima
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout) == {
         "source_schema": version,
-        "current_schema": 43,
+        "current_schema": 44,
         "original_columns_preserved": True,
         "migration_rollback": True,
         "literal_metadata": True,

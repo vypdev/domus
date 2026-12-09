@@ -87,3 +87,18 @@ supported instant. Proposed and adoption times are unavailable at that boundary.
 The regression exercised the real planner and confirmed that the approved state
 remains readable before disablement. Exact-source CI, review and installed
 Edge.128 acceptance remain delivery gates.
+
+## Shopping requests from sequences
+
+[Domus #199](https://github.com/vypdev/domus/issues/199) extends the sequence
+qualification with a versioned Shopping step. The [owning specification](../../specs/automation-task-sequences.md#shopping-request-action-from-an-automation-sequence)
+defines the action and its traceable cases.
+
+| Cases | Assertions and evidence |
+|---|---|
+| C37 | [Sequence editor and transport tests](../../frontend/tests/automation-sequences.test.ts) exercise destination and product selection, exact quantities, reviewed grants and invalid drafts. The [Chromium journeys](../../frontend/tests/e2e/automation-sequences.spec.ts) save, enable and run the action with keyboard and touch in English and Spanish. |
+| C38, C39 | [Worker and provenance tests](../../tests/backend/test_automation_sequence_shopping.py) check the pinned grant, the current member's permission for new admissions, restart after a wait, and the request's rule, run and operation. [HTTP tests](../../tests/backend/test_automation_sequence_http.py) verify the selected list and unchanged Pantry balance in both compositions. |
+| C40, C41 | The worker tests race duplicate advancement and cancellation or disablement against the request. They check rollback on a writer failure and distinct receipts when a new run is admitted. |
+| C42 | The worker tests deny a missing destination and limit retained effects to valid request references. The Chromium journeys follow the result to the selected list and open its sources. |
+| C43 | The HTTP tests preserve member attribution for the existing manual request, use the standard purchase command for the tracked product and clear the automated request independently. An open purchase and an explicit request retain their separate lifecycles. |
+| C44 | [Legacy migration tests](../../tests/backend/test_shopping_unit_migration.py) and [packaged compatibility tests](../../tests/containers/test_app_compatibility.py) cover schema 20, the schema-43 Edge.131 predecessor, and rollback. The worker tests restore checkpoints before and after the effect. Exact PR checks, review and installed Edge acceptance complete this case. |

@@ -266,6 +266,11 @@ export interface ExtraAttribution {
   readonly createdAt: string;
 }
 
+export interface AutomatedExtraAttribution {
+  readonly kind: 'automation';
+  readonly createdAt: string;
+}
+
 export interface PurchaseSession extends ExtraAttribution {
   readonly id: string;
   readonly storeName: string | null;
@@ -316,7 +321,7 @@ export interface ShoppingSource {
   readonly stock: string;
   readonly incoming: string;
   readonly toBuy: string;
-  readonly attribution: ExtraAttribution | null;
+  readonly attribution: ExtraAttribution | AutomatedExtraAttribution | null;
   readonly annotation?: ShoppingAnnotation | null;
 }
 
