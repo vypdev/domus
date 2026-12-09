@@ -6,13 +6,13 @@ The current Edge package contains the immutable runtime declared in
 Edge.133 includes Shopping request steps to automation sequences and uses schema 44.
 Stop Edge.131 and keep its matching schema-43 cold backup before upgrading.
 Restore that backup with Edge.131 if you must roll back. See the
-[automation user guide](../docs/user-guide.md#task-sequences) for selecting a product,
+[automation user guide](../docs/user-guide.md#automation-sequences) for selecting a product,
 choosing a list and opening the committed request from run history.
 
 Edge.131 adds task-approval sequence triggers and uses schema 43. Before
 upgrading from Edge.130, stop the app and preserve a matching schema-42
 cold backup. Roll back by restoring Edge.130 and that backup together.
-See the [automation user guide](../docs/user-guide.md#task-sequences) for
+See the [automation user guide](../docs/user-guide.md#automation-sequences) for
 selection, activation and the approval outcome in run history.
 
 Edge.115 includes **Shopping view / Vista de compras** and **Add a request to /
