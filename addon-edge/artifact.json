@@ -268,8 +268,8 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "c9c5891fb7eb3b6628c88d8bef20d49fd5f99d81cff2597f00fa4d0a9086a404",
-  "sourceCommit": "0a27593c753bfdd4c2a60df430e36c25a08a6540",
+  "sourceArchiveSHA256": "6de384c2e240a0786150352ce9d0aa6fbeb7cc23f11c9cb998ef3f8051c9c014",
+  "sourceCommit": "8e3dfc373c78feb76fa9bf80b21fa8111cc7e973",
   "storageSchema": 44,
   "uiFiles": {
     ".vite/manifest.json": "8fa81cdbc717f3122d6288d62d7b1c2e58ae22e23f9538817469c2456e804c60",
@@ -277,6 +277,6 @@
     "assets/index-Do4akxjy.js": "92c013e6435a4495298127056e0b262b2e13517a872c8d020128f6e0ed16254f",
     "index.html": "1c74ce2514f1b9bf422238c2adf86f2bf5febeb38f467bcb85d4c5f0d50d6518"
   },
-  "version": "0.0.0-edge.134",
+  "version": "0.0.0-edge.135",
   "wheelSHA256": "2f6671d1eea1da68a928a71927fb04198c8241624527f7bc6f3bd1b4b0202f07"
 }

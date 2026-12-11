@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.135
+
+- Preserve the Domus address and selected projection when retrying sensor setup.
+
 ## 0.0.0-edge.134
 
 - Add an opt-in Home Assistant sensor for one member's posted weekly Family points.
