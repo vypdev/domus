@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.134
+
+- Add an opt-in Home Assistant sensor for one member's posted weekly Family points.
+
 ## 0.0.0-edge.133
 
 - Preserve a sequence draft when its Shopping choices cannot be loaded with current access.
