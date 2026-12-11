@@ -16,18 +16,38 @@ from homeassistant.util import dt as dt_util
 from . import CALENDAR, CONF_PROJECTION, COUNT_PROJECTIONS, DOMAIN
 from .client import CalendarClient
 from .connection import InvalidCredential, InvalidEndpoint, ProjectionUnavailable
-from .count_client import CountClient
+from .count_client import FAMILY_POINTS, CountClient
 from .shopping_client import SHOPPING, SHOPPING_TITLE, ShoppingClient
 from .task_client import TASKS, TASKS_TITLE, TaskClient
+
+CONF_SHARE_FAMILY_POINTS = "share_family_points"
 
 
 class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Verify a connection before accepting an installation-bound entry."""
 
     VERSION = 1
+    _family_points_input: dict[str, str]
 
     async def async_step_user(self, user_input: dict[str, str] | None = None):
+        if user_input is not None and user_input.get(CONF_PROJECTION) == FAMILY_POINTS:
+            self._family_points_input = user_input
+            return await self.async_step_family_visibility()
         return await self._configure("user", user_input)
+
+    async def async_step_family_visibility(self, user_input: dict[str, bool] | None = None):
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get(CONF_SHARE_FAMILY_POINTS) is True:
+                details = self._family_points_input
+                del self._family_points_input
+                return await self._configure("user", details)
+            errors[CONF_SHARE_FAMILY_POINTS] = "confirm_family_visibility"
+        return self.async_show_form(
+            step_id="family_visibility",
+            data_schema=vol.Schema({vol.Required(CONF_SHARE_FAMILY_POINTS, default=False): bool}),
+            errors=errors,
+        )
 
     async def async_step_reconfigure(self, user_input: dict[str, str] | None = None):
         return await self._configure("reconfigure", user_input)
@@ -58,7 +78,13 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 elif projection in COUNT_PROJECTIONS:
                     client = CountClient(session, url, token, projection)
                     await client.read()
-                    title = f"{COUNT_PROJECTIONS[projection]} ({client.channel})"
+                    name = (
+                        "Puntos semanales de Familia de Domus"
+                        if projection == FAMILY_POINTS
+                        and self.hass.config.language.split("-", 1)[0].lower() == "es"
+                        else COUNT_PROJECTIONS[projection]
+                    )
+                    title = f"{name} ({client.channel})"
                 else:
                     client = CalendarClient(session, url, token)
                     await client.probe(dt_util.utcnow())

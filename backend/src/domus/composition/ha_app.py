@@ -11,6 +11,11 @@ from domus.domain.errors import DomusError, InvalidInput
 from domus.domain.storage import JsonDocument
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
+from domus.entrypoints.ha_family_points_http import (
+    FAMILY_POINTS_DIGEST_ENV,
+    FAMILY_POINTS_MEMBER_ENV,
+    FamilyPointsGrant,
+)
 from domus.entrypoints.ha_projection_http import validate_digest
 from domus.entrypoints.ha_shopping_http import SHOPPING_DIGEST_ENV
 from domus.entrypoints.ha_stock_http import STOCK_DIGEST_ENV
@@ -27,7 +32,15 @@ _DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 def _options(
     directory: int,
-) -> tuple[tuple[str, ...], str | None, str | None, str | None, str | None, str | None]:
+) -> tuple[
+    tuple[str, ...],
+    str | None,
+    str | None,
+    str | None,
+    str | None,
+    str | None,
+    FamilyPointsGrant | None,
+]:
     descriptor = os.open(
         "options.json",
         os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
@@ -57,6 +70,8 @@ def _options(
             "ha_stock_digest",
             "ha_shopping_digest",
             "ha_tasks_digest",
+            "ha_family_points_member",
+            "ha_family_points_digest",
         }
         or type(value.get("public_origins")) is not list
     ):
@@ -86,8 +101,23 @@ def _options(
         if "ha_tasks_digest" in value
         else None
     )
+    family_points_grant = None
+    if "ha_family_points_member" in value or "ha_family_points_digest" in value:
+        member_id = value.get("ha_family_points_member")
+        digest = value.get("ha_family_points_digest")
+        if not isinstance(member_id, str) or not isinstance(digest, str):
+            raise InvalidInput("invalid_ha_family_points_options")
+        family_points_grant = FamilyPointsGrant(member_id, digest)
     origins = PublicOrigins(tuple(cast(list[str], value["public_origins"]))).values
-    return origins, calendar_digest, deadline_digest, stock_digest, shopping_digest, tasks_digest
+    return (
+        origins,
+        calendar_digest,
+        deadline_digest,
+        stock_digest,
+        shopping_digest,
+        tasks_digest,
+        family_points_grant,
+    )
 
 
 def _provision(directory: int) -> None:
@@ -138,9 +168,15 @@ def _run(channel: str) -> None:
         info = os.fstat(directory)
         if info.st_uid != _ROOT_UID or stat.S_IMODE(info.st_mode) & 0o022:
             raise InvalidInput("unsafe_app_data_parent")
-        origins, calendar_digest, deadline_digest, stock_digest, shopping_digest, tasks_digest = (
-            _options(directory)
-        )
+        (
+            origins,
+            calendar_digest,
+            deadline_digest,
+            stock_digest,
+            shopping_digest,
+            tasks_digest,
+            family_points_grant,
+        ) = _options(directory)
         _provision(directory)
     finally:
         os.close(directory)
@@ -148,6 +184,12 @@ def _run(channel: str) -> None:
     arguments = [_ENTRYPOINT, "--channel", channel, "--data-directory", str(_DATA_ROOT / "domus")]
     for origin in origins:
         arguments.extend(("--public-origin", origin))
+    family_environment = {}
+    if family_points_grant is not None:
+        family_environment = {
+            FAMILY_POINTS_MEMBER_ENV: family_points_grant.member_id,
+            FAMILY_POINTS_DIGEST_ENV: family_points_grant.digest,
+        }
     os.execve(
         _ENTRYPOINT,
         arguments,
@@ -162,6 +204,7 @@ def _run(channel: str) -> None:
             **({STOCK_DIGEST_ENV: stock_digest} if stock_digest is not None else {}),
             **({SHOPPING_DIGEST_ENV: shopping_digest} if shopping_digest is not None else {}),
             **({TASKS_DIGEST_ENV: tasks_digest} if tasks_digest is not None else {}),
+            **family_environment,
         },
     )
 

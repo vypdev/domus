@@ -48,3 +48,5 @@ schema:
   ha_stock_digest: str?
   ha_shopping_digest: str?
   ha_tasks_digest: str?
+  ha_family_points_member: str?
+  ha_family_points_digest: str?

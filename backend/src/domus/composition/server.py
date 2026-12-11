@@ -29,6 +29,11 @@ from domus.entrypoints.administration_http import AdministrationHTTPContext
 from domus.entrypoints.entry_context import EntryHTTPContext
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
+from domus.entrypoints.ha_family_points_http import (
+    FAMILY_POINTS_DIGEST_ENV,
+    FAMILY_POINTS_MEMBER_ENV,
+    FamilyPointsGrant,
+)
 from domus.entrypoints.ha_shopping_http import SHOPPING_DIGEST_ENV
 from domus.entrypoints.ha_stock_http import STOCK_DIGEST_ENV
 from domus.entrypoints.ha_tasks_http import TASKS_DIGEST_ENV
@@ -88,6 +93,7 @@ def create_owned_runtime(
     ha_stock_digest: str | None = None,
     ha_shopping_digest: str | None = None,
     ha_tasks_digest: str | None = None,
+    ha_family_points_grant: FamilyPointsGrant | None = None,
 ) -> AuthenticationRuntime:
     config = OAuthConfiguration(HAEndpoint(ha_origin), public_origin, development_http)
     storage = open_storage(data_directory, channel)
@@ -101,6 +107,7 @@ def create_owned_runtime(
             ha_stock_digest,
             ha_shopping_digest,
             ha_tasks_digest,
+            ha_family_points_grant,
         )
         runtime.storage = storage
         return runtime
@@ -121,6 +128,7 @@ def create_runtime(
     ha_stock_digest: str | None = None,
     ha_shopping_digest: str | None = None,
     ha_tasks_digest: str | None = None,
+    ha_family_points_grant: FamilyPointsGrant | None = None,
     database: Path | None = None,
 ) -> AuthenticationRuntime:
     installation = Installation(instance_id, channel)
@@ -139,6 +147,7 @@ def create_runtime(
         ha_stock_digest,
         ha_shopping_digest,
         ha_tasks_digest,
+        ha_family_points_grant,
     )
 
 
@@ -151,6 +160,7 @@ def _compose(
     ha_stock_digest: str | None,
     ha_shopping_digest: str | None,
     ha_tasks_digest: str | None = None,
+    ha_family_points_grant: FamilyPointsGrant | None = None,
 ) -> AuthenticationRuntime:
     clock, entropy = MonotonicClock(), SecureEntropy()
     identity = StandaloneIdentity(
@@ -201,6 +211,7 @@ def _compose(
         ha_stock_digest,
         ha_shopping_digest,
         ha_tasks_digest,
+        family_points_grant=ha_family_points_grant,
         public_origin=config.public_origin,
     )
     worker = points = points_worker = automations = None
@@ -246,6 +257,9 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
             raise InvalidInput("invalid_bind_port")
         if args.development_http and args.host not in ("127.0.0.1", "::1"):
             raise InvalidInput("development_requires_loopback")
+        family_points_grant = FamilyPointsGrant.optional(
+            os.environ.get(FAMILY_POINTS_MEMBER_ENV), os.environ.get(FAMILY_POINTS_DIGEST_ENV)
+        )
         if args.data_directory is not None:
             if args.instance_id is not None:
                 raise InvalidInput("invalid_persistent_configuration")
@@ -260,6 +274,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_stock_digest=os.environ.get(STOCK_DIGEST_ENV),
                 ha_shopping_digest=os.environ.get(SHOPPING_DIGEST_ENV),
                 ha_tasks_digest=os.environ.get(TASKS_DIGEST_ENV),
+                ha_family_points_grant=family_points_grant,
             )
         else:
             if not args.instance_id:
@@ -275,6 +290,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_stock_digest=os.environ.get(STOCK_DIGEST_ENV),
                 ha_shopping_digest=os.environ.get(SHOPPING_DIGEST_ENV),
                 ha_tasks_digest=os.environ.get(TASKS_DIGEST_ENV),
+                ha_family_points_grant=family_points_grant,
                 database=args.database,
             )
     except DomusError as error:

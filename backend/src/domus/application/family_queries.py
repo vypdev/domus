@@ -14,7 +14,8 @@ from domus.application.reward_funding import reward_balance
 from domus.application.task_authorization import TaskAccess, TaskActor
 from domus.application.task_ports import TaskCursors
 from domus.domain.calendar_values import CalendarRange
-from domus.domain.identity import HumanIdentity, Permission
+from domus.domain.errors import NotFound
+from domus.domain.identity import HumanIdentity, MemberStatus, Permission
 from domus.domain.points import conserved_shares
 from domus.domain.recurrence_time import TimePolicy
 from domus.domain.rewards import RewardSpend
@@ -62,6 +63,44 @@ class FamilyWeek:
     completed_count: int
 
 
+def _current_week(
+    home: Household, times: RecurrenceTimes, clock: Clock
+) -> tuple[CalendarRange, int, int]:
+    policy = TimePolicy(home.time_zone, times.data_identity)
+    today = times.local_at(clock.now(), policy).local.date()
+    monday = today - timedelta(days=today.weekday())
+    period = CalendarRange(max(date(1970, 1, 1), monday), monday + timedelta(days=7))
+    return (
+        period,
+        calendar_boundary(period.start, times, policy),
+        calendar_boundary(period.end, times, policy),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class WeeklyFamilyPoints:
+    earned_minor: int
+
+
+@dataclass(frozen=True, slots=True)
+class InstallationFamilyPoints:
+    transactions: Transactions
+    scope: MaintenanceScope
+    member_id: str
+    clock: Clock
+    times: RecurrenceTimes
+
+    def read(self) -> WeeklyFamilyPoints:
+        with self.transactions.read() as unit:
+            home = self.scope.require(unit)
+            member = unit.members.get(home.household_id, self.member_id)
+            if member is None or member.status is not MemberStatus.ACTIVE:
+                raise NotFound("family_points_member_unavailable")
+            _, start, end = _current_week(home, self.times, self.clock)
+            _, earned = unit.points.member_totals(home.household_id, self.member_id, start, end)
+            return WeeklyFamilyPoints(earned)
+
+
 @dataclass(frozen=True, slots=True)
 class FamilyQueries:
     transactions: Transactions
@@ -79,12 +118,7 @@ class FamilyQueries:
     def overview(self, clock: Clock) -> FamilyWeek:
         with self.transactions.read() as unit:
             home, actor = self._access(unit)
-            policy = TimePolicy(home.time_zone, self.times.data_identity)
-            today = self.times.local_at(clock.now(), policy).local.date()
-            monday = today - timedelta(days=today.weekday())
-            period = CalendarRange(max(date(1970, 1, 1), monday), monday + timedelta(days=7))
-            start = calendar_boundary(period.start, self.times, policy)
-            end = calendar_boundary(period.end, self.times, policy)
+            period, start, end = _current_week(home, self.times, clock)
             household_id, member_id = home.household_id, actor.member.member_id
             _, earned = unit.points.member_totals(household_id, member_id, start, end)
             completed = sum(1 for _ in unit.points.member_work(household_id, member_id, start, end))

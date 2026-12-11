@@ -7,6 +7,7 @@ import sys
 import tempfile
 from contextlib import asynccontextmanager, nullcontext, suppress
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
@@ -37,6 +38,11 @@ DEADLINES_OTHER = f"{OTHER_UUID}.edge.deadlines.{'c' * 64}"
 STOCK_PATH = "/api/v1/ha/low-stock-products"
 STOCK_FIRST = f"{NATIVE_UUID}.edge.stock.{'a' * 64}"
 STOCK_ROTATED = f"{NATIVE_UUID}.edge.stock.{'b' * 64}"
+FAMILY_POINTS_PATH = "/api/v1/ha/family-weekly-points"
+FAMILY_POINTS_FIRST = f"{NATIVE_UUID}.edge.family-points.child.fixture.{'a' * 64}"
+FAMILY_POINTS_ROTATED = f"{NATIVE_UUID}.edge.family-points.child.fixture.{'b' * 64}"
+FAMILY_POINTS_OTHER = f"{NATIVE_UUID}.edge.family-points.other.{'c' * 64}"
+FAMILY_POINTS_DISTINCT = f"{OTHER_UUID}.edge.family-points.child.fixture.{'d' * 64}"
 SHOPPING_PATH = "/api/v1/ha/shopping-list"
 SHOPPING_FIRST = f"{NATIVE_UUID}.edge.shopping.{'a' * 64}"
 SHOPPING_ROTATED = f"{NATIVE_UUID}.edge.shopping.{'b' * 64}"
@@ -109,6 +115,13 @@ async def configure(hass, url, token, entry=None, *, projection=None):
     return await hass.config_entries.flow.async_init(DOMAIN, context=context, data=data)
 
 
+async def confirm_family_visibility(hass, form, share=True):
+    assert form["type"] == "form" and form["step_id"] == "family_visibility"
+    return await hass.config_entries.flow.async_configure(
+        form["flow_id"], {"share_family_points": share}
+    )
+
+
 def entity_id(hass, entry):
     return entity_registry(hass).async_get_entity_id("calendar", DOMAIN, entry.unique_id)
 
@@ -124,6 +137,12 @@ def deadline_entities(hass, entry):
 def stock_entity(hass, entry):
     return entity_registry(hass).async_get_entity_id(
         "sensor", DOMAIN, f"{entry.unique_id}.low_stock_products"
+    )
+
+
+def family_points_entity(hass, entry):
+    return entity_registry(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.unique_id}.earned_minor"
     )
 
 
@@ -160,6 +179,17 @@ def assert_stock_state(hass, entity, expected):
     assert set(state.attributes) <= {"friendly_name", "state_class"}
     if expected != STATE_UNAVAILABLE:
         assert state.attributes["state_class"] == "measurement"
+
+
+def assert_family_points_state(hass, entity, expected):
+    state = hass.states.get(entity)
+    if expected == STATE_UNAVAILABLE:
+        assert state.state == STATE_UNAVAILABLE
+    else:
+        assert Decimal(state.state) == Decimal(expected)
+        assert state.attributes["unit_of_measurement"] == "pts"
+        assert state.attributes["state_class"] == "measurement"
+    assert set(state.attributes) <= {"friendly_name", "state_class", "unit_of_measurement"}
 
 
 def entity_states(hass, entities):
@@ -208,6 +238,14 @@ class Fixture:
         self.stock_grant = STOCK_FIRST
         self.stock_body = b'{"low_stock_products":0}'
         self.stock_status = 200
+        self.family_points_grants = {
+            FAMILY_POINTS_FIRST,
+            FAMILY_POINTS_OTHER,
+            FAMILY_POINTS_DISTINCT,
+        }
+        self.family_points_body = b'{"earned_minor":0}'
+        self.family_points_status = 200
+        self.family_points_requests = 0
         self.shopping_grant = SHOPPING_FIRST
         self.shopping_body = b'{"items":[]}'
         self.shopping_status = 200
@@ -239,6 +277,17 @@ class Fixture:
             return web.Response(status=401)
         return web.Response(
             status=self.stock_status, body=self.stock_body, content_type="application/json"
+        )
+
+    async def respond_family_points(self, request):
+        self.family_points_requests += 1
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if token not in self.family_points_grants:
+            return web.Response(status=401)
+        return web.Response(
+            status=self.family_points_status,
+            body=self.family_points_body,
+            content_type="application/json",
         )
 
     async def respond_deadlines(self, request):
@@ -330,6 +379,7 @@ async def fixtures():
     app.router.add_get(PATH, fixture.respond)
     app.router.add_get(DEADLINES_PATH, fixture.respond_deadlines)
     app.router.add_get(STOCK_PATH, fixture.respond_stock)
+    app.router.add_get(FAMILY_POINTS_PATH, fixture.respond_family_points)
     app.router.add_get(SHOPPING_PATH, fixture.respond_shopping)
     app.router.add_get(TASKS_PATH, fixture.respond_tasks)
     runner = web.AppRunner(app, access_log=None)
@@ -470,6 +520,7 @@ async def fixtures():
             assert state is None or state.state == "unavailable"
             entry_id, identity, sensors = await deadline_fixtures(hass, fixture)
             stock_entry, stock_identity, stock_id = await stock_fixtures(hass, fixture)
+            family_points = await family_points_fixtures(hass, fixture)
             shopping = await shopping_fixtures(hass, fixture)
             tasks = await task_fixtures(hass, fixture)
         process = await asyncio.create_subprocess_exec(
@@ -483,6 +534,7 @@ async def fixtures():
             stock_entry,
             stock_identity,
             stock_id,
+            *family_points,
             *shopping,
             *tasks,
             stdout=asyncio.subprocess.PIPE,
@@ -643,6 +695,87 @@ async def stock_fixtures(hass, fixture):
     await hass.async_block_till_done()
     assert stock_entity(hass, entry) == entity
     assert_stock_state(hass, entity, "27")
+    return entry.entry_id, entry.unique_id, entity
+
+
+async def family_points_fixtures(hass, fixture):
+    form = await configure(hass, NATIVE, STOCK_FIRST, projection="family-points")
+    rejected = await confirm_family_visibility(hass, form)
+    assert rejected["errors"] == {"token": "invalid_auth"}
+    assert fixture.family_points_requests == 0
+
+    form = await configure(hass, NATIVE, FAMILY_POINTS_FIRST, projection="family-points")
+    declined = await confirm_family_visibility(hass, form, share=False)
+    assert declined["errors"] == {"share_family_points": "confirm_family_visibility"}
+    assert fixture.family_points_requests == 0
+    created = await confirm_family_visibility(hass, declined)
+    assert created["type"] == "create_entry", created.get("errors")
+    assert created["title"] == "Domus weekly Family points (edge)"
+    entry = created["result"]
+    await hass.async_block_till_done()
+    entity = family_points_entity(hass, entry)
+    assert entity == "sensor.domus_weekly_family_points"
+    assert entry.unique_id == f"{NATIVE_UUID}.edge.family-points.child.fixture"
+    assert "share_family_points" not in entry.data
+    assert_family_points_state(hass, entity, "0")
+
+    form = await configure(hass, NATIVE, FAMILY_POINTS_FIRST, projection="family-points")
+    duplicate = await confirm_family_visibility(hass, form)
+    assert duplicate["reason"] == "already_configured"
+    changed_member = await configure(hass, NATIVE, FAMILY_POINTS_OTHER, entry)
+    assert changed_member["reason"] == "wrong_source"
+
+    for locale, caption, name, confirm in (
+        (
+            "en",
+            "Weekly Family points (read-only)",
+            "Domus weekly Family points",
+            "Confirm who can see Family points",
+        ),
+        (
+            "es",
+            "Puntos semanales de Familia (solo lectura)",
+            "Puntos semanales de Familia de Domus",
+            "Confirma quién puede ver los puntos de Familia",
+        ),
+    ):
+        selector = await async_get_translations(hass, locale, "selector", [DOMAIN])
+        assert selector[f"component.{DOMAIN}.selector.projection.options.family-points"] == caption
+        labels = await async_get_translations(hass, locale, "entity", [DOMAIN])
+        assert labels[f"component.{DOMAIN}.entity.sensor.weekly_family_points.name"] == name
+        options = await async_get_translations(hass, locale, "config", [DOMAIN])
+        assert options[f"component.{DOMAIN}.config.step.family_visibility.title"] == confirm
+
+    coordinator = entry.runtime_data
+    assert coordinator.update_interval == timedelta(minutes=1)
+    for invalid in (
+        b'{"earned_minor":"175"}',
+        b'{"earned_minor":true}',
+        b'{"earned_minor":1.75}',
+        b'{"earned_minor":0,"earned_minor":175}',
+        b'{"earned_minor":175,"member":"private"}',
+        b'{"earned_minor":9223372036854775808}',
+    ):
+        fixture.family_points_body = invalid
+        await coordinator.async_refresh()
+        assert_family_points_state(hass, entity, STATE_UNAVAILABLE)
+    fixture.family_points_body = b'{"earned_minor":175}'
+    fixture.family_points_status = 503
+    await coordinator.async_refresh()
+    assert_family_points_state(hass, entity, STATE_UNAVAILABLE)
+    fixture.family_points_status = 200
+    await coordinator.async_refresh()
+    assert_family_points_state(hass, entity, "1.75")
+
+    fixture.family_points_grants.remove(FAMILY_POINTS_FIRST)
+    fixture.family_points_grants.add(FAMILY_POINTS_ROTATED)
+    await coordinator.async_refresh()
+    assert_family_points_state(hass, entity, STATE_UNAVAILABLE)
+    rotated = await configure(hass, NATIVE, FAMILY_POINTS_ROTATED, entry)
+    assert rotated["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert family_points_entity(hass, entry) == entity
+    assert_family_points_state(hass, entity, "1.75")
     return entry.entry_id, entry.unique_id, entity
 
 
@@ -910,6 +1043,9 @@ async def verify_sensor_restart(
     stock_entry,
     stock_identity,
     stock_id,
+    family_points_entry,
+    family_points_identity,
+    family_points_id,
     shopping_entry,
     shopping_identity,
     shopping_id,
@@ -928,6 +1064,19 @@ async def verify_sensor_restart(
         assert stock_entity(restarted, stock) == stock_id
         assert_stock_state(restarted, stock_id, "27")
         assert await restarted.config_entries.async_unload(stock_entry)
+        family_points = restarted.config_entries.async_get_entry(family_points_entry)
+        assert family_points.unique_id == family_points_identity
+        assert family_points_entity(restarted, family_points) == family_points_id
+        assert_family_points_state(restarted, family_points_id, "1.75")
+        assert await restarted.config_entries.async_unload(family_points_entry)
+        form = await configure(
+            restarted, NATIVE, FAMILY_POINTS_DISTINCT, projection="family-points"
+        )
+        spanish_family_points = await confirm_family_visibility(restarted, form)
+        assert spanish_family_points["type"] == "create_entry"
+        assert spanish_family_points["title"] == "Puntos semanales de Familia de Domus (edge)"
+        await restarted.async_block_till_done()
+        assert await restarted.config_entries.async_unload(spanish_family_points["result"].entry_id)
         shopping = restarted.config_entries.async_get_entry(shopping_entry)
         assert shopping.unique_id == shopping_identity
         assert shopping_entity(restarted, shopping) == shopping_id
@@ -982,7 +1131,8 @@ async def live():
         except ClientConnectorCertificateError:
             pass
         now = dt_util.now()
-        entries, deadline_entries, stock_entries, shopping_entries, task_entries = (
+        entries, deadline_entries, stock_entries, shopping_entries, task_entries, family_entries = (
+            [],
             [],
             [],
             [],
@@ -1034,6 +1184,19 @@ async def live():
             identities.add(stock_entry.unique_id)
             await hass.async_block_till_done()
             assert_stock_state(hass, stock_entity(hass, stock_entry), "1")
+            async with session.get(
+                url + FAMILY_POINTS_PATH, headers={"Authorization": f"Bearer {target['stock']}"}
+            ) as denied:
+                assert denied.status == 401
+            form = await configure(hass, url, target["family_points"], projection="family-points")
+            family = await confirm_family_visibility(hass, form)
+            assert family["type"] == "create_entry", family.get("errors")
+            family_entry = family["result"]
+            family_entries.append(family_entry)
+            assert family_entry.unique_id not in identities
+            identities.add(family_entry.unique_id)
+            await hass.async_block_till_done()
+            assert_family_points_state(hass, family_points_entity(hass, family_entry), "1.75")
             async with session.get(
                 url + SHOPPING_PATH, headers={"Authorization": f"Bearer {target['stock']}"}
             ) as denied:
@@ -1101,7 +1264,15 @@ async def live():
         assert len({stock_entity(hass, entry) for entry in stock_entries}) == len(targets)
         assert len({shopping_entity(hass, entry) for entry in shopping_entries}) == len(targets)
         assert len({shopping_entity(hass, entry) for entry in task_entries}) == len(targets)
-        for entry in entries + deadline_entries + stock_entries + shopping_entries + task_entries:
+        assert len({family_points_entity(hass, entry) for entry in family_entries}) == len(targets)
+        for entry in (
+            entries
+            + deadline_entries
+            + stock_entries
+            + shopping_entries
+            + task_entries
+            + family_entries
+        ):
             assert await hass.config_entries.async_unload(entry.entry_id)
 
 

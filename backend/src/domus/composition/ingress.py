@@ -31,6 +31,11 @@ from domus.domain.storage import Installation
 from domus.entrypoints.entry_context import EntryHTTPContext
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
+from domus.entrypoints.ha_family_points_http import (
+    FAMILY_POINTS_DIGEST_ENV,
+    FAMILY_POINTS_MEMBER_ENV,
+    FamilyPointsGrant,
+)
 from domus.entrypoints.ha_projection_http import PROJECTION_PORT
 from domus.entrypoints.ha_shopping_http import SHOPPING_DIGEST_ENV
 from domus.entrypoints.ha_stock_http import STOCK_DIGEST_ENV
@@ -88,6 +93,7 @@ def create_owned_runtime(
     ha_stock_digest: str | None = None,
     ha_shopping_digest: str | None = None,
     ha_tasks_digest: str | None = None,
+    ha_family_points_grant: FamilyPointsGrant | None = None,
 ) -> NativeRuntime:
     origins = PublicOrigins(public_origins).values
     identity = SupervisorIdentity(HomeAssistantWebSocket(HAEndpoint.supervisor()), token)
@@ -102,6 +108,7 @@ def create_owned_runtime(
             ha_stock_digest,
             ha_shopping_digest,
             ha_tasks_digest,
+            ha_family_points_grant,
         )
         runtime.storage = storage
         return runtime
@@ -122,6 +129,7 @@ def create_business_runtime(
     ha_stock_digest: str | None = None,
     ha_shopping_digest: str | None = None,
     ha_tasks_digest: str | None = None,
+    ha_family_points_grant: FamilyPointsGrant | None = None,
 ) -> NativeRuntime:
     installation = Installation(instance_id, channel)
     origins = PublicOrigins(public_origins).values
@@ -138,6 +146,7 @@ def create_business_runtime(
         ha_stock_digest,
         ha_shopping_digest,
         ha_tasks_digest,
+        ha_family_points_grant,
     )
 
 
@@ -150,6 +159,7 @@ def _compose_business(
     ha_stock_digest: str | None,
     ha_shopping_digest: str | None,
     ha_tasks_digest: str | None = None,
+    ha_family_points_grant: FamilyPointsGrant | None = None,
 ) -> NativeRuntime:
     clock, entropy = MonotonicClock(), SecureEntropy()
     sessions = IngressSessions(
@@ -207,6 +217,7 @@ def _compose_business(
         ha_stock_digest,
         ha_shopping_digest,
         ha_tasks_digest,
+        family_points_grant=ha_family_points_grant,
     )
     worker = recurrence_worker(store, store.installation)
     bind_lifespan(app, worker)
@@ -267,18 +278,23 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
     stock_digest = os.environ.pop(STOCK_DIGEST_ENV, None)
     shopping_digest = os.environ.pop(SHOPPING_DIGEST_ENV, None)
     tasks_digest = os.environ.pop(TASKS_DIGEST_ENV, None)
-    projections_enabled = any(
-        digest is not None
-        for digest in (
-            calendar_digest,
-            deadline_digest,
-            stock_digest,
-            shopping_digest,
-            tasks_digest,
-        )
-    )
     runtime = None
     try:
+        family_points_grant = FamilyPointsGrant.optional(
+            os.environ.pop(FAMILY_POINTS_MEMBER_ENV, None),
+            os.environ.pop(FAMILY_POINTS_DIGEST_ENV, None),
+        )
+        projections_enabled = any(
+            grant is not None
+            for grant in (
+                calendar_digest,
+                deadline_digest,
+                stock_digest,
+                shopping_digest,
+                tasks_digest,
+                family_points_grant,
+            )
+        )
         if args.data_directory is not None:
             if args.instance_id or not args.public_origin:
                 raise InvalidInput("invalid_persistent_configuration")
@@ -292,6 +308,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_stock_digest=stock_digest,
                 ha_shopping_digest=shopping_digest,
                 ha_tasks_digest=tasks_digest,
+                ha_family_points_grant=family_points_grant,
             )
             app = runtime.app
         elif args.database is not None:
@@ -308,6 +325,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_stock_digest=stock_digest,
                 ha_shopping_digest=shopping_digest,
                 ha_tasks_digest=tasks_digest,
+                ha_family_points_grant=family_points_grant,
             )
             app = runtime.app
         else:
