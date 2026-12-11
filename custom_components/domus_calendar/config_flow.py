@@ -121,11 +121,14 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
                 **fields,
             }
+        suggested = {} if entry is None else {CONF_URL: entry.data[CONF_URL]}
+        if user_input is not None and user_input.get(CONF_PROJECTION) == FAMILY_POINTS:
+            suggested = {CONF_PROJECTION: FAMILY_POINTS, CONF_URL: user_input[CONF_URL]}
         return self.async_show_form(
             step_id=step,
             data_schema=self.add_suggested_values_to_schema(
                 vol.Schema(fields),
-                {} if entry is None else {CONF_URL: entry.data[CONF_URL]},
+                suggested,
             ),
             errors=errors,
         )

@@ -702,6 +702,12 @@ async def family_points_fixtures(hass, fixture):
     form = await configure(hass, NATIVE, STOCK_FIRST, projection="family-points")
     rejected = await confirm_family_visibility(hass, form)
     assert rejected["errors"] == {"token": "invalid_auth"}
+    suggested = {
+        key.schema: key.description["suggested_value"]
+        for key in rejected["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested == {"projection": "family-points", "url": NATIVE}
     assert fixture.family_points_requests == 0
 
     form = await configure(hass, NATIVE, FAMILY_POINTS_FIRST, projection="family-points")
