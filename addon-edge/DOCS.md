@@ -263,8 +263,11 @@ uses `ha_stock_digest` to read the count from Overview. The
 [native shopping list](../docs/tasks/ha-shopping-list.md) uses `ha_shopping_digest`
 for outstanding items and quantities. The
 [open-task list](../docs/tasks/ha-open-tasks.md) uses `ha_tasks_digest` for
-the titles and current states of all open household occurrences. These projections share the
-private app port `8100` and each requires its own installation grant.
+the titles and current states of all open household occurrences. The
+[weekly Family points sensor](../docs/tasks/ha-weekly-family-points.md) uses
+`ha_family_points_member` and `ha_family_points_digest` to share one member's
+posted earnings after they approve the Home Assistant audience. These projections
+share the private app port `8100` and each requires its own installation grant.
 
 In Tasks, authorized managers can use **Change assignment** to choose active
 household members and **Save assignment** to confirm a changed selection. The editor

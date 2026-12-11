@@ -655,3 +655,103 @@ Use the proposed native shopping list in the home-assistant-surface and linked
 Home Assistant contract, the authoritative shared shopping list in
 specs/shopping-management.md, and the Home Assistant contributor documentation
 for the to-do entity. Only Domus owns purchase and stock effects.
+
+## Show posted weekly Family points in Home Assistant
+
+### 1. Executive summary
+
+Add an opt-in, read-only Home Assistant sensor for the current household week's posted earned points for one explicitly configured active Domus member. Reuse the Family Overview week and ledger calculation. Keep one read value and one purpose-bound installation grant.
+
+### 2. Current behavior and evidence
+
+Issue #105 qualifies the protected Family Overview read. Domus already has an opt-in private Home Assistant projection listener in Ingress and an HTTPS technical read in standalone. The low-stock and deadline sensors use the existing Domus companion. None of those grants can read Family points. The Home Assistant entity contract proposes weekly earned and balance sensors as separate values.
+
+### 3. Actors and terms
+
+- The selected member authorizes sharing the aggregate. The Home Assistant operator reviews the audience and configures the grant. Anyone allowed to read entities on the receiving instance can read the amount.
+- The technical caller is the Domus companion, using its own bearer. The subject is the configured member, rather than a claimed caller identity.
+- The household week starts on Monday in Domus's household time zone. Posted earnings are attributed to the actual work date. Domus stores points in integer hundredths.
+
+### 4. Requirements
+
+| ID | Behavior |
+| --- | --- |
+| ha-family-week-R01 | Match the Overview posted earned amount with the same server-observed week, work dates and reversals. Exclude lifetime balance, reward spending, pending verification and pending posting. |
+| ha-family-week-R02 | Bind optional authorization to the exact installation, channel, purpose and server-configured member. Verify current active membership within the read transaction. No arbitrary member or range selection, human authority or mutation. |
+| ha-family-week-R03 | Require explicit audience confirmation before setup. Show an exact numeric weekly value with stable registration through refresh, restart and credential rotation. Localize setup, state label and failure messages in English and Spanish. |
+| ha-family-week-R04 | Use the existing Ingress and HTTPS standalone projection transports without schema changes. Keep other installed entries compatible and qualify both images and the exact installed Edge candidate. |
+
+### 5. User journey
+
+The operator configures a dedicated subject and credential on Domus, adds **Weekly Family points** to the existing companion, and confirms the selected member authorizes sharing with the reviewed audience before creating the entity. A successful empty week shows zero. An invalid refresh, missing active subject or revoked grant makes the entity unavailable. A subsequent authorized refresh restores it. Reconfiguring the token for the same subject retains its identity.
+
+### 6. State and calculation
+
+Extract the server-clock and calendar-boundary sequence used by `FamilyQueries.overview` for reuse by a technical read. Read the selected member's earned amount from `member_totals`. Its half-open work-date interval starts at household midnight on the relevant Monday and ends at the next Monday. Keep the existing supported earliest date and recurrence-time implementation. Do not fetch work items or other members to form the projection.
+
+### 7. Configuration
+
+Use a paired optional member reference and SHA-256 digest in the private installation configuration. Missing both leaves the route disabled. Reject an incomplete pair or invalid member reference. Use the existing projection listener and Home Assistant connection form with a new selector choice. Require an unchecked audience confirmation on initial setup. Explain that dashboard or card visibility affects presentation, and Home Assistant Recorder may retain earlier states.
+
+### 8. Architecture
+
+An application query resolves the trusted household and selected member within one read transaction. HTTP only authenticates, bounds and maps the read. The companion strictly validates the bounded JSON amount in integer hundredths and presents a decimal native sensor without recalculating the week. The common projection boundary and the companion's coordinator own transport and lifecycle.
+
+### 9. Native UX
+
+Use a generic entity label, without names or work details in default attributes. Format fractional points through the platform's numeric sensor behavior. Use a stable installation/channel/purpose/member key so an existing entry cannot be repointed to another member during credential rotation.
+
+### 10. Failure and recovery
+
+Map incomplete proofs and transport failures to a safe unavailable state. After the operator confirms the audience, configuration uses a successful authenticated probe before admitting the entry. A failed refresh never falls back to another credential or member. Unload the scheduled update through the existing Home Assistant config-entry lifecycle.
+
+### 11. Security and privacy
+
+Use one dedicated technical read grant. The full digest binding includes the subject so changing the configured subject requires a new bearer. Reject grants for other purposes, channels, installations and subjects. Do not issue an unbounded query, emit a member name, or log bearer contents. Home Assistant controls entity readership. Keep the grant and entity disabled when the selected member does not authorize that audience. Use synthetic data for qualification.
+
+### 12. Observability
+
+Use the existing typed projection errors and localized update failures. The protected backend amount remains authoritative during a transport outage.
+
+### 13. Compatibility, rollout and rollback
+
+No storage schema change. Existing options files and companion entries remain valid. Ship as a pinned Edge candidate. Document disabling by removing the paired configuration and restarting the runtime, followed by removing the HA entry through its normal flow.
+
+### 14. Tests and case budget
+
+| Case | Requirement | Evidence |
+| --- | --- | --- |
+| ha-family-week-C01 | R01 | Compare against the actual protected Overview amount in a populated household, including a real fractional posting. |
+| ha-family-week-C02 | R01 | Test a household-local Monday boundary, Sunday work posted later, and a linked reversal. Verify pending verification and posting do not enter the value. |
+| ha-family-week-C03 | R02 | Reject missing, stale and wrong-scope credentials, a different selected member, and an inactive subject. No caller selection or write. |
+| ha-family-week-C04 | R02 | Disabled by default, configuration pair validation, both routes, existing grant isolation and no changes to ledger or household state. |
+| ha-family-week-C05 | R03 | Prove stable HA entity identity, refresh, reconfigure and unload with valid zero and fractional point states. |
+| ha-family-week-C06 | R03 | Malformed replies, unavailability on revocation and valid recovery. Verify English and Spanish setup and labels, and ensure declining consent causes no request or entry creation. |
+| ha-family-week-C07 | R04 | Exercise actual disposable Home Assistant in both installation modes and both CI architectures. Record actual installed Edge evidence. |
+
+### 15. Documentation
+
+Maintain the [operator guide](../docs/tasks/ha-weekly-family-points.md) and [Home Assistant entity contract](../docs/contracts/home-assistant.md). Link each case to its executable or installed qualification evidence.
+
+### 16. Acceptance
+
+Observe C01–C07 and the regression cases for the existing HA projections. Keep host and user evidence separate from automated fixture evidence.
+
+### 17. Traceability
+
+R01 maps to C01 and C02, R02 to C03 and C04, R03 to C05 and C06, and R04 to C07. This increments the Home Assistant surface's scoped projection, technical authority and work-week cases.
+
+### 18. Sequence
+
+Share the posted-week read, add the purpose-bound HTTP projection and composition options, then wire the existing companion platform. Complete scoped tests and documentation before the candidate and real installation evidence.
+
+### 19. Definition of done
+
+Complete contract and coverage checks on both platforms, exact candidate validation, current review with resolved findings and a qualified develop destination.
+
+### 20. References
+
+- [Domus #201](https://github.com/vypdev/domus/issues/201) records the audience confirmation decision.
+- `docs/contracts/home-assistant.md` documents the Home Assistant surfaces.
+- `docs/evidence/overview-family-participation-qualification.md` records the Family weekly read semantics.
+- `docs/evidence/ha-low-stock-sensor-qualification.md` records the existing narrow projection pattern.

@@ -15,23 +15,26 @@ import uvicorn
 from domus.application.fixed_recurrence import FixedRecurrencePlanner
 from domus.application.household_commands import HouseholdCommands, SetupHousehold
 from domus.application.inventory import InventoryCommands
+from domus.application.points import PointsConsumer
 from domus.application.recurrence_commands import CreateFixedTask, RecurrenceCommands
 from domus.application.task_commands import TaskCommands
-from domus.application.task_requests import CreateTask, CreateTaskOccurrence
+from domus.application.task_requests import CompleteTask, CreateTask, CreateTaskOccurrence
 from domus.composition.server import create_owned_runtime
-from domus.domain.identity import HumanIdentity
+from domus.domain.identity import HumanIdentity, Member, MemberStatus, Role
 from domus.domain.inventory import BaseUnit
 from domus.domain.nominal_recurrence import CalendarNominalExpansion
 from domus.domain.recurrence_rules import FixedPattern, Frequency, NominalDate
 from domus.domain.recurrence_time import TimePolicy
 from domus.domain.task_material_values import MaterialQuantity
-from domus.domain.task_values import TaskContent
+from domus.domain.task_values import TaskContent, TaskOverrides
+from domus.entrypoints.ha_family_points_http import FamilyPointsGrant
 from domus.infrastructure.application_runtime import SecureIdentifiers, SystemClock, TimeZoneCatalog
 from domus.infrastructure.owned_storage import open_storage
 from domus.infrastructure.recurrence_time import PinnedRecurrenceTime
 
 ROOT = Path("/data/domus")
 RUNTIME_UID = 65532
+FAMILY_POINTS_MEMBER = "family.fixture"
 
 
 class Actor:
@@ -86,6 +89,28 @@ def seed(channel, label):
             "fixture-stock-policy", product, MaterialQuantity("2"), MaterialQuantity("4"), 0
         )
         inventory.intake("fixture-stock-intake", product, MaterialQuantity("1"))
+        with store.write() as unit:
+            unit.members.save(
+                Member(
+                    FAMILY_POINTS_MEMBER,
+                    "home",
+                    "calendar-fixture-family",
+                    Role.ADULT,
+                    MemberStatus.ACTIVE,
+                    1,
+                ),
+                0,
+            )
+        work = tasks.create(
+            "fixture-points-task",
+            CreateTask(
+                TaskContent("Weekly points fixture"), overrides=TaskOverrides(point_value_minor=175)
+            ),
+        ).result.decode()["occurrence_id"]
+        tasks.complete(
+            "fixture-points-completion", CompleteTask(work, 1, (FAMILY_POINTS_MEMBER,), clock.now())
+        )
+        PointsConsumer(store, store.installation, clock).tick(lambda: True)
         print(storage.installation.instance_id)
 
 
@@ -124,6 +149,9 @@ def serve(mode, channel, host, config_path):
     tasks_digest = hashlib.sha256(
         f"{instance}.{channel}.tasks.{'b' * 64}".encode("ascii")
     ).hexdigest()
+    family_points_digest = hashlib.sha256(
+        f"{instance}.{channel}.family-points.{FAMILY_POINTS_MEMBER}.{'c' * 64}".encode("ascii")
+    ).hexdigest()
     if mode == "native":
         config = json.loads(Path(config_path).read_text())
         options = {
@@ -133,6 +161,8 @@ def serve(mode, channel, host, config_path):
             "ha_stock_digest": stock_digest,
             "ha_shopping_digest": shopping_digest,
             "ha_tasks_digest": tasks_digest,
+            "ha_family_points_member": FAMILY_POINTS_MEMBER,
+            "ha_family_points_digest": family_points_digest,
         }
         Path("/data/options.json").write_text(json.dumps(options))
         launcher = "/app/.venv/bin/domus-ha-app"
@@ -157,6 +187,7 @@ def serve(mode, channel, host, config_path):
         ha_stock_digest=stock_digest,
         ha_shopping_digest=shopping_digest,
         ha_tasks_digest=tasks_digest,
+        ha_family_points_grant=FamilyPointsGrant(FAMILY_POINTS_MEMBER, family_points_digest),
     )
     try:
         uvicorn.run(

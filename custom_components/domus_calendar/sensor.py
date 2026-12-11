@@ -1,18 +1,29 @@
 """Present the aggregate sensors from their coordinated snapshots."""
 
+from decimal import Decimal
+
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import CONF_PROJECTION, CountEntry
-from .count_client import STOCK
+from .count_client import FAMILY_POINTS, STOCK
 
 
 async def async_setup_entry(
     _hass: HomeAssistant, entry: CountEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    if entry.data[CONF_PROJECTION] == STOCK:
+    projection = entry.data[CONF_PROJECTION]
+    if projection == FAMILY_POINTS:
+        async_add_entities(
+            [
+                DomusFamilyPointsSensor(
+                    entry, "earned_minor", "weekly_family_points", "domus_weekly_family_points"
+                )
+            ]
+        )
+    elif projection == STOCK:
         async_add_entities(
             [
                 DomusCountSensor(
@@ -46,5 +57,15 @@ class DomusCountSensor(CoordinatorEntity, SensorEntity):
             self._attr_suggested_object_id = suggested_id
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | Decimal:
         return self.coordinator.data[self._field]
+
+
+class DomusFamilyPointsSensor(DomusCountSensor):
+    """Display posted earnings in points with their original decimal precision."""
+
+    _attr_native_unit_of_measurement = "pts"
+
+    @property
+    def native_value(self) -> Decimal:
+        return Decimal(self.coordinator.data[self._field]).scaleb(-2)

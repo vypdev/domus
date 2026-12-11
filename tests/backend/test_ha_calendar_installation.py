@@ -50,6 +50,7 @@ def runtime(
     stock_fingerprint=None,
     shopping_fingerprint=None,
     tasks_fingerprint=None,
+    family_points_grant=None,
 ):
     if native:
         return ingress.create_business_runtime(
@@ -63,6 +64,7 @@ def runtime(
             ha_stock_digest=stock_fingerprint,
             ha_shopping_digest=shopping_fingerprint,
             ha_tasks_digest=tasks_fingerprint,
+            ha_family_points_grant=family_points_grant,
         )
     return server.create_runtime(
         "https://ha.example",
@@ -75,6 +77,7 @@ def runtime(
         ha_stock_digest=stock_fingerprint,
         ha_shopping_digest=shopping_fingerprint,
         ha_tasks_digest=tasks_fingerprint,
+        ha_family_points_grant=family_points_grant,
     )
 
 

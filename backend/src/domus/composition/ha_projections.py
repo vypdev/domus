@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 
+from domus.application.family_queries import InstallationFamilyPoints
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.inventory_queries import InstallationLowStock
 from domus.application.shopping_list import InstallationShoppingList
@@ -12,6 +13,11 @@ from domus.composition.ha_calendar import calendar_route
 from domus.domain.errors import InvalidInput
 from domus.entrypoints.ha_calendar_http import CALENDAR_PATH
 from domus.entrypoints.ha_deadline_http import DEADLINE_GRANT_PREFIX, DEADLINE_PATH, deadline_api
+from domus.entrypoints.ha_family_points_http import (
+    FAMILY_POINTS_PATH,
+    FamilyPointsGrant,
+    family_points_api,
+)
 from domus.entrypoints.ha_projection_http import (
     HAProjectionBoundary,
     ProjectionGrant,
@@ -35,6 +41,7 @@ def attach_ha_projections(
     shopping_digest: str | None,
     tasks_digest: str | None = None,
     *,
+    family_points_grant: FamilyPointsGrant | None = None,
     public_origin: str | None = None,
 ) -> None:
     if all(
@@ -45,6 +52,7 @@ def attach_ha_projections(
             stock_digest,
             shopping_digest,
             tasks_digest,
+            family_points_grant,
         )
     ):
         return
@@ -57,7 +65,9 @@ def attach_ha_projections(
             raise InvalidInput("ha_stock_requires_persistent_secure_origin")
         if shopping_digest is not None:
             raise InvalidInput("ha_shopping_requires_persistent_secure_origin")
-        raise InvalidInput("ha_tasks_requires_persistent_secure_origin")
+        if tasks_digest is not None:
+            raise InvalidInput("ha_tasks_requires_persistent_secure_origin")
+        raise InvalidInput("ha_family_points_requires_persistent_secure_origin")
     routes: dict[str, ProjectionRoute] = {}
     if calendar_digest is not None:
         routes[CALENDAR_PATH] = calendar_route(store, calendar_digest)
@@ -105,6 +115,20 @@ def attach_ha_projections(
         tasks = InstallationOpenTasks(store, MaintenanceScope(store.installation, "home"))
         routes[TASKS_PATH] = ProjectionRoute(
             tasks_api(tasks), credential, "invalid_tasks_credential"
+        )
+    if family_points_grant is not None:
+        credential = ProjectionGrant(
+            store.installation, family_points_grant.digest, family_points_grant.scope_prefix
+        )
+        family_points = InstallationFamilyPoints(
+            store,
+            MaintenanceScope(store.installation, "home"),
+            family_points_grant.member_id,
+            SystemClock(),
+            PinnedRecurrenceTime(),
+        )
+        routes[FAMILY_POINTS_PATH] = ProjectionRoute(
+            family_points_api(family_points), credential, "invalid_family_points_credential"
         )
     app.add_middleware(
         HAProjectionBoundary,

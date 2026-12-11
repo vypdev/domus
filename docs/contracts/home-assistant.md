@@ -20,7 +20,7 @@ and multi-instance calls must explicitly choose it. Names are stable English ide
 | sensor.domus_tasks_due | Count of pending due occurrences in household local day | freshness and bounded summary; detailed items via query_tasks |
 | sensor.domus_tasks_overdue | Count of past-due incomplete occurrences | same count/filter semantics as UI |
 | `sensor.domus_low_stock_products` | Implemented opt-in count of products with available stock below their replenishment minimum | Integer count only. Open Domus Overview for details. |
-| `sensor.domus_member_points_<member>` | Approved net earned points attributable to actual work in the current household week | stable member reference; excludes pending points; later approval updates the original work period |
+| `sensor.domus_weekly_family_points` | Opt-in posted earned points for one selected active member and the current household week | Numeric points only. Uses the work date for delayed postings and reversals. |
 | `sensor.domus_member_points_balance_<member>` | Current posted ledger balance for one member, possibly negative after reversal | ledger query distinguishes balance, reserved and spendable quantities; not the weekly earned total |
 | binary_sensor.domus_attention_required | Any authorized actionable household condition | bounded reason codes, never an unbounded record list |
 | calendar.domus_schedule | Planned occurrence windows and due-date markers | stable UID; actual completion is not substituted |
@@ -48,6 +48,14 @@ which subtracts reservations and includes all qualifying products beyond the dis
 Its separate installation/channel grant authorizes only the bounded count.
 The companion treats an unsuccessful refresh as unavailable and retains the entity
 registry identity through a valid refresh or reconfiguration.
+
+The [weekly Family points sensor](../tasks/ha-weekly-family-points.md) shares
+the current household week and posted earned total from Overview. Its isolated
+grant authorizes one active member and sends only the integer earned amount in
+hundredths. Home Assistant displays the amount in points. A successful empty
+week reads zero. If the member or grant becomes ineligible, the next failed
+refresh marks the entity unavailable. The receiving Home Assistant instance
+controls readership of the state and any retained history.
 
 ## Services
 

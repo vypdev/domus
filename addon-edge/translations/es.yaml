@@ -32,3 +32,14 @@ configuration:
       Quienes tengan acceso a la entidad de Home Assistant podrán leer títulos y
       estados de todas las tareas abiertas del hogar. Reinicia Domus tras cambiar
       o eliminar el resumen.
+  ha_family_points_member:
+    name: ID del miembro para puntos semanales de Familia
+    description: >-
+      ID en Domus del miembro activo que comparte sus puntos contabilizados de la semana.
+      Confirma su autorización para compartirlos con quienes pueden leer entidades
+      en esa instancia de Home Assistant antes de activar el sensor.
+  ha_family_points_digest:
+    name: Resumen del token de puntos semanales de Familia
+    description: >-
+      Resumen SHA-256 opcional del token de solo lectura del miembro. Reinicia Domus
+      al cambiar estas opciones. Para revocar el acceso, elimina ambas y reinicia.
