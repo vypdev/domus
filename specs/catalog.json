@@ -941,7 +941,8 @@
         "specs/home-assistant-surface.md",
         "specs/home-assistant-calendar.md",
         "specs/home-assistant-deadline-sensors.md",
-        "specs/home-assistant-todo-list.md"
+        "specs/home-assistant-todo-list.md",
+        "specs/home-assistant-family-points-balance.md"
       ],
       "workflows": [
         ".github/workflows/ci_check.yml"
