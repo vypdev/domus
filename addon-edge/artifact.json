@@ -33,7 +33,7 @@
     "domus/application/commands.py": "b41069d5db23e594f135bc742f2479e25fce537dc0966052546d95409dc7bc05",
     "domus/application/fair_recurrence.py": "ce4a9bbe48ed4762e0456669c21e1b6d573b3b9b7b53912a960bab797f7ad610",
     "domus/application/family_ports.py": "f2d089eb617b311b305f1ff696437bc5075b9092750b06a1189e4e51e93c5b16",
-    "domus/application/family_queries.py": "8cc23dec976632699e2698ba994f89e0299537cbfc0db4793c9a6cd3bf80722f",
+    "domus/application/family_queries.py": "2549bbe03465e36d470c693ba962fd81aaa57519c46218499d10b36c5d8f2f69",
     "domus/application/fixed_batch_review.py": "ed4e8860c22dc2c0af3abd109eb2df0ad5d8d652ed76d770b043343e8b570f08",
     "domus/application/fixed_exception_review.py": "d05039b1752f158c690011b0bab06c2b6bad53854f45ee9d067ea490bcd426aa",
     "domus/application/fixed_materialization.py": "5f57bbbd92ed86caaa7751ab978ead0b95a9bf3c564065b2a2a25310be4f8289",
@@ -109,15 +109,15 @@
     "domus/composition/__init__.py": "a902d8faf7dd19da6829fb730d81e32d34ec38ee6cfafd676966a95d0ad31366",
     "domus/composition/admin.py": "020abd88d8b9f26a429169bd1a51dd7b7ae960f0a96b53e2099bd2321debbff5",
     "domus/composition/automation.py": "2d3dec1636428614a6cad67d568e8bd51a50f8269dcf80e64b6e457f7e08beea",
-    "domus/composition/ha_app.py": "ef86ca60f5e400320bcd9d0472ed34f22761b07cb16244bcd57f4d0321bdf718",
+    "domus/composition/ha_app.py": "4bbf1b69bc45d15a384441a8b4c4068a9c469e174e878e9c412862169abd83e7",
     "domus/composition/ha_calendar.py": "ba49ed15fba508aaaebe2b46f688c82de36874254871336c877b5b09d75dc7cf",
-    "domus/composition/ha_projections.py": "363aa2a4a5ebf962e9fca2c576899925a1111d4aa3077570379a2022914a1536",
+    "domus/composition/ha_projections.py": "4ae1a8878db6f104e72a32199319d0834400ba8f78d485bf7f7d5ee9bd0f8c4b",
     "domus/composition/household.py": "835e256f8b5b8e60adeef0d5292cb115ce05e085bbd27d0a3a0bdea46fe4ede8",
     "domus/composition/household_administration.py": "44fb8cd788c7e6884c169d988270f9efe8abe01efa4cf9756e1cd81c52837f21",
-    "domus/composition/ingress.py": "05ca7f165ec11167fab2d920c6b9a65a708bc95b82f4f50e3e6a85c3b449c72f",
+    "domus/composition/ingress.py": "d88cf9e2863fc9e06caa4a9c6b5b803c04cc93f2eb85df8f55d483072ccc6c2d",
     "domus/composition/recurrence.py": "62adda116cec8667e9142b03f422a138818575cf5814a79e219a65999dbed1e6",
     "domus/composition/restore.py": "fe4f5040a99db1404938e402eefa54fc93139055a5bc92abdfb7bf35d0c87297",
-    "domus/composition/server.py": "700c06f3da4b71e1eb7419b88bb0949f4e1173261b2365728e835b2d1bf32eaa",
+    "domus/composition/server.py": "90d8c97109c52862d296361a2745303dba3067f438b4a61082e3bfcbeb7994c3",
     "domus/composition/signals.py": "57ba96198187080f5343d246d31d88536d9fee17f355f241e47131adf2a63d5f",
     "domus/composition/tasks.py": "64a53020147599f63ecf800b307e1b93bd471cb6188789de82dcdb51908aef4f",
     "domus/domain/__init__.py": "0aac8a2ba41471d7a174ef7baca6073c95009a9db96df3e032392aa4f80bd079",
@@ -178,7 +178,7 @@
     "domus/entrypoints/family_http.py": "2a82211898be9d5cf69fbb0fc67f706e47dfeca93c1307e498e700056085b4b7",
     "domus/entrypoints/ha_calendar_http.py": "25f5d83257c5cf4ead15ad1232ee826be042387c01d609ecabc660ff4fbcf42e",
     "domus/entrypoints/ha_deadline_http.py": "c01085af95c101e8837dd2a077822ae399af7adaf7be7dbf24507fe30c8c3e77",
-    "domus/entrypoints/ha_family_points_http.py": "1be13c33897322022e430de6563742afb6369806ed829b1acead6540b16c40ee",
+    "domus/entrypoints/ha_family_points_http.py": "04e75489bf7ff2d7eb8765d840fbc6d0033ca8966df78ad93b32009e76fa9246",
     "domus/entrypoints/ha_projection_http.py": "a061762e5088727351e8cdaefcaa909836d3a3c9c9e01dd64fe766acff5b5ea9",
     "domus/entrypoints/ha_shopping_http.py": "3253068acd80e639b8fd6c5bf7b44342ad26107d1e738ef61d480dfe674a6369",
     "domus/entrypoints/ha_stock_http.py": "517500a3c62eb4652370c33df8b8aac52f827337b491688b7934778be60eb3db",
@@ -268,8 +268,8 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "6de384c2e240a0786150352ce9d0aa6fbeb7cc23f11c9cb998ef3f8051c9c014",
-  "sourceCommit": "8e3dfc373c78feb76fa9bf80b21fa8111cc7e973",
+  "sourceArchiveSHA256": "31bd543636ec7ce29450be0028cf1bcb8d9ce3cd10d690164706759b5cf4d977",
+  "sourceCommit": "ea813a134c0a2916a3e44a7f28aeedb77107a0e5",
   "storageSchema": 44,
   "uiFiles": {
     ".vite/manifest.json": "8fa81cdbc717f3122d6288d62d7b1c2e58ae22e23f9538817469c2456e804c60",
@@ -277,6 +277,6 @@
     "assets/index-Do4akxjy.js": "92c013e6435a4495298127056e0b262b2e13517a872c8d020128f6e0ed16254f",
     "index.html": "1c74ce2514f1b9bf422238c2adf86f2bf5febeb38f467bcb85d4c5f0d50d6518"
   },
-  "version": "0.0.0-edge.135",
-  "wheelSHA256": "2f6671d1eea1da68a928a71927fb04198c8241624527f7bc6f3bd1b4b0202f07"
+  "version": "0.0.0-edge.136",
+  "wheelSHA256": "394efd59d1f2be42233047cf37b61128d7b453f00ebe0627637f43d964c77129"
 }
