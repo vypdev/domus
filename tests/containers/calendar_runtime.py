@@ -152,6 +152,8 @@ def serve(mode, channel, host, config_path):
     family_points_digest = hashlib.sha256(
         f"{instance}.{channel}.family-points.{FAMILY_POINTS_MEMBER}.{'c' * 64}".encode("ascii")
     ).hexdigest()
+    balance_bearer = f"{instance}.{channel}.family-points-balance.{FAMILY_POINTS_MEMBER}.{'9' * 64}"
+    family_balance_digest = hashlib.sha256(balance_bearer.encode("ascii")).hexdigest()
     if mode == "native":
         config = json.loads(Path(config_path).read_text())
         options = {
@@ -163,6 +165,8 @@ def serve(mode, channel, host, config_path):
             "ha_tasks_digest": tasks_digest,
             "ha_family_points_member": FAMILY_POINTS_MEMBER,
             "ha_family_points_digest": family_points_digest,
+            "ha_family_balance_member": FAMILY_POINTS_MEMBER,
+            "ha_family_balance_digest": family_balance_digest,
         }
         Path("/data/options.json").write_text(json.dumps(options))
         launcher = "/app/.venv/bin/domus-ha-app"
@@ -188,6 +192,7 @@ def serve(mode, channel, host, config_path):
         ha_shopping_digest=shopping_digest,
         ha_tasks_digest=tasks_digest,
         ha_family_points_grant=FamilyPointsGrant(FAMILY_POINTS_MEMBER, family_points_digest),
+        ha_family_balance_grant=FamilyPointsGrant(FAMILY_POINTS_MEMBER, family_balance_digest),
     )
     try:
         uvicorn.run(

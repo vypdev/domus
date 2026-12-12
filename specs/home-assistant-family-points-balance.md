@@ -92,14 +92,14 @@ Test the domain-to-projection mapping against the protected Family view for frac
 
 Present one native read-only Home Assistant sensor for the explicitly selected active Family member. Its state is the signed posted ledger balance in points, including posted awards, delivered reward deductions, and linked reversals. Preserve fractional values and negative balances; do not fold pending awards or reservations into this amount. A successful empty read displays numeric `0`; an unsuccessful read displays Home Assistant’s unavailable state, never zero or a stale balance as current.
 
-Use an accessible name that identifies the member and posted balance without relying on color or an icon. Explain during setup that Home Assistant entity readers can see the amount, dashboard or card visibility controls presentation only, and Recorder may retain earlier values. Provide English and Spanish setup, state, and recovery text in packaged Ingress and standalone deployments, with the existing owner’s English fallback and localization conventions retained. Keyboard navigation, visible focus, readable narrow layouts, and non-color state cues are acceptance concerns.
+Use an accessible sensor name for the posted Family balance. Keep the member's name and personal details out of the default label and attributes. An administrator may rename the Home Assistant entity after reviewing its audience. Explain during setup that Home Assistant entity readers can see the amount, dashboard or card visibility controls presentation only, and Recorder may retain earlier values. Provide English and Spanish setup, state, and recovery text in packaged Ingress and standalone deployments, with the existing owner’s English fallback and localization conventions retained. Keyboard navigation, visible focus, readable narrow layouts, and non-color state cues are acceptance concerns.
 
 ### 9.2 Representative states
 
 - **Connecting:** “Connecting to Domus posted balance.” No balance is presented as current until a read succeeds.
 - **Consent required:** “Confirm that this member agrees to share their posted balance with everyone allowed to read entities in this Home Assistant instance.” Continue only after explicit confirmation.
 - **Unavailable:** “Domus could not provide this member’s balance. The sensor is unavailable. Check the connection or grant, then retry.”
-- **Ready:** “Alex’s posted Family balance: −1.25 points.” A successful empty balance is shown as “0 points.”
+- **Ready:** “Posted Family points balance” with a state of “−1.25 points.” A successful empty balance is shown as “0 points.”
 
 Keep technical error categories and diagnostics secondary to the user-facing state. The sensor and its setup must not offer balance-changing actions. These states and the English and Spanish presentation are future acceptance criteria; their declaration is not evidence that they have been implemented or exercised.
 
@@ -154,9 +154,9 @@ The companion retains ten distinct acceptance cases: five define the supplied ba
 | inventory1-C05 | Deployment and localization | SDD-I203-U1-R6 | Verify English and Spanish operation in packaged Ingress and standalone deployments. |
 | ha-family-balance-C01 | protected ledger parity | SDD-I203-U1-R1 | The returned balance matches posted ledger activity while excluding pending awards and reserved points. |
 | ha-family-balance-C02 | posted reward spending and reversal | SDD-I203-U1-R1 | The balance reflects posted reward spending and a linked reversal, including a negative resulting balance. |
-| ha-family-balance-C03 | grant isolation and membership | SDD-I203-U1-R2 | The default-disabled grant is limited to the exact installation, channel, balance purpose, and one configured active member; revocation blocks access. |
-| ha-family-balance-C04 | consent and lifecycle behavior | SDD-I203-U1-R3, SDD-I203-U1-R4 | Each account allowed to read HA entities in the receiving instance gives explicit first-setup consent after being told about dashboard visibility and Recorder retention; the same installation, channel, purpose, and member retain a stable identity through refresh, restart, and credential rotation; an empty successful read returns numeric zero and denied or failed reads return unavailable; English and Spanish are verified in packaged Ingress and standalone on amd64 and ARM64. |
-| ha-family-balance-C05 | isolated installation acceptance | SDD-I203-U1-R5, SDD-I203-U1-R6 | Installed acceptance verifies isolation and exact cross-architecture behavior for packaged Ingress and standalone on amd64 and ARM64. |
+| ha-family-balance-C03 | grant isolation and membership | SDD-I203-U1-R3, SDD-I203-U1-R4 | The default-disabled grant is limited to the exact installation, channel, balance purpose, and one configured active member; revocation blocks access. |
+| ha-family-balance-C04 | consent and lifecycle behavior | SDD-I203-U1-R2, SDD-I203-U1-R3, SDD-I203-U1-R5, SDD-I203-U1-R6 | The Home Assistant administrator confirms that the selected member agrees to share their balance with everyone allowed to read entities in the receiving instance. Dashboard visibility and Recorder retention are explained before confirmation. Verify English and Spanish setup, numeric zero and unavailable transitions, and stable identity through refresh, restart and credential rotation. |
+| ha-family-balance-C05 | isolated installation acceptance | SDD-I203-U1-R3, SDD-I203-U1-R5, SDD-I203-U1-R6 | Verify separate source identities and grant isolation in the exact Ingress and standalone images on amd64 and ARM64, with English and Spanish companion operation. |
 
 ## 15. Documentation and discoverability
 
@@ -174,18 +174,18 @@ Acceptance must observe each of the ten distinct cases and preserve existing com
 
 ## 17. Requirements traceability
 
-The six requirements map reciprocally to the supplied cases. `SDD-I203-U1-R1` maps to the protected-ledger parity case and the posted reward-spending and reversal case, which together check signed balance parity, pending and reserved exclusions, and negative reversal results. `SDD-I203-U1-R2` maps to the availability case and the consent and lifecycle case, which checks numeric zero for successful empty reads and unavailable for denied or failed reads. `SDD-I203-U1-R3` maps to the authorization and consent case, the grant-isolation and membership case, and the consent and lifecycle case, covering grant scope, active-member selection, revocation, audience confirmation, dashboard visibility, and Recorder retention. `SDD-I203-U1-R4` maps to the authorization and consent case and the grant-isolation and membership case, which verify amount-only read access without ledger mutation. `SDD-I203-U1-R5` maps to the entity-identity case and the consent and lifecycle case, which verify identity through refresh, restart, and credential rotation. `SDD-I203-U1-R6` maps to the deployment and localization case, the consent and lifecycle case, and the isolated installation acceptance case, which verify both languages, both deployment modes, and both architectures.
+The six requirements map reciprocally to the supplied cases. `SDD-I203-U1-R1` maps to the protected-ledger parity case and the posted reward-spending and reversal case, which together check signed balance parity, pending and reserved exclusions, and negative reversal results. `SDD-I203-U1-R2` maps to the availability case and the consent and lifecycle case, which checks numeric zero for successful empty reads and unavailable for denied or failed reads. `SDD-I203-U1-R3` maps to the authorization and consent case, the grant-isolation and membership case, the consent and lifecycle case, and the isolated installation case. Together they cover grant scope, active-member selection, revocation, audience confirmation, dashboard visibility and Recorder retention. `SDD-I203-U1-R4` maps to the authorization and consent case and the grant-isolation and membership case, which verify amount-only read access without ledger mutation. `SDD-I203-U1-R5` maps to the entity-identity, consent and lifecycle, and isolated installation cases, which verify stable identity through refresh, restart and credential rotation, and separate identities across installations. `SDD-I203-U1-R6` maps to the deployment and localization case, the consent and lifecycle case, and the isolated installation acceptance case, which verify both languages, both deployment modes, and both architectures.
 
 Before publication, the specification satisfies the required format; internal and cross-document consistency is checked; reciprocal catalog ownership, paths, and evidence agree with the generated view. The concrete invocation and prerequisite for those outcomes remain unverified: the example specification scripts in `specs/README.md` are not declared in the selected root `package.json`. These publication constraints are not product requirements or additional cases.
 
 | Requirement | Cases |
 |---|---|
 | SDD-I203-U1-R1 | inventory1-C01, ha-family-balance-C01, ha-family-balance-C02 |
-| SDD-I203-U1-R2 | inventory1-C02, ha-family-balance-C03 |
-| SDD-I203-U1-R3 | inventory1-C03, ha-family-balance-C04 |
-| SDD-I203-U1-R4 | inventory1-C03, ha-family-balance-C04 |
-| SDD-I203-U1-R5 | inventory1-C04, ha-family-balance-C05 |
-| SDD-I203-U1-R6 | inventory1-C05, ha-family-balance-C05 |
+| SDD-I203-U1-R2 | inventory1-C02, ha-family-balance-C04 |
+| SDD-I203-U1-R3 | inventory1-C03, ha-family-balance-C03, ha-family-balance-C04, ha-family-balance-C05 |
+| SDD-I203-U1-R4 | inventory1-C03, ha-family-balance-C03 |
+| SDD-I203-U1-R5 | inventory1-C04, ha-family-balance-C04, ha-family-balance-C05 |
+| SDD-I203-U1-R6 | inventory1-C05, ha-family-balance-C04, ha-family-balance-C05 |
 
 ## 18. Implementation sequence
 

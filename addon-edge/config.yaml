@@ -50,3 +50,5 @@ schema:
   ha_tasks_digest: str?
   ha_family_points_member: str?
   ha_family_points_digest: str?
+  ha_family_balance_member: str?
+  ha_family_balance_digest: str?

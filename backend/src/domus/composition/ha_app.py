@@ -8,10 +8,12 @@ from pathlib import Path
 from typing import cast
 
 from domus.domain.errors import DomusError, InvalidInput
-from domus.domain.storage import JsonDocument
+from domus.domain.storage import JsonDocument, JsonObject
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
 from domus.entrypoints.ha_family_points_http import (
+    FAMILY_BALANCE_DIGEST_ENV,
+    FAMILY_BALANCE_MEMBER_ENV,
     FAMILY_POINTS_DIGEST_ENV,
     FAMILY_POINTS_MEMBER_ENV,
     FamilyPointsGrant,
@@ -30,6 +32,16 @@ _ENTRYPOINT = "/app/.venv/bin/domus-ingress"
 _DIRECTORY_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
+def _family_grant(options: JsonObject, prefix: str) -> FamilyPointsGrant | None:
+    member_key, digest_key = f"{prefix}_member", f"{prefix}_digest"
+    if member_key not in options and digest_key not in options:
+        return None
+    member_id, digest = options.get(member_key), options.get(digest_key)
+    if not isinstance(member_id, str) or not isinstance(digest, str):
+        raise InvalidInput(f"invalid_{prefix}_options")
+    return FamilyPointsGrant(member_id, digest)
+
+
 def _options(
     directory: int,
 ) -> tuple[
@@ -39,6 +51,7 @@ def _options(
     str | None,
     str | None,
     str | None,
+    FamilyPointsGrant | None,
     FamilyPointsGrant | None,
 ]:
     descriptor = os.open(
@@ -72,6 +85,8 @@ def _options(
             "ha_tasks_digest",
             "ha_family_points_member",
             "ha_family_points_digest",
+            "ha_family_balance_member",
+            "ha_family_balance_digest",
         }
         or type(value.get("public_origins")) is not list
     ):
@@ -101,13 +116,6 @@ def _options(
         if "ha_tasks_digest" in value
         else None
     )
-    family_points_grant = None
-    if "ha_family_points_member" in value or "ha_family_points_digest" in value:
-        member_id = value.get("ha_family_points_member")
-        digest = value.get("ha_family_points_digest")
-        if not isinstance(member_id, str) or not isinstance(digest, str):
-            raise InvalidInput("invalid_ha_family_points_options")
-        family_points_grant = FamilyPointsGrant(member_id, digest)
     origins = PublicOrigins(tuple(cast(list[str], value["public_origins"]))).values
     return (
         origins,
@@ -116,7 +124,8 @@ def _options(
         stock_digest,
         shopping_digest,
         tasks_digest,
-        family_points_grant,
+        _family_grant(value, "ha_family_points"),
+        _family_grant(value, "ha_family_balance"),
     )
 
 
@@ -176,6 +185,7 @@ def _run(channel: str) -> None:
             shopping_digest,
             tasks_digest,
             family_points_grant,
+            family_balance_grant,
         ) = _options(directory)
         _provision(directory)
     finally:
@@ -185,11 +195,13 @@ def _run(channel: str) -> None:
     for origin in origins:
         arguments.extend(("--public-origin", origin))
     family_environment = {}
-    if family_points_grant is not None:
-        family_environment = {
-            FAMILY_POINTS_MEMBER_ENV: family_points_grant.member_id,
-            FAMILY_POINTS_DIGEST_ENV: family_points_grant.digest,
-        }
+    for grant, member_var, digest_var in (
+        (family_points_grant, FAMILY_POINTS_MEMBER_ENV, FAMILY_POINTS_DIGEST_ENV),
+        (family_balance_grant, FAMILY_BALANCE_MEMBER_ENV, FAMILY_BALANCE_DIGEST_ENV),
+    ):
+        if grant is not None:
+            family_environment[member_var] = grant.member_id
+            family_environment[digest_var] = grant.digest
     os.execve(
         _ENTRYPOINT,
         arguments,

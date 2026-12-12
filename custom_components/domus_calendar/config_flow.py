@@ -16,11 +16,15 @@ from homeassistant.util import dt as dt_util
 from . import CALENDAR, CONF_PROJECTION, COUNT_PROJECTIONS, DOMAIN
 from .client import CalendarClient
 from .connection import InvalidCredential, InvalidEndpoint, ProjectionUnavailable
-from .count_client import FAMILY_POINTS, CountClient
+from .count_client import FAMILY_BALANCE, FAMILY_POINTS, FAMILY_PROJECTIONS, CountClient
 from .shopping_client import SHOPPING, SHOPPING_TITLE, ShoppingClient
 from .task_client import TASKS, TASKS_TITLE, TaskClient
 
 CONF_SHARE_FAMILY_POINTS = "share_family_points"
+_FAMILY_TITLES_ES = {
+    FAMILY_POINTS: "Puntos semanales de Familia de Domus",
+    FAMILY_BALANCE: "Saldo contabilizado de puntos de Familia de Domus",
+}
 
 
 class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -30,7 +34,7 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
     _family_points_input: dict[str, str]
 
     async def async_step_user(self, user_input: dict[str, str] | None = None):
-        if user_input is not None and user_input.get(CONF_PROJECTION) == FAMILY_POINTS:
+        if user_input is not None and user_input.get(CONF_PROJECTION) in FAMILY_PROJECTIONS:
             self._family_points_input = user_input
             return await self.async_step_family_visibility()
         return await self._configure("user", user_input)
@@ -78,12 +82,9 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 elif projection in COUNT_PROJECTIONS:
                     client = CountClient(session, url, token, projection)
                     await client.read()
-                    name = (
-                        "Puntos semanales de Familia de Domus"
-                        if projection == FAMILY_POINTS
-                        and self.hass.config.language.split("-", 1)[0].lower() == "es"
-                        else COUNT_PROJECTIONS[projection]
-                    )
+                    name = COUNT_PROJECTIONS[projection]
+                    if self.hass.config.language.split("-", 1)[0].lower() == "es":
+                        name = _FAMILY_TITLES_ES.get(projection, name)
                     title = f"{name} ({client.channel})"
                 else:
                     client = CalendarClient(session, url, token)
@@ -122,8 +123,11 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 **fields,
             }
         suggested = {} if entry is None else {CONF_URL: entry.data[CONF_URL]}
-        if user_input is not None and user_input.get(CONF_PROJECTION) == FAMILY_POINTS:
-            suggested = {CONF_PROJECTION: FAMILY_POINTS, CONF_URL: user_input[CONF_URL]}
+        if user_input is not None and user_input.get(CONF_PROJECTION) in FAMILY_PROJECTIONS:
+            suggested = {
+                CONF_PROJECTION: user_input[CONF_PROJECTION],
+                CONF_URL: user_input[CONF_URL],
+            }
         return self.async_show_form(
             step_id=step,
             data_schema=self.add_suggested_values_to_schema(

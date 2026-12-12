@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import CONF_PROJECTION, CountEntry
-from .count_client import FAMILY_POINTS, STOCK
+from .count_client import FAMILY_BALANCE, FAMILY_POINTS, STOCK
 
 
 async def async_setup_entry(
@@ -20,6 +20,17 @@ async def async_setup_entry(
             [
                 DomusFamilyPointsSensor(
                     entry, "earned_minor", "weekly_family_points", "domus_weekly_family_points"
+                )
+            ]
+        )
+    elif projection == FAMILY_BALANCE:
+        async_add_entities(
+            [
+                DomusFamilyPointsSensor(
+                    entry,
+                    "posted_minor",
+                    "posted_family_points_balance",
+                    "domus_posted_family_points_balance",
                 )
             ]
         )
@@ -62,7 +73,7 @@ class DomusCountSensor(CoordinatorEntity, SensorEntity):
 
 
 class DomusFamilyPointsSensor(DomusCountSensor):
-    """Display posted earnings in points with their original decimal precision."""
+    """Display ledger values in points with their original decimal precision."""
 
     _attr_native_unit_of_measurement = "pts"
 

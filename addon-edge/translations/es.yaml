@@ -43,3 +43,13 @@ configuration:
     description: >-
       Resumen SHA-256 opcional del token de solo lectura del miembro. Reinicia Domus
       al cambiar estas opciones. Para revocar el acceso, elimina ambas y reinicia.
+  ha_family_balance_member:
+    name: ID del miembro para el saldo de puntos de Familia
+    description: >-
+      ID en Domus del miembro activo que comparte su saldo contabilizado. Confirma
+      su autorización para compartirlo con quienes pueden leer entidades de Home Assistant.
+  ha_family_balance_digest:
+    name: Resumen del token del saldo de puntos de Familia
+    description: >-
+      Resumen SHA-256 opcional del token del saldo del miembro. Reinicia Domus al
+      cambiar estas opciones. Para revocar el acceso, elimina ambas y reinicia.

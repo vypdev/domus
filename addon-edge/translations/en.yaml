@@ -41,3 +41,13 @@ configuration:
     description: >-
       Optional SHA-256 digest for the selected member's read-only grant. Restart
       Domus after changing either option. Remove both options and restart to revoke.
+  ha_family_balance_member:
+    name: Posted Family points balance member ID
+    description: >-
+      Domus ID of the active member sharing their posted balance. Confirm their
+      permission for the receiving Home Assistant audience before enabling.
+  ha_family_balance_digest:
+    name: Posted Family points balance grant digest
+    description: >-
+      Optional SHA-256 digest of the selected member's balance bearer. Restart
+      Domus after changing either option. Remove both options and restart to revoke.

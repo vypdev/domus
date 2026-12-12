@@ -1,4 +1,4 @@
-"""Expose one member's posted weekly earnings to a scoped Home Assistant sensor."""
+"""Expose scoped weekly earnings and posted balances to Home Assistant."""
 
 from dataclasses import dataclass, field
 
@@ -6,7 +6,12 @@ from fastapi import FastAPI
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Scope
 
-from domus.application.family_queries import InstallationFamilyPoints, WeeklyFamilyPoints
+from domus.application.family_queries import (
+    InstallationFamilyBalance,
+    InstallationFamilyPoints,
+    PostedFamilyBalance,
+    WeeklyFamilyPoints,
+)
 from domus.domain.errors import DomusError, InvalidInput
 from domus.domain.storage import validate_identifier
 from domus.entrypoints.bounded_http import BoundedHTTP
@@ -15,6 +20,9 @@ from domus.entrypoints.ha_projection_http import NO_STORE, projection_error, val
 FAMILY_POINTS_PATH = "/api/v1/ha/family-weekly-points"
 FAMILY_POINTS_MEMBER_ENV = "DOMUS_HA_FAMILY_POINTS_MEMBER"
 FAMILY_POINTS_DIGEST_ENV = "DOMUS_HA_FAMILY_POINTS_DIGEST"
+FAMILY_BALANCE_PATH = "/api/v1/ha/family-points-balance"
+FAMILY_BALANCE_MEMBER_ENV = "DOMUS_HA_FAMILY_BALANCE_MEMBER"
+FAMILY_BALANCE_DIGEST_ENV = "DOMUS_HA_FAMILY_BALANCE_DIGEST"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,5 +61,18 @@ def family_points_api(query: InstallationFamilyPoints) -> ASGIApp:
             return query.read()
         except DomusError:
             return projection_error(503, "family_points_unavailable")
+
+    return BoundedHTTP(api, _validate, lambda: "", projection_error, NO_STORE)
+
+
+def family_balance_api(query: InstallationFamilyBalance) -> ASGIApp:
+    api = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
+
+    @api.get(FAMILY_BALANCE_PATH, response_model=PostedFamilyBalance)
+    def read() -> PostedFamilyBalance | JSONResponse:
+        try:
+            return query.read()
+        except DomusError:
+            return projection_error(503, "family_balance_unavailable")
 
     return BoundedHTTP(api, _validate, lambda: "", projection_error, NO_STORE)

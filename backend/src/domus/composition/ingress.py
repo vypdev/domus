@@ -32,6 +32,8 @@ from domus.entrypoints.entry_context import EntryHTTPContext
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
 from domus.entrypoints.ha_family_points_http import (
+    FAMILY_BALANCE_DIGEST_ENV,
+    FAMILY_BALANCE_MEMBER_ENV,
     FAMILY_POINTS_DIGEST_ENV,
     FAMILY_POINTS_MEMBER_ENV,
     FamilyPointsGrant,
@@ -94,6 +96,7 @@ def create_owned_runtime(
     ha_shopping_digest: str | None = None,
     ha_tasks_digest: str | None = None,
     ha_family_points_grant: FamilyPointsGrant | None = None,
+    ha_family_balance_grant: FamilyPointsGrant | None = None,
 ) -> NativeRuntime:
     origins = PublicOrigins(public_origins).values
     identity = SupervisorIdentity(HomeAssistantWebSocket(HAEndpoint.supervisor()), token)
@@ -109,6 +112,7 @@ def create_owned_runtime(
             ha_shopping_digest,
             ha_tasks_digest,
             ha_family_points_grant,
+            ha_family_balance_grant,
         )
         runtime.storage = storage
         return runtime
@@ -130,6 +134,7 @@ def create_business_runtime(
     ha_shopping_digest: str | None = None,
     ha_tasks_digest: str | None = None,
     ha_family_points_grant: FamilyPointsGrant | None = None,
+    ha_family_balance_grant: FamilyPointsGrant | None = None,
 ) -> NativeRuntime:
     installation = Installation(instance_id, channel)
     origins = PublicOrigins(public_origins).values
@@ -147,6 +152,7 @@ def create_business_runtime(
         ha_shopping_digest,
         ha_tasks_digest,
         ha_family_points_grant,
+        ha_family_balance_grant,
     )
 
 
@@ -160,6 +166,7 @@ def _compose_business(
     ha_shopping_digest: str | None,
     ha_tasks_digest: str | None = None,
     ha_family_points_grant: FamilyPointsGrant | None = None,
+    ha_family_balance_grant: FamilyPointsGrant | None = None,
 ) -> NativeRuntime:
     clock, entropy = MonotonicClock(), SecureEntropy()
     sessions = IngressSessions(
@@ -218,6 +225,7 @@ def _compose_business(
         ha_shopping_digest,
         ha_tasks_digest,
         family_points_grant=ha_family_points_grant,
+        family_balance_grant=ha_family_balance_grant,
     )
     worker = recurrence_worker(store, store.installation)
     bind_lifespan(app, worker)
@@ -284,6 +292,10 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
             os.environ.pop(FAMILY_POINTS_MEMBER_ENV, None),
             os.environ.pop(FAMILY_POINTS_DIGEST_ENV, None),
         )
+        family_balance_grant = FamilyPointsGrant.optional(
+            os.environ.pop(FAMILY_BALANCE_MEMBER_ENV, None),
+            os.environ.pop(FAMILY_BALANCE_DIGEST_ENV, None),
+        )
         projections_enabled = any(
             grant is not None
             for grant in (
@@ -293,6 +305,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 shopping_digest,
                 tasks_digest,
                 family_points_grant,
+                family_balance_grant,
             )
         )
         if args.data_directory is not None:
@@ -309,6 +322,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_shopping_digest=shopping_digest,
                 ha_tasks_digest=tasks_digest,
                 ha_family_points_grant=family_points_grant,
+                ha_family_balance_grant=family_balance_grant,
             )
             app = runtime.app
         elif args.database is not None:
@@ -326,6 +340,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_shopping_digest=shopping_digest,
                 ha_tasks_digest=tasks_digest,
                 ha_family_points_grant=family_points_grant,
+                ha_family_balance_grant=family_balance_grant,
             )
             app = runtime.app
         else:

@@ -266,8 +266,12 @@ for outstanding items and quantities. The
 the titles and current states of all open household occurrences. The
 [weekly Family points sensor](../docs/tasks/ha-weekly-family-points.md) uses
 `ha_family_points_member` and `ha_family_points_digest` to share one member's
-posted earnings after they approve the Home Assistant audience. These projections
-share the private app port `8100` and each requires its own installation grant.
+posted earnings after they approve the Home Assistant audience. The
+[Family points balance sensor](../docs/tasks/ha-family-points-balance.md) uses
+`ha_family_balance_member` and `ha_family_balance_digest` to share an active
+member's posted balance with their separately confirmed audience. These
+projections share the private app port `8100` and each requires its own
+installation grant.
 
 In Tasks, authorized managers can use **Change assignment** to choose active
 household members and **Save assignment** to confirm a changed selection. The editor

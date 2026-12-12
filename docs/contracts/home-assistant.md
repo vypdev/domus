@@ -21,7 +21,7 @@ and multi-instance calls must explicitly choose it. Names are stable English ide
 | sensor.domus_tasks_overdue | Count of past-due incomplete occurrences | same count/filter semantics as UI |
 | `sensor.domus_low_stock_products` | Implemented opt-in count of products with available stock below their replenishment minimum | Integer count only. Open Domus Overview for details. |
 | `sensor.domus_weekly_family_points` | Opt-in posted earned points for one selected active member and the current household week | Numeric points only. Uses the work date for delayed postings and reversals. |
-| `sensor.domus_member_points_balance_<member>` | Current posted ledger balance for one member, possibly negative after reversal | ledger query distinguishes balance, reserved and spendable quantities; not the weekly earned total |
+| `sensor.domus_posted_family_points_balance` | Opt-in posted ledger balance for one selected active member, possibly negative after reversal | Numeric points only. Uses the protected Family balance after posted reward spending. |
 | binary_sensor.domus_attention_required | Any authorized actionable household condition | bounded reason codes, never an unbounded record list |
 | calendar.domus_schedule | Planned occurrence windows and due-date markers | stable UID; actual completion is not substituted |
 | calendar.domus_completion_history | Optional separate actual-work timeline | completion UID and actual timestamp; explicit history label |
@@ -56,6 +56,12 @@ hundredths. Home Assistant displays the amount in points. A successful empty
 week reads zero. If the member or grant becomes ineligible, the next failed
 refresh marks the entity unavailable. The receiving Home Assistant instance
 controls readership of the state and any retained history.
+
+The [Family balance sensor](../tasks/ha-family-points-balance.md) uses a separate
+member grant to read the posted balance from Family. It includes task awards,
+linked reversals and posted reward spending. Reservations and pending points
+remain separate amounts in Domus. Confirm the receiving Home Assistant audience
+before enabling the balance projection.
 
 ## Services
 

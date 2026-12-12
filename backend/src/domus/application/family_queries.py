@@ -83,6 +83,19 @@ class WeeklyFamilyPoints:
 
 
 @dataclass(frozen=True, slots=True)
+class PostedFamilyBalance:
+    posted_minor: int
+
+
+def _projection_household(unit: UnitOfWork, scope: MaintenanceScope, member_id: str) -> Household:
+    home = scope.require(unit)
+    member = unit.members.get(home.household_id, member_id)
+    if member is None or member.status is not MemberStatus.ACTIVE:
+        raise NotFound("family_points_member_unavailable")
+    return home
+
+
+@dataclass(frozen=True, slots=True)
 class InstallationFamilyPoints:
     transactions: Transactions
     scope: MaintenanceScope
@@ -92,13 +105,24 @@ class InstallationFamilyPoints:
 
     def read(self) -> WeeklyFamilyPoints:
         with self.transactions.read() as unit:
-            home = self.scope.require(unit)
-            member = unit.members.get(home.household_id, self.member_id)
-            if member is None or member.status is not MemberStatus.ACTIVE:
-                raise NotFound("family_points_member_unavailable")
+            home = _projection_household(unit, self.scope, self.member_id)
             _, start, end = _current_week(home, self.times, self.clock)
             _, earned = unit.points.member_totals(home.household_id, self.member_id, start, end)
             return WeeklyFamilyPoints(earned)
+
+
+@dataclass(frozen=True, slots=True)
+class InstallationFamilyBalance:
+    transactions: Transactions
+    scope: MaintenanceScope
+    member_id: str
+
+    def read(self) -> PostedFamilyBalance:
+        with self.transactions.read() as unit:
+            home = _projection_household(unit, self.scope, self.member_id)
+            task_posted = unit.points.member_balance(home.household_id, self.member_id)
+            balance = reward_balance(unit, home.household_id, self.member_id, task_posted)
+            return PostedFamilyBalance(balance.posted_minor)
 
 
 @dataclass(frozen=True, slots=True)

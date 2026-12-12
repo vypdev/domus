@@ -28,6 +28,8 @@ def test_repository_and_edge_manifest_offer_native_ha_entry_without_user_credent
         "ha_tasks_digest": "str?",
         "ha_family_points_member": "str?",
         "ha_family_points_digest": "str?",
+        "ha_family_balance_member": "str?",
+        "ha_family_balance_digest": "str?",
     }
     assert manifest["breaking_versions"] == [
         "0.0.0-edge.2",

@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .client import CalendarClient, CalendarUnavailable, Projection
 from .connection import ProjectionUnavailable
-from .count_client import DEADLINES, FAMILY_POINTS, STOCK, CountClient, CountPurpose
+from .count_client import DEADLINES, FAMILY_BALANCE, FAMILY_POINTS, STOCK, CountClient, CountPurpose
 from .shopping_client import SHOPPING, SHOPPING_TITLE, ShoppingClient, ShoppingItem
 from .task_client import TASKS, TASKS_TITLE, TaskClient, TaskItem
 
@@ -23,6 +23,7 @@ COUNT_PROJECTIONS = {
     DEADLINES: "Domus task deadlines",
     STOCK: "Domus low-stock products",
     FAMILY_POINTS: "Domus weekly Family points",
+    FAMILY_BALANCE: "Domus posted Family points balance",
 }
 _LOGGER = logging.getLogger(__name__)
 type DomusEntry = ConfigEntry[tuple[CalendarClient, DataUpdateCoordinator[Projection]]]
