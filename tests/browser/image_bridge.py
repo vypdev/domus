@@ -7,6 +7,7 @@ The image and its installed product modules/UI stay unchanged and contain no fix
 import asyncio
 import base64
 import json
+import os
 import re
 import subprocess
 import threading
@@ -96,8 +97,11 @@ class ImageBridge:
             or not re.fullmatch(r"sha256:[a-f0-9]{64}", data["Id"])
         ):
             raise ValueError("Image identity or CPU architecture differs from the reviewed source")
+        owner = os.environ.get("DOMUS_CI_RESOURCE_OWNER")
+        ownership = ("--label", f"domus.ci.resource-owner={owner}") if owner else ()
         result = self.run(
             "run",
+            *ownership,
             "--detach",
             "--init",
             "--network",

@@ -93,7 +93,11 @@ def test_unreviewed_image_or_architecture_never_starts_a_container(values):
     assert not any(args[1] in {"run", "cp", "exec", "rm"} for args, _ in docker.calls)
 
 
-def test_isolated_nonroot_container_uses_the_verified_image_id_and_cleanup_is_idempotent():
+def test_isolated_nonroot_container_uses_the_verified_image_id_and_cleanup_is_idempotent(
+    monkeypatch,
+):
+    owner = "vypdev/domus:12345:2:aarch64"
+    monkeypatch.setenv("DOMUS_CI_RESOURCE_OWNER", owner)
     docker = Docker()
     app = bridge(docker)
     app.start()
@@ -101,6 +105,7 @@ def test_isolated_nonroot_container_uses_the_verified_image_id_and_cleanup_is_id
     assert arguments[arguments.index("--network") + 1] == "none"
     assert arguments[arguments.index("--user") + 1] == "65532:65532"
     assert IMAGE in arguments and "domus-app-ci" not in arguments
+    assert f"domus.ci.resource-owner={owner}" in arguments
     assert not any(arg in {"-p", "--publish", "-P", "--publish-all"} for arg in arguments)
     with pytest.raises(ValueError):
         app.start()

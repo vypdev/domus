@@ -598,6 +598,77 @@ def test_both_cpu_images_run_all_actual_household_browser_journeys() -> None:
     assert 'docker image rm "$image"' in images["run"]
 
 
+@pytest.mark.parametrize("foreign_reference", [False, True])
+def test_image_job_cleans_only_resources_it_owns(tmp_path, foreign_reference) -> None:
+    steps = workflow()["jobs"]["containers"]["steps"]
+    owner = "vypdev/domus:12345:2:amd64"
+    browser = next(
+        step for step in steps if step.get("name") == "Verify the real image, listener and cleanup"
+    )
+    release = next(
+        step
+        for step in steps
+        if step.get("name") == "Release this job's build cache before runtime tests"
+    )
+    cleanup = next(
+        step
+        for step in steps
+        if step.get("name") == "Remove remaining test fixtures owned by this job"
+    )
+    assert steps.index(release) < steps.index(browser) < steps.index(cleanup)
+    assert release["run"] == 'docker buildx rm "$DOMUS_IMAGE_PREFIX"'
+    assert cleanup["if"] == "${{ always() && env.DOMUS_CI_DOCKER_CONFIG != '' }}"
+    fake_docker = tmp_path / "docker"
+    fake_docker.write_text(
+        dedent(
+            """\
+            #!/usr/bin/env python3
+            import json
+            import os
+            import sys
+            from pathlib import Path
+
+            args = sys.argv[1:]
+            kind, action, *_ = args
+            owner = os.environ["DOMUS_CI_RESOURCE_OWNER"]
+            with Path(os.environ["DOCKER_TRACE"]).open("a") as trace:
+                print(json.dumps(args), file=trace)
+            if action == "ls":
+                assert f"label=domus.ci.resource-owner={owner}" in args
+                print(f"owned-{kind}")
+                if kind == "container" and os.environ["FOREIGN_REFERENCE"] == "true":
+                    print("different-attempt")
+            elif action == "inspect":
+                print("vypdev/domus:12345:3:amd64" if args[-1] == "different-attempt" else owner)
+            else:
+                assert action == "rm" and args[-1] == f"owned-{kind}"
+            """
+        )
+    )
+    fake_docker.chmod(0o700)
+    trace = tmp_path / "docker-operations.jsonl"
+    result = subprocess.run(
+        ["bash", "-c", cleanup["run"]],
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "DOMUS_CI_RESOURCE_OWNER": owner,
+            "DOCKER_TRACE": str(trace),
+            "FOREIGN_REFERENCE": str(foreign_reference).lower(),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == int(foreign_reference), result.stderr
+    actions = [json.loads(line) for line in trace.read_text().splitlines()]
+    assert [action[-1] for action in actions if action[1] == "rm"] == [
+        "owned-container",
+        "owned-network",
+        "owned-volume",
+    ]
+
+
 def test_both_cpu_images_require_and_retire_the_actual_schema36_rollback_pair() -> None:
     steps = workflow()["jobs"]["containers"]["steps"]
     build = next(
