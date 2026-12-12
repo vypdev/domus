@@ -9,6 +9,7 @@ from typing import cast
 
 from domus.domain.errors import DomusError, InvalidInput
 from domus.domain.storage import JsonDocument, JsonObject
+from domus.entrypoints.ha_attention_http import ATTENTION_DIGEST_ENV
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
 from domus.entrypoints.ha_family_points_http import (
@@ -53,6 +54,7 @@ def _options(
     str | None,
     FamilyPointsGrant | None,
     FamilyPointsGrant | None,
+    str | None,
 ]:
     descriptor = os.open(
         "options.json",
@@ -87,6 +89,7 @@ def _options(
             "ha_family_points_digest",
             "ha_family_balance_member",
             "ha_family_balance_digest",
+            "ha_attention_digest",
         }
         or type(value.get("public_origins")) is not list
     ):
@@ -116,6 +119,11 @@ def _options(
         if "ha_tasks_digest" in value
         else None
     )
+    attention_digest = (
+        validate_digest(cast(str, value["ha_attention_digest"]), "invalid_ha_attention_digest")
+        if "ha_attention_digest" in value
+        else None
+    )
     origins = PublicOrigins(tuple(cast(list[str], value["public_origins"]))).values
     return (
         origins,
@@ -126,6 +134,7 @@ def _options(
         tasks_digest,
         _family_grant(value, "ha_family_points"),
         _family_grant(value, "ha_family_balance"),
+        attention_digest,
     )
 
 
@@ -186,6 +195,7 @@ def _run(channel: str) -> None:
             tasks_digest,
             family_points_grant,
             family_balance_grant,
+            attention_digest,
         ) = _options(directory)
         _provision(directory)
     finally:
@@ -216,6 +226,7 @@ def _run(channel: str) -> None:
             **({STOCK_DIGEST_ENV: stock_digest} if stock_digest is not None else {}),
             **({SHOPPING_DIGEST_ENV: shopping_digest} if shopping_digest is not None else {}),
             **({TASKS_DIGEST_ENV: tasks_digest} if tasks_digest is not None else {}),
+            **({ATTENTION_DIGEST_ENV: attention_digest} if attention_digest is not None else {}),
             **family_environment,
         },
     )

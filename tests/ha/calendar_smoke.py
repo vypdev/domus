@@ -35,6 +35,11 @@ DEADLINES_PATH = "/api/v1/ha/task-deadlines"
 DEADLINES_FIRST = f"{NATIVE_UUID}.edge.deadlines.{'a' * 64}"
 DEADLINES_ROTATED = f"{NATIVE_UUID}.edge.deadlines.{'b' * 64}"
 DEADLINES_OTHER = f"{OTHER_UUID}.edge.deadlines.{'c' * 64}"
+ATTENTION_PATH = "/api/v1/ha/attention"
+ATTENTION_FIRST = f"{NATIVE_UUID}.edge.attention.{'a' * 64}"
+ATTENTION_ROTATED = f"{NATIVE_UUID}.edge.attention.{'b' * 64}"
+ATTENTION_DISTINCT = f"{OTHER_UUID}.edge.attention.{'c' * 64}"
+ATTENTION_REASONS = ("overdue_tasks", "low_stock_products")
 STOCK_PATH = "/api/v1/ha/low-stock-products"
 STOCK_FIRST = f"{NATIVE_UUID}.edge.stock.{'a' * 64}"
 STOCK_ROTATED = f"{NATIVE_UUID}.edge.stock.{'b' * 64}"
@@ -125,6 +130,36 @@ async def confirm_family_visibility(hass, form, share=True):
     return await hass.config_entries.flow.async_configure(
         form["flow_id"], {"share_family_points": share}
     )
+
+
+async def confirm_attention_visibility(hass, form, share=True):
+    assert form["type"] == "form" and form["step_id"] == "attention_visibility"
+    return await hass.config_entries.flow.async_configure(
+        form["flow_id"], {"share_attention": share}
+    )
+
+
+def attention_entity(hass, entry):
+    return entity_registry(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{entry.unique_id}.required"
+    )
+
+
+def assert_attention(hass, entity, reasons):
+    state = hass.states.get(entity)
+    assert state.attributes["device_class"] == "problem"
+    assert not state.attributes.get("supported_features", 0)
+    if reasons is None:
+        assert state.state == STATE_UNAVAILABLE and "reasons" not in state.attributes
+    else:
+        assert state.state == ("on" if reasons else "off")
+        assert tuple(state.attributes["reasons"]) == reasons
+    assert set(state.attributes) <= {
+        "device_class",
+        "friendly_name",
+        "reasons",
+        "supported_features",
+    }
 
 
 def entity_id(hass, entry):
@@ -246,6 +281,10 @@ class Fixture:
         self.deadline_status = 200
         self.deadline_requests = 0
         self.deadline_tick = asyncio.Event()
+        self.attention_grants = {ATTENTION_FIRST, ATTENTION_DISTINCT}
+        self.attention_body = b'{"reasons":[]}'
+        self.attention_status = 200
+        self.attention_requests = 0
         self.stock_grant = STOCK_FIRST
         self.stock_body = b'{"low_stock_products":0}'
         self.stock_status = 200
@@ -284,6 +323,15 @@ class Fixture:
             return web.Response(status=401)
         return web.Response(
             status=self.shopping_status, body=self.shopping_body, content_type="application/json"
+        )
+
+    async def respond_attention(self, request):
+        self.attention_requests += 1
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if token not in self.attention_grants:
+            return web.Response(status=401)
+        return web.Response(
+            status=self.attention_status, body=self.attention_body, content_type="application/json"
         )
 
     async def respond_stock(self, request):
@@ -400,6 +448,7 @@ async def fixtures():
     app.router.add_get(PATH, fixture.respond)
     app.router.add_get(DEADLINES_PATH, fixture.respond_deadlines)
     app.router.add_get(STOCK_PATH, fixture.respond_stock)
+    app.router.add_get(ATTENTION_PATH, fixture.respond_attention)
     app.router.add_get(FAMILY_POINTS_PATH, fixture.respond_family_points)
     app.router.add_get(FAMILY_BALANCE_PATH, fixture.respond_family_balance)
     app.router.add_get(SHOPPING_PATH, fixture.respond_shopping)
@@ -544,6 +593,7 @@ async def fixtures():
             stock_entry, stock_identity, stock_id = await stock_fixtures(hass, fixture)
             family_points = await family_points_fixtures(hass, fixture)
             family_balance = await family_balance_fixtures(hass, fixture)
+            attention = await attention_fixtures(hass, fixture)
             shopping = await shopping_fixtures(hass, fixture)
             tasks = await task_fixtures(hass, fixture)
         process = await asyncio.create_subprocess_exec(
@@ -559,6 +609,7 @@ async def fixtures():
             stock_id,
             *family_points,
             *family_balance,
+            *attention,
             *shopping,
             *tasks,
             stdout=asyncio.subprocess.PIPE,
@@ -719,6 +770,94 @@ async def stock_fixtures(hass, fixture):
     await hass.async_block_till_done()
     assert stock_entity(hass, entry) == entity
     assert_stock_state(hass, entity, "27")
+    return entry.entry_id, entry.unique_id, entity
+
+
+async def attention_fixtures(hass, fixture):
+    form = await configure(hass, NATIVE, STOCK_FIRST, projection="attention")
+    rejected = await confirm_attention_visibility(hass, form)
+    assert rejected["errors"] == {"token": "invalid_auth"}
+    suggested = {
+        key.schema: key.description["suggested_value"]
+        for key in rejected["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested == {"projection": "attention", "url": NATIVE}
+    assert fixture.attention_requests == 0
+
+    form = await configure(hass, NATIVE, ATTENTION_FIRST, projection="attention")
+    assert form["data_schema"]({}) == {"share_attention": False}
+    declined = await confirm_attention_visibility(hass, form, share=False)
+    assert declined["errors"] == {"share_attention": "confirm_attention_visibility"}
+    assert fixture.attention_requests == 0
+    accepted = await confirm_attention_visibility(hass, declined)
+    assert accepted["type"] == "create_entry", accepted.get("errors")
+    assert accepted["title"] == "Domus household attention (edge)"
+    entry = accepted["result"]
+    await hass.async_block_till_done()
+    entity = attention_entity(hass, entry)
+    assert entity == "binary_sensor.domus_attention_required", (entity, entry.state)
+    assert entry.unique_id == f"{NATIVE_UUID}.edge.attention"
+    assert_attention(hass, entity, ())
+
+    for locale, caption, name, audience in (
+        (
+            "en",
+            "Household attention (read-only)",
+            "Domus household attention",
+            "household administrator",
+        ),
+        (
+            "es",
+            "Atención del hogar (solo lectura)",
+            "Atención del hogar de Domus",
+            "administra el hogar",
+        ),
+    ):
+        selector = await async_get_translations(hass, locale, "selector", [DOMAIN])
+        assert selector[f"component.{DOMAIN}.selector.projection.options.attention"] == caption
+        labels = await async_get_translations(hass, locale, "entity", [DOMAIN])
+        assert labels[f"component.{DOMAIN}.entity.binary_sensor.attention_required.name"] == name
+        config = await async_get_translations(hass, locale, "config", [DOMAIN])
+        field = f"component.{DOMAIN}.config.step.attention_visibility.data.share_attention"
+        assert audience in config[field]
+
+    coordinator = entry.runtime_data
+    for body, expected in (
+        (b'{"reasons":["overdue_tasks"]}', ("overdue_tasks",)),
+        (b'{"reasons":["low_stock_products"]}', ("low_stock_products",)),
+        (b'{"reasons":["overdue_tasks","low_stock_products"]}', ATTENTION_REASONS),
+        (b'{"reasons":["low_stock_products","overdue_tasks"]}', None),
+        (b'{"reasons":["overdue_tasks","overdue_tasks"]}', None),
+        (b'{"reasons":["private"]}', None),
+        (b'{"reasons":[1]}', None),
+        (b'{"reasons":[],"reasons":[]}', None),
+        (b'{"reasons":[],"record":"private"}', None),
+        (b'{"reasons":', None),
+        (b" " * 129, None),
+        (b'{"reasons":["overdue_tasks","low_stock_products"]}', ATTENTION_REASONS),
+    ):
+        fixture.attention_body = body
+        await coordinator.async_refresh()
+        assert_attention(hass, entity, expected)
+    fixture.attention_status = 503
+    await coordinator.async_refresh()
+    assert_attention(hass, entity, None)
+    fixture.attention_status = 200
+    await coordinator.async_refresh()
+    assert_attention(hass, entity, ATTENTION_REASONS)
+
+    fixture.attention_grants.remove(ATTENTION_FIRST)
+    fixture.attention_grants.add(ATTENTION_ROTATED)
+    await coordinator.async_refresh()
+    assert_attention(hass, entity, None)
+    wrong_source = await configure(hass, NATIVE, ATTENTION_DISTINCT, entry)
+    assert wrong_source["reason"] == "wrong_source"
+    rotated = await configure(hass, NATIVE, ATTENTION_ROTATED, entry)
+    assert rotated["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert attention_entity(hass, entry) == entity
+    assert_attention(hass, entity, ATTENTION_REASONS)
     return entry.entry_id, entry.unique_id, entity
 
 
@@ -1157,6 +1296,9 @@ async def verify_sensor_restart(
     family_balance_entry,
     family_balance_identity,
     family_balance_id,
+    attention_entry,
+    attention_identity,
+    attention_id,
     shopping_entry,
     shopping_identity,
     shopping_id,
@@ -1203,6 +1345,17 @@ async def verify_sensor_restart(
         )
         await restarted.async_block_till_done()
         assert await restarted.config_entries.async_unload(spanish_balance["result"].entry_id)
+        attention = restarted.config_entries.async_get_entry(attention_entry)
+        assert attention.unique_id == attention_identity
+        assert attention_entity(restarted, attention) == attention_id
+        assert_attention(restarted, attention_id, ATTENTION_REASONS)
+        assert await restarted.config_entries.async_unload(attention_entry)
+        form = await configure(restarted, NATIVE, ATTENTION_DISTINCT, projection="attention")
+        spanish_attention = await confirm_attention_visibility(restarted, form)
+        assert spanish_attention["type"] == "create_entry"
+        assert spanish_attention["title"] == "Atención del hogar de Domus (edge)"
+        await restarted.async_block_till_done()
+        assert await restarted.config_entries.async_unload(spanish_attention["result"].entry_id)
         shopping = restarted.config_entries.async_get_entry(shopping_entry)
         assert shopping.unique_id == shopping_identity
         assert shopping_entity(restarted, shopping) == shopping_id
@@ -1266,6 +1419,7 @@ async def live():
             [],
         )
         balance_entries = []
+        attention_entries = []
         identities, item_ids = set(), set()
         for target in targets:
             url, token, label = target["url"], target["token"], target["label"]
@@ -1339,6 +1493,19 @@ async def live():
             await hass.async_block_till_done()
             assert_family_points_state(hass, family_balance_entity(hass, balance_entry), "1.75")
             async with session.get(
+                url + ATTENTION_PATH, headers={"Authorization": f"Bearer {target['stock']}"}
+            ) as denied:
+                assert denied.status == 401
+            form = await configure(hass, url, target["attention"], projection="attention")
+            attention = await confirm_attention_visibility(hass, form)
+            assert attention["type"] == "create_entry", attention.get("errors")
+            attention_entry = attention["result"]
+            attention_entries.append(attention_entry)
+            assert attention_entry.unique_id not in identities
+            identities.add(attention_entry.unique_id)
+            await hass.async_block_till_done()
+            assert_attention(hass, attention_entity(hass, attention_entry), ATTENTION_REASONS)
+            async with session.get(
                 url + SHOPPING_PATH, headers={"Authorization": f"Bearer {target['stock']}"}
             ) as denied:
                 assert denied.status == 401
@@ -1409,6 +1576,7 @@ async def live():
         assert len({family_balance_entity(hass, entry) for entry in balance_entries}) == len(
             targets
         )
+        assert len({attention_entity(hass, entry) for entry in attention_entries}) == len(targets)
         for entry in (
             entries
             + deadline_entries
@@ -1417,13 +1585,70 @@ async def live():
             + task_entries
             + family_entries
             + balance_entries
+            + attention_entries
         ):
             assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def live_attention_lifecycle(url, instance):
+    coordination = Path("/coord")
+    token = f"{instance}.edge.attention.{'8' * 64}"
+    replacement = f"{instance}.edge.attention.{'7' * 64}"
+    wrong = f"{instance}.edge.stock.{'f' * 64}"
+
+    async def ready(stage):
+        async with asyncio.timeout(90):
+            while not (coordination / f"{stage}.ready").exists():
+                await asyncio.sleep(0.1)
+
+    async with core(language="es") as hass:
+        session = async_get_clientsession(hass)
+        async with session.get(
+            url + ATTENTION_PATH, headers={"Authorization": f"Bearer {wrong}"}
+        ) as denied:
+            assert denied.status == 401
+        form = await configure(hass, url, token, projection="attention")
+        declined = await confirm_attention_visibility(hass, form, share=False)
+        assert declined["errors"] == {"share_attention": "confirm_attention_visibility"}
+        created = await confirm_attention_visibility(hass, declined)
+        assert created["type"] == "create_entry", created.get("errors")
+        assert created["title"] == "Atención del hogar de Domus (edge)"
+        entry = created["result"]
+        identity = entry.unique_id
+        await hass.async_block_till_done()
+        entity = attention_entity(hass, entry)
+        assert entity == "binary_sensor.domus_attention_required"
+        assert_attention(hass, entity, ATTENTION_REASONS)
+        (coordination / "both.checked").touch()
+        for stage, expected in (
+            ("close", ("low_stock_products",)),
+            ("restock", ()),
+            ("overdue", ("overdue_tasks",)),
+            ("stopped", None),
+        ):
+            await ready(stage)
+            await entry.runtime_data.async_refresh()
+            assert_attention(hass, entity, expected)
+            (coordination / f"{stage}.checked").touch()
+        await ready("rotated")
+        async with session.get(
+            url + ATTENTION_PATH, headers={"Authorization": f"Bearer {token}"}
+        ) as denied:
+            assert denied.status == 401
+        restored = await configure(hass, url, replacement, entry)
+        assert restored["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        assert entry.unique_id == identity and attention_entity(hass, entry) == entity
+        assert_attention(hass, entity, ("overdue_tasks",))
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        (coordination / "rotated.checked").touch()
+
+
 if __name__ == "__main__":
     assert __version__ == "2026.10.4", __version__
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1 and sys.argv[1] == "attention-lifecycle":
+        asyncio.run(live_attention_lifecycle(*sys.argv[2:]))
+    elif len(sys.argv) > 1:
         assert sys.argv[1] == "restart-sensors"
         asyncio.run(verify_sensor_restart(*sys.argv[2:]))
     else:

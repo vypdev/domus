@@ -10,6 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .attention_client import ATTENTION, ATTENTION_TITLE, AttentionClient
 from .client import CalendarClient, CalendarUnavailable, Projection
 from .connection import ProjectionUnavailable
 from .count_client import DEADLINES, FAMILY_BALANCE, FAMILY_POINTS, STOCK, CountClient, CountPurpose
@@ -28,6 +29,7 @@ COUNT_PROJECTIONS = {
 _LOGGER = logging.getLogger(__name__)
 type DomusEntry = ConfigEntry[tuple[CalendarClient, DataUpdateCoordinator[Projection]]]
 type CountEntry = ConfigEntry[DataUpdateCoordinator[dict[str, int]]]
+type AttentionEntry = ConfigEntry[DataUpdateCoordinator[tuple[str, ...]]]
 type ShoppingEntry = ConfigEntry[DataUpdateCoordinator[tuple[ShoppingItem, ...]]]
 type TasksEntry = ConfigEntry[DataUpdateCoordinator[tuple[TaskItem, ...]]]
 
@@ -39,6 +41,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return await _setup_shopping(hass, entry)
     if projection == TASKS:
         return await _setup_tasks(hass, entry)
+    if projection == ATTENTION:
+        return await _setup_attention(hass, entry)
     if projection in COUNT_PROJECTIONS:
         return await _setup_counts(hass, entry, projection)
     client = CalendarClient(
@@ -92,6 +96,34 @@ async def _setup_counts(hass: HomeAssistant, entry: CountEntry, purpose: CountPu
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
+    return True
+
+
+async def _setup_attention(hass: HomeAssistant, entry: AttentionEntry) -> bool:
+    client = AttentionClient(
+        async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_TOKEN]
+    )
+
+    async def update() -> tuple[str, ...]:
+        try:
+            return await client.read()
+        except ProjectionUnavailable:
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="attention_unavailable"
+            ) from None
+
+    coordinator = DataUpdateCoordinator(
+        hass,
+        _LOGGER,
+        name=ATTENTION_TITLE,
+        config_entry=entry,
+        update_method=update,
+        update_interval=timedelta(minutes=1),
+        always_update=False,
+    )
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    await hass.config_entries.async_forward_entry_setups(entry, [Platform.BINARY_SENSOR])
     return True
 
 
@@ -152,6 +184,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     projection = entry.data.get(CONF_PROJECTION)
     if projection in (SHOPPING, TASKS):
         platform = Platform.TODO
+    elif projection == ATTENTION:
+        platform = Platform.BINARY_SENSOR
     elif projection in COUNT_PROJECTIONS:
         platform = Platform.SENSOR
     else:

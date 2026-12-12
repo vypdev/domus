@@ -22,7 +22,7 @@ and multi-instance calls must explicitly choose it. Names are stable English ide
 | `sensor.domus_low_stock_products` | Implemented opt-in count of products with available stock below their replenishment minimum | Integer count only. Open Domus Overview for details. |
 | `sensor.domus_weekly_family_points` | Opt-in posted earned points for one selected active member and the current household week | Numeric points only. Uses the work date for delayed postings and reversals. |
 | `sensor.domus_posted_family_points_balance` | Opt-in posted ledger balance for one selected active member, possibly negative after reversal | Numeric points only. Uses the protected Family balance after posted reward spending. |
-| binary_sensor.domus_attention_required | Any authorized actionable household condition | bounded reason codes, never an unbounded record list |
+| `binary_sensor.domus_attention_required` | Opt-in indication of overdue tasks or products below their replenishment minimum | Up to two ordered reason codes. Open Domus for details. |
 | calendar.domus_schedule | Planned occurrence windows and due-date markers | stable UID; actual completion is not substituted |
 | calendar.domus_completion_history | Optional separate actual-work timeline | completion UID and actual timestamp; explicit history label |
 | `todo.domus_tasks` | Implemented opt-in open household occurrences | Read-only titles, current task states and stable opaque occurrence identities. |
@@ -62,6 +62,12 @@ member grant to read the posted balance from Family. It includes task awards,
 linked reversals and posted reward spending. Reservations and pending points
 remain separate amounts in Domus. Confirm the receiving Home Assistant audience
 before enabling the balance projection.
+
+The [household attention sensor](../tasks/ha-attention.md) reads Overview's overdue
+rule and Pantry's available stock in one snapshot. Its dedicated grant returns
+only `overdue_tasks` and `low_stock_products`, in that order when both apply.
+An empty successful read turns it off. A failed read marks it unavailable and
+hides the reason attribute until a complete refresh succeeds.
 
 ## Services
 

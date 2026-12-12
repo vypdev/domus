@@ -11,6 +11,11 @@
         "description": "Introduce la dirección y el token de la misma instalación de Domus.",
         "data": {"url": "Dirección de Domus", "token": "Token de instalación"}
       },
+      "attention_visibility": {
+        "title": "Confirma quién puede ver la atención del hogar",
+        "description": "Quienes puedan leer entidades en esta instancia de Home Assistant podrán ver si hay tareas vencidas o productos bajo mínimos. La visibilidad de paneles y tarjetas controla dónde aparece la entidad. El historial de Home Assistant puede conservar estados anteriores.",
+        "data": {"share_attention": "La persona que administra el hogar autoriza compartir estos dos motivos con este público"}
+      },
       "family_visibility": {
         "title": "Confirma quién puede ver los puntos de Familia",
         "description": "Cualquier persona con permiso para leer entidades en esta instancia de Home Assistant puede ver estos puntos. Ocultar un panel o una tarjeta no restringe el acceso a la entidad. El historial de Home Assistant puede conservar valores anteriores.",
@@ -21,6 +26,7 @@
       "cannot_connect": "Domus no devolvió esta proyección. Comprueba la dirección e inténtalo de nuevo.",
       "invalid_auth": "Domus no ha aceptado este token. Comprueba que corresponda a la proyección y la instalación elegidas.",
       "invalid_endpoint": "Usa un origen HTTPS o la dirección privada de la aplicación de Home Assistant.",
+      "confirm_attention_visibility": "Confirma el permiso para compartir la atención del hogar y continuar.",
       "confirm_family_visibility": "Confirma el permiso para compartir los puntos del miembro seleccionado para continuar."
     },
     "abort": {
@@ -30,6 +36,7 @@
     }
   },
   "exceptions": {
+    "attention_unavailable": {"message": "Domus no pudo comprobar la atención del hogar. Revisa la dirección de Domus y el permiso para recuperar las actualizaciones."},
     "calendar_unavailable": {"message": "Domus no pudo devolver un calendario completo para este intervalo."},
     "deadlines_unavailable": {"message": "Domus no pudo devolver los recuentos de vencimientos."},
     "shopping_unavailable": {"message": "Domus no pudo devolver la lista de la compra completa."},
@@ -39,9 +46,12 @@
     "family-points-balance_unavailable": {"message": "Domus no pudo devolver el saldo contabilizado de puntos de Familia."}
   },
   "selector": {
-    "projection": {"options": {"calendar": "Calendario", "deadlines": "Recuentos de vencimientos", "stock": "Recuento de productos con existencias bajas", "family-points": "Puntos semanales de Familia (solo lectura)", "family-points-balance": "Saldo contabilizado de puntos de Familia (solo lectura)", "shopping": "Lista de la compra compartida (solo lectura)", "tasks": "Tareas abiertas del hogar (solo lectura)"}}
+    "projection": {"options": {"attention": "Atención del hogar (solo lectura)", "calendar": "Calendario", "deadlines": "Recuentos de vencimientos", "stock": "Recuento de productos con existencias bajas", "family-points": "Puntos semanales de Familia (solo lectura)", "family-points-balance": "Saldo contabilizado de puntos de Familia (solo lectura)", "shopping": "Lista de la compra compartida (solo lectura)", "tasks": "Tareas abiertas del hogar (solo lectura)"}}
   },
   "entity": {
+    "binary_sensor": {
+      "attention_required": {"name": "Atención del hogar de Domus", "state_attributes": {"reasons": {"name": "Motivos de atención"}}}
+    },
     "calendar": {
       "schedule": {
         "name": "Agenda de Domus",

@@ -13,6 +13,7 @@ from test_task_runtime import api as api
 from test_tasks import definition
 
 from domus.application.fixed_materialization import FixedMaintenance, MaintenanceScope
+from domus.application.ha_attention import InstallationAttention
 from domus.application.reschedule_review import RescheduleSelection
 from domus.application.task_queries import (
     InstallationTaskDeadlines,
@@ -302,12 +303,19 @@ def test_date_only_overview_uses_the_reviewed_deadline_and_saved_zone(tmp_path, 
     sensors = InstallationTaskDeadlines(
         store, MaintenanceScope(store.installation, "home"), sensor_clock, times
     )
+    attention_clock = ObservationClock()
+    attention = InstallationAttention(
+        store, MaintenanceScope(store.installation, "home"), attention_clock, times
+    )
     before = queries.overview(clock, times)
+    assert attention.read().reasons == ()
     assert before.due_today.total == before.overdue.total == 0
     assert sensors.read() == TaskDeadlineCounts(0, 0)
     clock.value = millis(2026, 4, 1, 22)
     sensor_clock.value = clock.value
     today = queries.overview(clock, times)
+    attention_clock.value = clock.value
+    assert attention.read().reasons == ()
     assert today.due_today.total == 1 and today.overdue.total == 0
     assert sensors.read() == TaskDeadlineCounts(1, 0)
     assert today.upcoming_maintenance.total == 0
@@ -330,6 +338,9 @@ def test_date_only_overview_uses_the_reviewed_deadline_and_saved_zone(tmp_path, 
     clock.value = millis(2026, 4, 2, 22)
     sensor_clock.value = clock.value
     overdue = queries.overview(clock, times)
+    attention_clock.value = clock.value
+    assert attention.read().reasons == ("overdue_tasks",)
+    assert attention_clock.reads == 3
     assert overdue.due_today.total == 0 and overdue.overdue.total == 1
     assert sensors.read() == TaskDeadlineCounts(0, 1)
     assert overdue.overdue.items == (work,)

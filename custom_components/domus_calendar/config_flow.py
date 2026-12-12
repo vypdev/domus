@@ -14,12 +14,14 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from . import CALENDAR, CONF_PROJECTION, COUNT_PROJECTIONS, DOMAIN
+from .attention_client import ATTENTION, ATTENTION_TITLE, AttentionClient
 from .client import CalendarClient
 from .connection import InvalidCredential, InvalidEndpoint, ProjectionUnavailable
 from .count_client import FAMILY_BALANCE, FAMILY_POINTS, FAMILY_PROJECTIONS, CountClient
 from .shopping_client import SHOPPING, SHOPPING_TITLE, ShoppingClient
 from .task_client import TASKS, TASKS_TITLE, TaskClient
 
+CONF_SHARE_ATTENTION = "share_attention"
 CONF_SHARE_FAMILY_POINTS = "share_family_points"
 _FAMILY_TITLES_ES = {
     FAMILY_POINTS: "Puntos semanales de Familia de Domus",
@@ -31,25 +33,40 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Verify a connection before accepting an installation-bound entry."""
 
     VERSION = 1
-    _family_points_input: dict[str, str]
+    _visibility_input: dict[str, str]
 
     async def async_step_user(self, user_input: dict[str, str] | None = None):
-        if user_input is not None and user_input.get(CONF_PROJECTION) in FAMILY_PROJECTIONS:
-            self._family_points_input = user_input
-            return await self.async_step_family_visibility()
+        if user_input is not None:
+            projection = user_input.get(CONF_PROJECTION)
+            if projection == ATTENTION:
+                self._visibility_input = user_input
+                return await self.async_step_attention_visibility()
+            if projection in FAMILY_PROJECTIONS:
+                self._visibility_input = user_input
+                return await self.async_step_family_visibility()
         return await self._configure("user", user_input)
 
     async def async_step_family_visibility(self, user_input: dict[str, bool] | None = None):
+        return await self._confirm_visibility(
+            "family_visibility", CONF_SHARE_FAMILY_POINTS, user_input
+        )
+
+    async def async_step_attention_visibility(self, user_input: dict[str, bool] | None = None):
+        return await self._confirm_visibility(
+            "attention_visibility", CONF_SHARE_ATTENTION, user_input
+        )
+
+    async def _confirm_visibility(self, step: str, field: str, user_input: dict[str, bool] | None):
         errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input.get(CONF_SHARE_FAMILY_POINTS) is True:
-                details = self._family_points_input
-                del self._family_points_input
+            if user_input.get(field) is True:
+                details = self._visibility_input
+                del self._visibility_input
                 return await self._configure("user", details)
-            errors[CONF_SHARE_FAMILY_POINTS] = "confirm_family_visibility"
+            errors[field] = f"confirm_{step}"
         return self.async_show_form(
-            step_id="family_visibility",
-            data_schema=vol.Schema({vol.Required(CONF_SHARE_FAMILY_POINTS, default=False): bool}),
+            step_id=step,
+            data_schema=vol.Schema({vol.Required(field, default=False): bool}),
             errors=errors,
         )
 
@@ -66,7 +83,16 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 session = async_get_clientsession(self.hass)
                 url, token = user_input[CONF_URL], user_input[CONF_TOKEN]
-                if projection == SHOPPING:
+                if projection == ATTENTION:
+                    client = AttentionClient(session, url, token)
+                    await client.read()
+                    name = (
+                        "Atención del hogar de Domus"
+                        if self.hass.config.language.split("-", 1)[0].lower() == "es"
+                        else ATTENTION_TITLE
+                    )
+                    title = f"{name} ({client.channel})"
+                elif projection == SHOPPING:
                     client = ShoppingClient(session, url, token)
                     await client.read()
                     title = f"{SHOPPING_TITLE} ({client.channel})"
@@ -99,7 +125,7 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(client.identity)
                 data = {CONF_URL: str(client.url), CONF_TOKEN: user_input[CONF_TOKEN]}
-                if projection in (SHOPPING, TASKS) or projection in COUNT_PROJECTIONS:
+                if projection in (SHOPPING, TASKS, ATTENTION) or projection in COUNT_PROJECTIONS:
                     data[CONF_PROJECTION] = projection
                 if entry is None:
                     self._abort_if_unique_id_configured()
@@ -116,14 +142,17 @@ class DomusCalendarFlow(config_entries.ConfigFlow, domain=DOMAIN):
             fields = {
                 vol.Optional(CONF_PROJECTION, default=CALENDAR): SelectSelector(
                     SelectSelectorConfig(
-                        options=[CALENDAR, *COUNT_PROJECTIONS, SHOPPING, TASKS],
+                        options=[CALENDAR, *COUNT_PROJECTIONS, ATTENTION, SHOPPING, TASKS],
                         translation_key="projection",
                     )
                 ),
                 **fields,
             }
         suggested = {} if entry is None else {CONF_URL: entry.data[CONF_URL]}
-        if user_input is not None and user_input.get(CONF_PROJECTION) in FAMILY_PROJECTIONS:
+        if user_input is not None and user_input.get(CONF_PROJECTION) in (
+            *FAMILY_PROJECTIONS,
+            ATTENTION,
+        ):
             suggested = {
                 CONF_PROJECTION: user_input[CONF_PROJECTION],
                 CONF_URL: user_input[CONF_URL],

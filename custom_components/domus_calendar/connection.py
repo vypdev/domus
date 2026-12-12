@@ -29,11 +29,11 @@ def _object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return values
 
 
-def projection_items(body: bytearray, *, item_limit: int) -> list[object]:
+def projection_items(body: bytearray, *, item_limit: int, field: str = "items") -> list[object]:
     result = json.loads(body.decode("utf-8"), object_pairs_hook=_object)
-    if type(result) is not dict or set(result) != {"items"}:
+    if type(result) is not dict or set(result) != {field}:
         raise ProjectionUnavailable
-    rows = result["items"]
+    rows = result[field]
     if type(rows) is not list or len(rows) > item_limit:
         raise ProjectionUnavailable
     return rows

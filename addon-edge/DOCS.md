@@ -259,7 +259,10 @@ the due-today and overdue task counts shown on Overview through a dedicated inst
 grant. Enable the [native deadline sensors](../docs/tasks/ha-deadline-sensors.md) using
 the optional `ha_deadline_digest` setting. The calendar uses its own
 `ha_calendar_digest` setting. The [low-stock sensor](../docs/tasks/ha-low-stock-sensor.md)
-uses `ha_stock_digest` to read the count from Overview. The
+uses `ha_stock_digest` to read the count from Overview. The optional
+`ha_attention_digest` shares only the overdue-task and low-stock reasons in one
+[read-only household alert](../docs/tasks/ha-attention.md). Confirm the receiving
+Home Assistant audience before enabling it. The
 [native shopping list](../docs/tasks/ha-shopping-list.md) uses `ha_shopping_digest`
 for outstanding items and quantities. The
 [open-task list](../docs/tasks/ha-open-tasks.md) uses `ha_tasks_digest` for

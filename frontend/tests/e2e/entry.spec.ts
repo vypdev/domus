@@ -80,7 +80,9 @@ for (const mode of modes) test.describe(mode, () => {
   });
 
   test('exact int64 revisions remain readable through the actual Python SQLite and packaged UI path', async ({page, context, request}) => {
-    await open(page, context, mode); await create(page);
+    await open(page, context, mode);
+    const [created] = await Promise.all([setupResponse(page, mode), create(page)]);
+    expect(created.status()).toBe(200);
     await expect(page.getByRole('heading', {name: 'Your household', level: 1, exact: true})).toBeVisible();
     const before = await stats(request, mode);
     // This controls disposable persisted fixtures, not a fabricated sequence of 2^63 mutations.

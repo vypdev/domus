@@ -52,6 +52,7 @@ def runtime(
     tasks_fingerprint=None,
     family_points_grant=None,
     family_balance_grant=None,
+    attention_fingerprint=None,
 ):
     if native:
         return ingress.create_business_runtime(
@@ -67,6 +68,7 @@ def runtime(
             ha_tasks_digest=tasks_fingerprint,
             ha_family_points_grant=family_points_grant,
             ha_family_balance_grant=family_balance_grant,
+            ha_attention_digest=attention_fingerprint,
         )
     return server.create_runtime(
         "https://ha.example",
@@ -81,6 +83,7 @@ def runtime(
         ha_tasks_digest=tasks_fingerprint,
         ha_family_points_grant=family_points_grant,
         ha_family_balance_grant=family_balance_grant,
+        ha_attention_digest=attention_fingerprint,
     )
 
 

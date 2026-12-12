@@ -86,6 +86,8 @@ distinguishes completed source checks from the remaining installed and merge gat
   The opt-in [weekly Family points](tasks/ha-weekly-family-points.md) and
   [posted Family balance](tasks/ha-family-points-balance.md) use separate
   member grants and the same ledger as their Domus views.
+  The opt-in [household attention sensor](tasks/ha-attention.md) exposes the
+  reasons for overdue work and low stock in one read-only binary entity.
   Household settings can simulate one task proposal against current stock and
   [save and reopen inactive drafts with immutable revisions](evidence/automation-draft-qualification.md).
   [Manual execution](evidence/automation-execution-qualification.md) pins the enabled draft revision

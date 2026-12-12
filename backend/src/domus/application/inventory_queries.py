@@ -151,11 +151,11 @@ class InstallationLowStock:
     def read(self) -> LowStockCount:
         with self.transactions.read() as unit:
             household = self.scope.require(unit)
-            total = sum(1 for _ in _low_stock_products(unit.inventory, household.household_id))
+            total = sum(1 for _ in low_stock_products(unit.inventory, household.household_id))
             return LowStockCount(total)
 
 
-def _low_stock_products(
+def low_stock_products(
     stock: InventoryRecords, home: str
 ) -> Iterator[tuple[CatalogProduct, int, int]]:
     after = ""
@@ -562,7 +562,7 @@ class InventoryQueries:
             )
             total = 0
             items: list[StockAttentionItem] = []
-            for product, available, minimum in _low_stock_products(unit.inventory, home):
+            for product, available, minimum in low_stock_products(unit.inventory, home):
                 total += 1
                 if len(items) < STOCK_ATTENTION_LIMIT:
                     items.append(

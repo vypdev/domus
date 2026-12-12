@@ -227,10 +227,14 @@ class InstallationTaskDeadlines:
     def read(self) -> TaskDeadlineCounts:
         with self.transactions.read() as unit:
             household = self.scope.require(unit)
-            today, overdue, _ = _overview_deadline_groups(
-                unit, household.household_id, self.clock.now(), self.times
-            )
-            return TaskDeadlineCounts(today.total, overdue.total)
+            return task_deadline_counts(unit, household.household_id, self.clock.now(), self.times)
+
+
+def task_deadline_counts(
+    unit: UnitOfWork, household_id: str, now: int, times: RecurrenceTimes
+) -> TaskDeadlineCounts:
+    today, overdue, _ = _overview_deadline_groups(unit, household_id, now, times)
+    return TaskDeadlineCounts(today.total, overdue.total)
 
 
 def _overview_group(group: TaskOccurrenceGroup) -> TaskOverviewGroup[TaskOverviewItem]:
