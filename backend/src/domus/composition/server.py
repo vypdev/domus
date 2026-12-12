@@ -27,6 +27,7 @@ from domus.domain.errors import DomusError, InvalidInput
 from domus.domain.storage import Installation
 from domus.entrypoints.administration_http import AdministrationHTTPContext
 from domus.entrypoints.entry_context import EntryHTTPContext
+from domus.entrypoints.ha_attention_http import ATTENTION_DIGEST_ENV
 from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
 from domus.entrypoints.ha_family_points_http import (
@@ -97,6 +98,7 @@ def create_owned_runtime(
     ha_tasks_digest: str | None = None,
     ha_family_points_grant: FamilyPointsGrant | None = None,
     ha_family_balance_grant: FamilyPointsGrant | None = None,
+    ha_attention_digest: str | None = None,
 ) -> AuthenticationRuntime:
     config = OAuthConfiguration(HAEndpoint(ha_origin), public_origin, development_http)
     storage = open_storage(data_directory, channel)
@@ -112,6 +114,7 @@ def create_owned_runtime(
             ha_tasks_digest,
             ha_family_points_grant,
             ha_family_balance_grant,
+            ha_attention_digest,
         )
         runtime.storage = storage
         return runtime
@@ -134,6 +137,7 @@ def create_runtime(
     ha_tasks_digest: str | None = None,
     ha_family_points_grant: FamilyPointsGrant | None = None,
     ha_family_balance_grant: FamilyPointsGrant | None = None,
+    ha_attention_digest: str | None = None,
     database: Path | None = None,
 ) -> AuthenticationRuntime:
     installation = Installation(instance_id, channel)
@@ -154,6 +158,7 @@ def create_runtime(
         ha_tasks_digest,
         ha_family_points_grant,
         ha_family_balance_grant,
+        ha_attention_digest,
     )
 
 
@@ -168,6 +173,7 @@ def _compose(
     ha_tasks_digest: str | None = None,
     ha_family_points_grant: FamilyPointsGrant | None = None,
     ha_family_balance_grant: FamilyPointsGrant | None = None,
+    ha_attention_digest: str | None = None,
 ) -> AuthenticationRuntime:
     clock, entropy = MonotonicClock(), SecureEntropy()
     identity = StandaloneIdentity(
@@ -220,6 +226,7 @@ def _compose(
         ha_tasks_digest,
         family_points_grant=ha_family_points_grant,
         family_balance_grant=ha_family_balance_grant,
+        attention_digest=ha_attention_digest,
         public_origin=config.public_origin,
     )
     worker = points = points_worker = automations = None
@@ -287,6 +294,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_tasks_digest=os.environ.get(TASKS_DIGEST_ENV),
                 ha_family_points_grant=family_points_grant,
                 ha_family_balance_grant=family_balance_grant,
+                ha_attention_digest=os.environ.get(ATTENTION_DIGEST_ENV),
             )
         else:
             if not args.instance_id:
@@ -304,6 +312,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_tasks_digest=os.environ.get(TASKS_DIGEST_ENV),
                 ha_family_points_grant=family_points_grant,
                 ha_family_balance_grant=family_balance_grant,
+                ha_attention_digest=os.environ.get(ATTENTION_DIGEST_ENV),
                 database=args.database,
             )
     except DomusError as error:

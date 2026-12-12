@@ -143,6 +143,9 @@ def serve(mode, channel, host, config_path):
     stock_digest = hashlib.sha256(
         f"{instance}.{channel}.stock.{'f' * 64}".encode("ascii")
     ).hexdigest()
+    attention_digest = hashlib.sha256(
+        f"{instance}.{channel}.attention.{'8' * 64}".encode("ascii")
+    ).hexdigest()
     shopping_digest = hashlib.sha256(
         f"{instance}.{channel}.shopping.{'a' * 64}".encode("ascii")
     ).hexdigest()
@@ -161,6 +164,7 @@ def serve(mode, channel, host, config_path):
             "ha_calendar_digest": digest,
             "ha_deadline_digest": deadline_digest,
             "ha_stock_digest": stock_digest,
+            "ha_attention_digest": attention_digest,
             "ha_shopping_digest": shopping_digest,
             "ha_tasks_digest": tasks_digest,
             "ha_family_points_member": FAMILY_POINTS_MEMBER,
@@ -189,6 +193,7 @@ def serve(mode, channel, host, config_path):
         ha_calendar_digest=digest,
         ha_deadline_digest=deadline_digest,
         ha_stock_digest=stock_digest,
+        ha_attention_digest=attention_digest,
         ha_shopping_digest=shopping_digest,
         ha_tasks_digest=tasks_digest,
         ha_family_points_grant=FamilyPointsGrant(FAMILY_POINTS_MEMBER, family_points_digest),

@@ -24,6 +24,7 @@ def test_repository_and_edge_manifest_offer_native_ha_entry_without_user_credent
         "ha_calendar_digest": "str?",
         "ha_deadline_digest": "str?",
         "ha_stock_digest": "str?",
+        "ha_attention_digest": "str?",
         "ha_shopping_digest": "str?",
         "ha_tasks_digest": "str?",
         "ha_family_points_member": "str?",

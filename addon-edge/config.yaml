@@ -46,6 +46,7 @@ schema:
   ha_calendar_digest: str?
   ha_deadline_digest: str?
   ha_stock_digest: str?
+  ha_attention_digest: str?
   ha_shopping_digest: str?
   ha_tasks_digest: str?
   ha_family_points_member: str?

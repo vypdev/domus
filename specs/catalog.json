@@ -951,17 +951,21 @@
       "entrypoints": [
         "backend/src/domus/entrypoints/ha_calendar_http.py",
         "backend/src/domus/entrypoints/ha_deadline_http.py",
-        "custom_components/domus_calendar/config_flow.py"
+        "custom_components/domus_calendar/config_flow.py",
+        "backend/src/domus/entrypoints/ha_attention_http.py"
       ],
       "code": [
         "backend/src/domus/application/task_queries.py",
         "backend/src/domus/composition/ha_projections.py",
-        "custom_components/domus_calendar/sensor.py"
+        "custom_components/domus_calendar/sensor.py",
+        "backend/src/domus/application/ha_attention.py",
+        "custom_components/domus_calendar/binary_sensor.py"
       ],
       "tests": [
         "tests/backend/test_ha_deadline_installation.py",
         "tests/containers/test_app_image.py",
-        "tests/ha/calendar_smoke.py"
+        "tests/ha/calendar_smoke.py",
+        "tests/backend/test_ha_attention_installation.py"
       ],
       "documentation": [
         "docs/product-vision.md",
@@ -970,11 +974,13 @@
         "docs/user-guide.md",
         "docs/contracts/home-assistant.md",
         "docs/tasks/ha-deadline-sensors.md",
-        "docs/evidence/ha-deadline-sensors-qualification.md"
+        "docs/evidence/ha-deadline-sensors-qualification.md",
+        "docs/tasks/ha-attention.md",
+        "docs/evidence/ha-attention-qualification.md"
       ],
       "readiness": {
         "state": "draft",
-        "implementationEvidence": "Partial. The calendar and task deadline sensors use separate installation grants. Issue #112 qualifies exact Overview deadline counts, scoped reads, Core configuration, credential rotation and entity lifecycle in the two deployment compositions.",
+        "implementationEvidence": "Partial. The calendar and task deadline sensors use separate installation grants. Issue #112 qualifies exact Overview deadline counts, scoped reads, Core configuration, credential rotation and entity lifecycle in the two deployment compositions. Issue #205 adds a dedicated household attention grant and the read-only binary entity with bounded overdue and stock reasons.",
         "blockingDecisions": "Public service schemas and scope review; technical principal authorization; response-service exposure contract; supported HA matrix.",
         "copilotChangesAllowed": false
       }
