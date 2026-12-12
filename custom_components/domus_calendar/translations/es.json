@@ -14,7 +14,7 @@
       "family_visibility": {
         "title": "Confirma quién puede ver los puntos de Familia",
         "description": "Cualquier persona con permiso para leer entidades en esta instancia de Home Assistant puede ver estos puntos. Ocultar un panel o una tarjeta no restringe el acceso a la entidad. El historial de Home Assistant puede conservar valores anteriores.",
-        "data": {"share_family_points": "El miembro seleccionado acepta compartir sus puntos semanales con estas personas"}
+        "data": {"share_family_points": "El miembro seleccionado acepta compartir estos puntos de Familia con estas personas"}
       }
     },
     "error": {
@@ -35,10 +35,11 @@
     "shopping_unavailable": {"message": "Domus no pudo devolver la lista de la compra completa."},
     "tasks_unavailable": {"message": "Domus no pudo devolver la lista completa de tareas abiertas."},
     "stock_unavailable": {"message": "Domus no pudo devolver el recuento de productos con existencias bajas."},
-    "family-points_unavailable": {"message": "Domus no pudo devolver los puntos semanales contabilizados de Familia."}
+    "family-points_unavailable": {"message": "Domus no pudo devolver los puntos semanales contabilizados de Familia."},
+    "family-points-balance_unavailable": {"message": "Domus no pudo devolver el saldo contabilizado de puntos de Familia."}
   },
   "selector": {
-    "projection": {"options": {"calendar": "Calendario", "deadlines": "Recuentos de vencimientos", "stock": "Recuento de productos con existencias bajas", "family-points": "Puntos semanales de Familia (solo lectura)", "shopping": "Lista de la compra compartida (solo lectura)", "tasks": "Tareas abiertas del hogar (solo lectura)"}}
+    "projection": {"options": {"calendar": "Calendario", "deadlines": "Recuentos de vencimientos", "stock": "Recuento de productos con existencias bajas", "family-points": "Puntos semanales de Familia (solo lectura)", "family-points-balance": "Saldo contabilizado de puntos de Familia (solo lectura)", "shopping": "Lista de la compra compartida (solo lectura)", "tasks": "Tareas abiertas del hogar (solo lectura)"}}
   },
   "entity": {
     "calendar": {
@@ -52,7 +53,8 @@
       "tasks_due_today": {"name": "Tareas de Domus que vencen hoy"},
       "tasks_overdue": {"name": "Tareas atrasadas de Domus"},
       "low_stock_products": {"name": "Productos de Domus con existencias bajas"},
-      "weekly_family_points": {"name": "Puntos semanales de Familia de Domus"}
+      "weekly_family_points": {"name": "Puntos semanales de Familia de Domus"},
+      "posted_family_points_balance": {"name": "Saldo contabilizado de puntos de Familia de Domus"}
     }
   }
 }

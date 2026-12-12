@@ -1,5 +1,5 @@
 name: Domus Edge
-version: "0.0.0-edge.135"
+version: "0.0.0-edge.136"
 slug: domus_edge
 description: Development preview of the local Domus household application
 url: https://github.com/vypdev/domus
@@ -50,3 +50,5 @@ schema:
   ha_tasks_digest: str?
   ha_family_points_member: str?
   ha_family_points_digest: str?
+  ha_family_balance_member: str?
+  ha_family_balance_digest: str?

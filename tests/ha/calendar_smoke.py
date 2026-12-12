@@ -43,6 +43,11 @@ FAMILY_POINTS_FIRST = f"{NATIVE_UUID}.edge.family-points.child.fixture.{'a' * 64
 FAMILY_POINTS_ROTATED = f"{NATIVE_UUID}.edge.family-points.child.fixture.{'b' * 64}"
 FAMILY_POINTS_OTHER = f"{NATIVE_UUID}.edge.family-points.other.{'c' * 64}"
 FAMILY_POINTS_DISTINCT = f"{OTHER_UUID}.edge.family-points.child.fixture.{'d' * 64}"
+FAMILY_BALANCE_PATH = "/api/v1/ha/family-points-balance"
+FAMILY_BALANCE_PROJECTION = "family-points-balance"
+FAMILY_BALANCE_FIRST = f"{NATIVE_UUID}.edge.family-points-balance.child.fixture.{'a' * 64}"
+FAMILY_BALANCE_ROTATED = f"{NATIVE_UUID}.edge.family-points-balance.child.fixture.{'b' * 64}"
+FAMILY_BALANCE_DISTINCT = f"{OTHER_UUID}.edge.family-points-balance.child.fixture.{'d' * 64}"
 SHOPPING_PATH = "/api/v1/ha/shopping-list"
 SHOPPING_FIRST = f"{NATIVE_UUID}.edge.shopping.{'a' * 64}"
 SHOPPING_ROTATED = f"{NATIVE_UUID}.edge.shopping.{'b' * 64}"
@@ -146,6 +151,12 @@ def family_points_entity(hass, entry):
     )
 
 
+def family_balance_entity(hass, entry):
+    return entity_registry(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.unique_id}.posted_minor"
+    )
+
+
 def shopping_entity(hass, entry):
     return entity_registry(hass).async_get_entity_id("todo", DOMAIN, entry.unique_id)
 
@@ -246,6 +257,9 @@ class Fixture:
         self.family_points_body = b'{"earned_minor":0}'
         self.family_points_status = 200
         self.family_points_requests = 0
+        self.family_balance_grants = {FAMILY_BALANCE_FIRST, FAMILY_BALANCE_DISTINCT}
+        self.family_balance_body = b'{"posted_minor":0}'
+        self.family_balance_requests = 0
         self.shopping_grant = SHOPPING_FIRST
         self.shopping_body = b'{"items":[]}'
         self.shopping_status = 200
@@ -289,6 +303,13 @@ class Fixture:
             body=self.family_points_body,
             content_type="application/json",
         )
+
+    async def respond_family_balance(self, request):
+        self.family_balance_requests += 1
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if token not in self.family_balance_grants:
+            return web.Response(status=401)
+        return web.Response(body=self.family_balance_body, content_type="application/json")
 
     async def respond_deadlines(self, request):
         self.deadline_requests += 1
@@ -380,6 +401,7 @@ async def fixtures():
     app.router.add_get(DEADLINES_PATH, fixture.respond_deadlines)
     app.router.add_get(STOCK_PATH, fixture.respond_stock)
     app.router.add_get(FAMILY_POINTS_PATH, fixture.respond_family_points)
+    app.router.add_get(FAMILY_BALANCE_PATH, fixture.respond_family_balance)
     app.router.add_get(SHOPPING_PATH, fixture.respond_shopping)
     app.router.add_get(TASKS_PATH, fixture.respond_tasks)
     runner = web.AppRunner(app, access_log=None)
@@ -521,6 +543,7 @@ async def fixtures():
             entry_id, identity, sensors = await deadline_fixtures(hass, fixture)
             stock_entry, stock_identity, stock_id = await stock_fixtures(hass, fixture)
             family_points = await family_points_fixtures(hass, fixture)
+            family_balance = await family_balance_fixtures(hass, fixture)
             shopping = await shopping_fixtures(hass, fixture)
             tasks = await task_fixtures(hass, fixture)
         process = await asyncio.create_subprocess_exec(
@@ -535,6 +558,7 @@ async def fixtures():
             stock_identity,
             stock_id,
             *family_points,
+            *family_balance,
             *shopping,
             *tasks,
             stdout=asyncio.subprocess.PIPE,
@@ -695,6 +719,84 @@ async def stock_fixtures(hass, fixture):
     await hass.async_block_till_done()
     assert stock_entity(hass, entry) == entity
     assert_stock_state(hass, entity, "27")
+    return entry.entry_id, entry.unique_id, entity
+
+
+async def family_balance_fixtures(hass, fixture):
+    form = await configure(hass, NATIVE, FAMILY_POINTS_FIRST, projection=FAMILY_BALANCE_PROJECTION)
+    rejected = await confirm_family_visibility(hass, form)
+    assert rejected["errors"] == {"token": "invalid_auth"}
+    suggested = {
+        key.schema: key.description["suggested_value"]
+        for key in rejected["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested == {"projection": FAMILY_BALANCE_PROJECTION, "url": NATIVE}
+    assert fixture.family_balance_requests == 0
+
+    form = await configure(hass, NATIVE, FAMILY_BALANCE_FIRST, projection=FAMILY_BALANCE_PROJECTION)
+    declined = await confirm_family_visibility(hass, form, share=False)
+    assert declined["errors"] == {"share_family_points": "confirm_family_visibility"}
+    assert fixture.family_balance_requests == 0
+    created = await confirm_family_visibility(hass, declined)
+    assert created["type"] == "create_entry", created.get("errors")
+    assert created["title"] == "Domus posted Family points balance (edge)"
+    entry = created["result"]
+    await hass.async_block_till_done()
+    entity = family_balance_entity(hass, entry)
+    assert entity == "sensor.domus_posted_family_points_balance", entity
+    assert entry.unique_id == f"{NATIVE_UUID}.edge.family-points-balance.child.fixture"
+    assert_family_points_state(hass, entity, "0")
+
+    for locale, caption, name in (
+        ("en", "Posted Family points balance (read-only)", "Domus posted Family points balance"),
+        (
+            "es",
+            "Saldo contabilizado de puntos de Familia (solo lectura)",
+            "Saldo contabilizado de puntos de Familia de Domus",
+        ),
+    ):
+        selector = await async_get_translations(hass, locale, "selector", [DOMAIN])
+        assert (
+            selector[f"component.{DOMAIN}.selector.projection.options.{FAMILY_BALANCE_PROJECTION}"]
+            == caption
+        )
+        labels = await async_get_translations(hass, locale, "entity", [DOMAIN])
+        assert labels[f"component.{DOMAIN}.entity.sensor.posted_family_points_balance.name"] == name
+
+    coordinator = entry.runtime_data
+    for body, expected in (
+        (b'{"posted_minor":175}', "1.75"),
+        (b'{"posted_minor":-125}', "-1.25"),
+        (b'{"posted_minor":true}', STATE_UNAVAILABLE),
+        (b'{"posted_minor":"-125"}', STATE_UNAVAILABLE),
+        (b'{"posted_minor":-125,"member":"private"}', STATE_UNAVAILABLE),
+        (b'{"posted_minor":-125,"posted_minor":1}', STATE_UNAVAILABLE),
+        (b'{"posted_minor":-9223372036854775809}', STATE_UNAVAILABLE),
+        (b'{"posted_minor":-125}', "-1.25"),
+    ):
+        fixture.family_balance_body = body
+        await coordinator.async_refresh()
+        assert_family_points_state(hass, entity, expected)
+
+    fixture.family_balance_grants.remove(FAMILY_BALANCE_FIRST)
+    fixture.family_balance_grants.add(FAMILY_BALANCE_ROTATED)
+    await coordinator.async_refresh()
+    assert_family_points_state(hass, entity, STATE_UNAVAILABLE)
+    rotated = await configure(hass, NATIVE, FAMILY_BALANCE_ROTATED, entry)
+    assert rotated["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert family_balance_entity(hass, entry) == entity
+    assert_family_points_state(hass, entity, "-1.25")
+
+    with patch.object(hass.config, "language", "es"):
+        form = await configure(
+            hass, NATIVE, FAMILY_BALANCE_DISTINCT, projection=FAMILY_BALANCE_PROJECTION
+        )
+        localized = await confirm_family_visibility(hass, form)
+        assert localized["type"] == "create_entry"
+        assert localized["title"] == "Saldo contabilizado de puntos de Familia de Domus (edge)"
+        await hass.config_entries.async_remove(localized["result"].entry_id)
     return entry.entry_id, entry.unique_id, entity
 
 
@@ -1052,6 +1154,9 @@ async def verify_sensor_restart(
     family_points_entry,
     family_points_identity,
     family_points_id,
+    family_balance_entry,
+    family_balance_identity,
+    family_balance_id,
     shopping_entry,
     shopping_identity,
     shopping_id,
@@ -1083,6 +1188,21 @@ async def verify_sensor_restart(
         assert spanish_family_points["title"] == "Puntos semanales de Familia de Domus (edge)"
         await restarted.async_block_till_done()
         assert await restarted.config_entries.async_unload(spanish_family_points["result"].entry_id)
+        family_balance = restarted.config_entries.async_get_entry(family_balance_entry)
+        assert family_balance.unique_id == family_balance_identity
+        assert family_balance_entity(restarted, family_balance) == family_balance_id
+        assert_family_points_state(restarted, family_balance_id, "-1.25")
+        assert await restarted.config_entries.async_unload(family_balance_entry)
+        form = await configure(
+            restarted, NATIVE, FAMILY_BALANCE_DISTINCT, projection=FAMILY_BALANCE_PROJECTION
+        )
+        spanish_balance = await confirm_family_visibility(restarted, form)
+        assert spanish_balance["type"] == "create_entry"
+        assert (
+            spanish_balance["title"] == "Saldo contabilizado de puntos de Familia de Domus (edge)"
+        )
+        await restarted.async_block_till_done()
+        assert await restarted.config_entries.async_unload(spanish_balance["result"].entry_id)
         shopping = restarted.config_entries.async_get_entry(shopping_entry)
         assert shopping.unique_id == shopping_identity
         assert shopping_entity(restarted, shopping) == shopping_id
@@ -1145,6 +1265,7 @@ async def live():
             [],
             [],
         )
+        balance_entries = []
         identities, item_ids = set(), set()
         for target in targets:
             url, token, label = target["url"], target["token"], target["label"]
@@ -1203,6 +1324,20 @@ async def live():
             identities.add(family_entry.unique_id)
             await hass.async_block_till_done()
             assert_family_points_state(hass, family_points_entity(hass, family_entry), "1.75")
+            weekly_header = {"Authorization": f"Bearer {target['family_points']}"}
+            async with session.get(url + FAMILY_BALANCE_PATH, headers=weekly_header) as denied:
+                assert denied.status == 401
+            form = await configure(
+                hass, url, target["family_balance"], projection=FAMILY_BALANCE_PROJECTION
+            )
+            balance = await confirm_family_visibility(hass, form)
+            assert balance["type"] == "create_entry", balance.get("errors")
+            balance_entry = balance["result"]
+            balance_entries.append(balance_entry)
+            assert balance_entry.unique_id not in identities
+            identities.add(balance_entry.unique_id)
+            await hass.async_block_till_done()
+            assert_family_points_state(hass, family_balance_entity(hass, balance_entry), "1.75")
             async with session.get(
                 url + SHOPPING_PATH, headers={"Authorization": f"Bearer {target['stock']}"}
             ) as denied:
@@ -1271,6 +1406,9 @@ async def live():
         assert len({shopping_entity(hass, entry) for entry in shopping_entries}) == len(targets)
         assert len({shopping_entity(hass, entry) for entry in task_entries}) == len(targets)
         assert len({family_points_entity(hass, entry) for entry in family_entries}) == len(targets)
+        assert len({family_balance_entity(hass, entry) for entry in balance_entries}) == len(
+            targets
+        )
         for entry in (
             entries
             + deadline_entries
@@ -1278,6 +1416,7 @@ async def live():
             + shopping_entries
             + task_entries
             + family_entries
+            + balance_entries
         ):
             assert await hass.config_entries.async_unload(entry.entry_id)
 

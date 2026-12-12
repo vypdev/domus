@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 
-from domus.application.family_queries import InstallationFamilyPoints
+from domus.application.family_queries import InstallationFamilyBalance, InstallationFamilyPoints
 from domus.application.fixed_materialization import MaintenanceScope
 from domus.application.inventory_queries import InstallationLowStock
 from domus.application.shopping_list import InstallationShoppingList
@@ -14,8 +14,10 @@ from domus.domain.errors import InvalidInput
 from domus.entrypoints.ha_calendar_http import CALENDAR_PATH
 from domus.entrypoints.ha_deadline_http import DEADLINE_GRANT_PREFIX, DEADLINE_PATH, deadline_api
 from domus.entrypoints.ha_family_points_http import (
+    FAMILY_BALANCE_PATH,
     FAMILY_POINTS_PATH,
     FamilyPointsGrant,
+    family_balance_api,
     family_points_api,
 )
 from domus.entrypoints.ha_projection_http import (
@@ -42,6 +44,7 @@ def attach_ha_projections(
     tasks_digest: str | None = None,
     *,
     family_points_grant: FamilyPointsGrant | None = None,
+    family_balance_grant: FamilyPointsGrant | None = None,
     public_origin: str | None = None,
 ) -> None:
     if all(
@@ -53,6 +56,7 @@ def attach_ha_projections(
             shopping_digest,
             tasks_digest,
             family_points_grant,
+            family_balance_grant,
         )
     ):
         return
@@ -67,7 +71,9 @@ def attach_ha_projections(
             raise InvalidInput("ha_shopping_requires_persistent_secure_origin")
         if tasks_digest is not None:
             raise InvalidInput("ha_tasks_requires_persistent_secure_origin")
-        raise InvalidInput("ha_family_points_requires_persistent_secure_origin")
+        if family_points_grant is not None:
+            raise InvalidInput("ha_family_points_requires_persistent_secure_origin")
+        raise InvalidInput("ha_family_balance_requires_persistent_secure_origin")
     routes: dict[str, ProjectionRoute] = {}
     if calendar_digest is not None:
         routes[CALENDAR_PATH] = calendar_route(store, calendar_digest)
@@ -129,6 +135,17 @@ def attach_ha_projections(
         )
         routes[FAMILY_POINTS_PATH] = ProjectionRoute(
             family_points_api(family_points), credential, "invalid_family_points_credential"
+        )
+    if family_balance_grant is not None:
+        member_id = family_balance_grant.member_id
+        credential = ProjectionGrant(
+            store.installation, family_balance_grant.digest, f"family-points-balance.{member_id}."
+        )
+        balance = InstallationFamilyBalance(
+            store, MaintenanceScope(store.installation, "home"), member_id
+        )
+        routes[FAMILY_BALANCE_PATH] = ProjectionRoute(
+            family_balance_api(balance), credential, "invalid_family_balance_credential"
         )
     app.add_middleware(
         HAProjectionBoundary,

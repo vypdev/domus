@@ -83,6 +83,9 @@ distinguishes completed source checks from the remaining installed and merge gat
   [low-stock sensor](evidence/ha-low-stock-sensor-qualification.md) and
   [read-only shopping list](evidence/ha-shopping-list-qualification.md) and
   [open household task list](evidence/ha-open-tasks-qualification.md).
+  The opt-in [weekly Family points](tasks/ha-weekly-family-points.md) and
+  [posted Family balance](tasks/ha-family-points-balance.md) use separate
+  member grants and the same ledger as their Domus views.
   Household settings can simulate one task proposal against current stock and
   [save and reopen inactive drafts with immutable revisions](evidence/automation-draft-qualification.md).
   [Manual execution](evidence/automation-execution-qualification.md) pins the enabled draft revision
