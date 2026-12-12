@@ -166,7 +166,7 @@ def test_edge_artifact_declares_exact_reviewed_runtime_without_rebinding_histori
     assert artifact["storageSchema"] == 44
     for field in ["sourceArchiveSHA256", "wheelSHA256"]:
         assert re.fullmatch("[a-f0-9]{64}", artifact[field])
-    assert len(artifact["pythonFiles"]) == 266 and len(artifact["uiFiles"]) == 4
+    assert len(artifact["pythonFiles"]) == 268 and len(artifact["uiFiles"]) == 4
     current_ui = artifact["uiFiles"]
     edge130 = ROOT / "docs/evidence/ha-ui-next6-qualification.json"
     assert json.loads(edge130.read_text())["candidate"]["compiledUI"] != current_ui
