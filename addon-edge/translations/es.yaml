@@ -20,6 +20,12 @@ configuration:
     description: >-
       Resumen SHA-256 opcional para el recuento de productos con existencias bajas.
       Reinicia Domus tras cambiarlo. Elimina el resumen y reinicia para revocar el acceso.
+  ha_attention_digest:
+    name: Resumen del permiso de atención del hogar
+    description: >-
+      Resumen SHA-256 opcional para el sensor de atención del hogar de solo lectura.
+      Confirma quién puede ver la alerta en Home Assistant antes de activarla.
+      Elimina el resumen y reinicia Domus para revocar el acceso.
   ha_shopping_digest:
     name: Resumen del token de la lista de la compra
     description: >-

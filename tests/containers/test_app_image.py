@@ -740,6 +740,7 @@ def _supervisor_candidate(channel, target):
     assert config["schema"]["ha_calendar_digest"] == "str?"
     assert config["schema"]["ha_deadline_digest"] == "str?"
     assert config["schema"]["ha_stock_digest"] == "str?"
+    assert config["schema"]["ha_attention_digest"] == "str?"
     assert config["schema"]["ha_shopping_digest"] == "str?"
     assert config["schema"]["ha_tasks_digest"] == "str?"
     assert config["schema"]["ha_family_points_member"] == "str?"
@@ -749,6 +750,7 @@ def _supervisor_candidate(channel, target):
     assert "ha_calendar_digest" not in config["options"]
     assert "ha_deadline_digest" not in config["options"]
     assert "ha_stock_digest" not in config["options"]
+    assert "ha_attention_digest" not in config["options"]
     assert "ha_shopping_digest" not in config["options"]
     assert "ha_tasks_digest" not in config["options"]
     assert "ha_family_points_member" not in config["options"]
@@ -867,6 +869,7 @@ def test_calendar_core_uses_both_exact_packaged_compositions(image, tmp_path):
                         "token": token,
                         "deadline": deadline,
                         "stock": f"{marker['instance_id']}.{channel}.stock.{'f' * 64}",
+                        "attention": f"{marker['instance_id']}.{channel}.attention.{'8' * 64}",
                         "shopping": f"{marker['instance_id']}.{channel}.shopping.{'a' * 64}",
                         "tasks": f"{marker['instance_id']}.{channel}.tasks.{'b' * 64}",
                         "family_points": f"{family_points}.{'c' * 64}",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.137
+
+- Add a read-only Home Assistant binary sensor for household attention.
+
 ## 0.0.0-edge.136
 
 - Add an opt-in Home Assistant sensor for one member's posted Family points balance.
