@@ -1590,9 +1590,65 @@ async def live():
             assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def live_attention_lifecycle(url, instance):
+    coordination = Path("/coord")
+    token = f"{instance}.edge.attention.{'8' * 64}"
+    replacement = f"{instance}.edge.attention.{'7' * 64}"
+    wrong = f"{instance}.edge.stock.{'f' * 64}"
+
+    async def ready(stage):
+        async with asyncio.timeout(90):
+            while not (coordination / f"{stage}.ready").exists():
+                await asyncio.sleep(0.1)
+
+    async with core(language="es") as hass:
+        session = async_get_clientsession(hass)
+        async with session.get(
+            url + ATTENTION_PATH, headers={"Authorization": f"Bearer {wrong}"}
+        ) as denied:
+            assert denied.status == 401
+        form = await configure(hass, url, token, projection="attention")
+        declined = await confirm_attention_visibility(hass, form, share=False)
+        assert declined["errors"] == {"share_attention": "confirm_attention_visibility"}
+        created = await confirm_attention_visibility(hass, declined)
+        assert created["type"] == "create_entry", created.get("errors")
+        assert created["title"] == "Atención del hogar de Domus (edge)"
+        entry = created["result"]
+        identity = entry.unique_id
+        await hass.async_block_till_done()
+        entity = attention_entity(hass, entry)
+        assert entity == "binary_sensor.domus_attention_required"
+        assert_attention(hass, entity, ATTENTION_REASONS)
+        (coordination / "both.checked").touch()
+        for stage, expected in (
+            ("close", ("low_stock_products",)),
+            ("restock", ()),
+            ("overdue", ("overdue_tasks",)),
+            ("stopped", None),
+        ):
+            await ready(stage)
+            await entry.runtime_data.async_refresh()
+            assert_attention(hass, entity, expected)
+            (coordination / f"{stage}.checked").touch()
+        await ready("rotated")
+        async with session.get(
+            url + ATTENTION_PATH, headers={"Authorization": f"Bearer {token}"}
+        ) as denied:
+            assert denied.status == 401
+        restored = await configure(hass, url, replacement, entry)
+        assert restored["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        assert entry.unique_id == identity and attention_entity(hass, entry) == entity
+        assert_attention(hass, entity, ("overdue_tasks",))
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        (coordination / "rotated.checked").touch()
+
+
 if __name__ == "__main__":
     assert __version__ == "2026.10.4", __version__
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1 and sys.argv[1] == "attention-lifecycle":
+        asyncio.run(live_attention_lifecycle(*sys.argv[2:]))
+    elif len(sys.argv) > 1:
         assert sys.argv[1] == "restart-sensors"
         asyncio.run(verify_sensor_restart(*sys.argv[2:]))
     else:

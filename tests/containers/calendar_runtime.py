@@ -25,12 +25,14 @@ from domus.domain.inventory import BaseUnit
 from domus.domain.nominal_recurrence import CalendarNominalExpansion
 from domus.domain.recurrence_rules import FixedPattern, Frequency, NominalDate
 from domus.domain.recurrence_time import TimePolicy
+from domus.domain.storage import Installation
 from domus.domain.task_material_values import MaterialQuantity
-from domus.domain.task_values import TaskContent, TaskOverrides
+from domus.domain.task_values import OccurrenceState, TaskContent, TaskOverrides
 from domus.entrypoints.ha_family_points_http import FamilyPointsGrant
 from domus.infrastructure.application_runtime import SecureIdentifiers, SystemClock, TimeZoneCatalog
 from domus.infrastructure.owned_storage import open_storage
 from domus.infrastructure.recurrence_time import PinnedRecurrenceTime
+from domus.infrastructure.sqlite import SQLiteDatabase
 
 ROOT = Path("/data/domus")
 RUNTIME_UID = 65532
@@ -114,6 +116,42 @@ def seed(channel, label):
         print(storage.installation.instance_id)
 
 
+def change_attention(stage):
+    marker = json.loads((ROOT / "installation.json").read_text())
+    assert marker["channel"] == "edge"
+    directory = ROOT
+    if marker["schema_version"] == 2:
+        directory = ROOT / "generations" / marker["generation_id"]
+    store = SQLiteDatabase(directory / "domus.sqlite3", Installation(marker["instance_id"], "edge"))
+    with store.read() as unit:
+        (product,) = [
+            row
+            for row in unit.inventory.products("home", "", 10)
+            if row.name.endswith(" edge private product")
+        ]
+        (overdue,) = [
+            row
+            for row in unit.tasks.occurrences("home", open_only=False, limit=20)
+            if row.due_at == 1 and row.definition_snapshot.content.title.endswith(" edge deadline")
+        ]
+    clock, identifiers, actor = SystemClock(), SecureIdentifiers(), Actor()
+    if stage == "close":
+        with store.write() as unit:
+            unit.tasks.save_occurrence(
+                overdue.transition(OccurrenceState.CANCELLED, "Withdrawn fixture"), overdue.revision
+            )
+    elif stage == "restock":
+        InventoryCommands(store, actor, clock, identifiers).intake(
+            "attention-fixture-intake", product.product_id, MaterialQuantity("1")
+        )
+    else:
+        assert stage == "overdue"
+        TaskCommands(store, actor, clock, identifiers).create_occurrence(
+            "attention-fixture-overdue",
+            CreateTaskOccurrence(overdue.definition_snapshot.definition_id, due_at=2),
+        )
+
+
 def owned_path(path):
     path.mkdir(mode=0o700, parents=True)
     os.chown(path, RUNTIME_UID, RUNTIME_UID)
@@ -123,19 +161,22 @@ def serve(mode, channel, host, config_path):
     os.umask(0o077)
     ROOT.parent.mkdir(exist_ok=True)
     ROOT.parent.chmod(0o755)
-    owned_path(ROOT)
-    label = f"{mode} {channel}"
-    completed = subprocess.run(
-        [sys.executable, __file__, "seed", channel, label],
-        user=RUNTIME_UID,
-        group=RUNTIME_UID,
-        extra_groups=[],
-        capture_output=True,
-        check=True,
-        text=True,
-        timeout=12,
-    )
-    instance = completed.stdout.strip()
+    if ROOT.exists():
+        instance = json.loads((ROOT / "installation.json").read_text())["instance_id"]
+    else:
+        owned_path(ROOT)
+        label = f"{mode} {channel}"
+        completed = subprocess.run(
+            [sys.executable, __file__, "seed", channel, label],
+            user=RUNTIME_UID,
+            group=RUNTIME_UID,
+            extra_groups=[],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=12,
+        )
+        instance = completed.stdout.strip()
     digest = hashlib.sha256(f"{instance}.{channel}.{'d' * 64}".encode("ascii")).hexdigest()
     deadline_digest = hashlib.sha256(
         f"{instance}.{channel}.deadlines.{'e' * 64}".encode("ascii")
@@ -143,8 +184,9 @@ def serve(mode, channel, host, config_path):
     stock_digest = hashlib.sha256(
         f"{instance}.{channel}.stock.{'f' * 64}".encode("ascii")
     ).hexdigest()
+    attention_secret = "7" if (Path(config_path).parent / "rotate-attention").exists() else "8"
     attention_digest = hashlib.sha256(
-        f"{instance}.{channel}.attention.{'8' * 64}".encode("ascii")
+        f"{instance}.{channel}.attention.{attention_secret * 64}".encode("ascii")
     ).hexdigest()
     shopping_digest = hashlib.sha256(
         f"{instance}.{channel}.shopping.{'a' * 64}".encode("ascii")
@@ -177,7 +219,8 @@ def serve(mode, channel, host, config_path):
         os.environ["SUPERVISOR_TOKEN"] = "disposable-supervisor-token"
         os.execv(launcher, [launcher, "--channel", channel])
     tls = Path("/tmp/calendar-tls")
-    owned_path(tls)
+    if not tls.exists():
+        owned_path(tls)
     for name in ("cert.pem", "key.pem"):
         target = tls / name
         shutil.copyfile(Path("/tls") / name, target)
@@ -216,5 +259,7 @@ def serve(mode, channel, host, config_path):
 if __name__ == "__main__":
     if sys.argv[1] == "seed":
         seed(*sys.argv[2:])
+    elif sys.argv[1] == "attention":
+        change_attention(*sys.argv[2:])
     else:
         serve(*sys.argv[1:])
