@@ -44,8 +44,8 @@ jobs:
     runs-on:
       group: vypdev
       labels: [self-hosted, codex, Linux]
-    # The complete suite exceeded 25 minutes on a shared Linux host.
-    timeout-minutes: 40
+    # Preserve the complete coverage run on shared Linux hosts that exceeded 40 minutes.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7.0.1
         with:
