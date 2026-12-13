@@ -329,6 +329,7 @@ jobs:
     env:
       DOCKER_DEFAULT_PLATFORM: ${{ matrix.platform }}
       DOMUS_IMAGE_PREFIX: domus-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+      DOMUS_CI_RESOURCE_OWNER: ${{ github.repository }}:${{ github.run_id }}:${{ github.run_attempt }}:${{ matrix.arch }}
       # Platform manifests from the immutable Core 2026.10.4 index.
       DOMUS_HA_CORE_IMAGE: ghcr.io/home-assistant/home-assistant@${{ matrix.core_digest }}
     # Edge.123 reached the browser step after 55m of emulated amd64 setup,
@@ -364,6 +365,7 @@ jobs:
           } >> "$GITHUB_ENV"
           export DOCKER_HOST="$docker_host" DOCKER_CONFIG="$docker_config"
           unset DOCKER_CONTEXT
+          echo "Docker resource owner: $DOMUS_CI_RESOURCE_OWNER"
           docker pull "$DOMUS_HA_CORE_IMAGE"
           machine=$(docker run --rm --network none --entrypoint uname "$DOMUS_HA_CORE_IMAGE" -m)
           test "$machine" = "$DOMUS_EXPECTED_MACHINE"
@@ -507,6 +509,8 @@ jobs:
           docker buildx build --load --platform "$DOCKER_DEFAULT_PLATFORM"
           --build-arg BUILD_ARCH=${{ matrix.arch }}
           -t "$DOMUS_IMAGE_PREFIX:installed" tests/fixtures/edge3-app
+      - name: Release this job's build cache before runtime tests
+        run: docker buildx rm "$DOMUS_IMAGE_PREFIX"
       - name: Verify the real image, listener and cleanup
         env:
           DOMUS_TEST_IMAGE: ${{ env.DOMUS_IMAGE_PREFIX }}:current
@@ -586,6 +590,43 @@ jobs:
             echo "An image browser fixture survived its test" >&2
             exit 1
           fi
+      - name: Remove remaining test fixtures owned by this job
+        if: ${{ always() && env.DOMUS_CI_DOCKER_CONFIG != '' }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          owner="label=domus.ci.resource-owner=${DOMUS_CI_RESOURCE_OWNER:?}"
+          cleanup_failed=0
+          retire() {
+            local type="$1" ids id label_format actual_owner
+            shift
+            if [ "$type" = container ]; then
+              label_format='{{index .Config.Labels "domus.ci.resource-owner"}}'
+            else
+              label_format='{{index .Labels "domus.ci.resource-owner"}}'
+            fi
+            if ! ids=$(docker "$type" ls --quiet --filter "$owner" "$@"); then
+              cleanup_failed=1
+              return
+            fi
+            while IFS= read -r id; do
+              [ -n "$id" ] || continue
+              if ! actual_owner=$(docker "$type" inspect --format "$label_format" "$id")                 || [ "$actual_owner" != "$DOMUS_CI_RESOURCE_OWNER" ]; then
+                echo "Could not confirm the owner of Docker $type $id" >&2
+                cleanup_failed=1
+                continue
+              fi
+              if [ "$type" = container ]; then
+                docker container rm --force "$id" || cleanup_failed=1
+              else
+                docker "$type" rm "$id" || cleanup_failed=1
+              fi
+            done <<< "$ids"
+          }
+          retire container --all
+          retire network
+          retire volume
+          exit "$cleanup_failed"
       - name: Remove this job's image tags
         if: ${{ always() }}
         run: |

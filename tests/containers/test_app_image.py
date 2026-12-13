@@ -14,6 +14,13 @@ import yaml
 
 
 def docker(*arguments: str, timeout: int = 45) -> subprocess.CompletedProcess[str]:
+    owner = os.environ.get("DOMUS_CI_RESOURCE_OWNER")
+    if owner:
+        label = ("--label", f"domus.ci.resource-owner={owner}")
+        if arguments[:1] == ("run",):
+            arguments = (*arguments[:1], *label, *arguments[1:])
+        elif arguments[:2] in (("network", "create"), ("volume", "create")):
+            arguments = (*arguments[:2], *label, *arguments[2:])
     return subprocess.run(
         ["docker", *arguments], capture_output=True, text=True, timeout=timeout, check=False
     )
