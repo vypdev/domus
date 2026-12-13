@@ -2,6 +2,7 @@
 
 import json
 import os
+import platform
 import subprocess
 import time
 import uuid
@@ -72,7 +73,14 @@ def test_image_requires_supervisor_configuration_and_never_falls_back_to_an_admi
     assert "Traceback" not in result.stderr
 
 
-def ready(name: str, *, standalone: bool = False, startup_timeout: float = 20) -> None:
+def ready(name: str, *, standalone: bool = False, startup_timeout: float | None = None) -> None:
+    if startup_timeout is None:
+        # The shared Apple Silicon runner can take longer to start an emulated image.
+        emulated_amd64 = (
+            platform.machine() in ("arm64", "aarch64")
+            and os.environ.get("DOCKER_DEFAULT_PLATFORM") == "linux/amd64"
+        )
+        startup_timeout = 60 if emulated_amd64 else 20
     deadline = time.monotonic() + startup_timeout
     while True:
         result = docker(
