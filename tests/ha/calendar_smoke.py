@@ -31,6 +31,11 @@ FIRST = f"{NATIVE_UUID}.edge.{'a' * 64}"
 ROTATED = f"{NATIVE_UUID}.edge.{'b' * 64}"
 OTHER = f"{OTHER_UUID}.edge.{'c' * 64}"
 PATH = "/api/v1/ha/calendar"
+HISTORY_PATH = "/api/v1/ha/completion-history"
+HISTORY = "completion-history"
+HISTORY_FIRST = f"{NATIVE_UUID}.edge.completion-history.{'a' * 64}"
+HISTORY_ROTATED = f"{NATIVE_UUID}.edge.completion-history.{'b' * 64}"
+HISTORY_OTHER = f"{OTHER_UUID}.edge.completion-history.{'c' * 64}"
 DEADLINES_PATH = "/api/v1/ha/task-deadlines"
 DEADLINES_FIRST = f"{NATIVE_UUID}.edge.deadlines.{'a' * 64}"
 DEADLINES_ROTATED = f"{NATIVE_UUID}.edge.deadlines.{'b' * 64}"
@@ -136,6 +141,13 @@ async def confirm_attention_visibility(hass, form, share=True):
     assert form["type"] == "form" and form["step_id"] == "attention_visibility"
     return await hass.config_entries.flow.async_configure(
         form["flow_id"], {"share_attention": share}
+    )
+
+
+async def confirm_history_visibility(hass, form, share=True):
+    assert form["type"] == "form" and form["step_id"] == "history_visibility"
+    return await hass.config_entries.flow.async_configure(
+        form["flow_id"], {"share_completion_history": share}
     )
 
 
@@ -276,6 +288,10 @@ class Fixture:
         self.accepted = {FIRST, OTHER}
         self.tick = asyncio.Event()
         self.day = dt_util.now().date() + timedelta(days=1)
+        self.history_day = self.day - timedelta(days=3)
+        self.history_grants = {HISTORY_FIRST, HISTORY_OTHER}
+        self.history_requests = 0
+        self.history_all_day = False
         self.deadline_grants = {DEADLINES_FIRST, DEADLINES_OTHER}
         self.deadline_body = b'{"due_today":0,"overdue":0}'
         self.deadline_status = 200
@@ -369,6 +385,42 @@ class Fixture:
             status=self.deadline_status, body=self.deadline_body, content_type="application/json"
         )
 
+    async def respond_history(self, request):
+        self.history_requests += 1
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if token not in self.history_grants:
+            return web.Response(status=401)
+        instance, channel, _, _ = token.split(".")
+        assert request.query["kind"] == "performed"
+        start, end = request.query["start"], request.query["end"]
+        past = self.history_day.isoformat()
+        values = []
+        if start <= past < end:
+            for uid, instant in (("second", "08:32:00"), ("first", "08:31:00")):
+                values.append(
+                    {
+                        "uid": f"performed:{uid}",
+                        "kind": "performed",
+                        "summary": "Recorded title",
+                        "start": past if self.history_all_day else f"{past}T{instant}+00:00",
+                        "all_day": self.history_all_day,
+                    }
+                )
+        return web.json_response(
+            {
+                "instance_id": instance,
+                "channel": channel,
+                "projection": {
+                    "period": {"start": start, "end": end},
+                    "count": len(values),
+                    "events": values,
+                    "next_cursor": None,
+                    "pending": False,
+                    "external_sync": "disabled",
+                },
+            }
+        )
+
     async def respond(self, request):
         self.tick.set()
         token = request.headers.get("Authorization", "").removeprefix("Bearer ")
@@ -446,6 +498,7 @@ async def fixtures():
     fixture = Fixture()
     app = web.Application()
     app.router.add_get(PATH, fixture.respond)
+    app.router.add_get(HISTORY_PATH, fixture.respond_history)
     app.router.add_get(DEADLINES_PATH, fixture.respond_deadlines)
     app.router.add_get(STOCK_PATH, fixture.respond_stock)
     app.router.add_get(ATTENTION_PATH, fixture.respond_attention)
@@ -551,6 +604,10 @@ async def fixtures():
             fixture.mode = "known_pending"
             with suppress_expected_unavailable():
                 await events(hass, entity, begin, begin + timedelta(days=91))
+            history = await history_fixtures(hass, fixture)
+            assert entity_id(hass, entry) == entity
+            assert (await native_events(hass, entity, begin, end))[0]["uid"] == item["uid"]
+
             _, coordinator = entry.runtime_data
             await coordinator.async_refresh()
             assert hass.states.get(entity).attributes["projection_pending"] is True
@@ -612,6 +669,7 @@ async def fixtures():
             *attention,
             *shopping,
             *tasks,
+            *history,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
         )
@@ -620,6 +678,78 @@ async def fixtures():
     finally:
         await runner.cleanup()
         config.cleanup()
+
+
+async def history_fixtures(hass, fixture):
+    before = fixture.history_requests
+    form = await configure(hass, NATIVE, HISTORY_ROTATED, projection=HISTORY)
+    declined = await confirm_history_visibility(hass, form, share=False)
+    assert declined["errors"] == {"share_completion_history": "confirm_history_visibility"}
+    assert fixture.history_requests == before
+    rejected = await confirm_history_visibility(hass, declined)
+    assert rejected["errors"] == {"token": "invalid_auth"}
+    suggested = {
+        key.schema: key.description["suggested_value"]
+        for key in rejected["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested == {"projection": HISTORY, "url": NATIVE}
+    form = await configure(hass, NATIVE, HISTORY_FIRST, projection=HISTORY)
+    created = await confirm_history_visibility(hass, form)
+    assert created["type"] == "create_entry", created.get("errors")
+    assert created["title"] == "Domus Completion History (edge)"
+    entry = created["result"]
+    await hass.async_block_till_done()
+    entity = entity_id(hass, entry)
+    assert entity == "calendar.domus_completion_history"
+    state = hass.states.get(entity)
+    assert state.state == "off" and "projection_pending" not in state.attributes
+    assert not state.attributes.get("supported_features", 0)
+    start = datetime.combine(fixture.history_day, datetime.min.time(), UTC)
+    end = start + timedelta(days=1)
+    history = await native_events(hass, entity, start, end)
+    assert [event["uid"] for event in history] == ["performed:first", "performed:second"]
+    assert {event["summary"] for event in history} == {"Recorded title"}
+    point = datetime.fromisoformat(history[0]["start"])
+    assert (
+        await native_events(
+            hass, entity, point + timedelta(seconds=30), point + timedelta(seconds=45)
+        )
+    ) == history[:1]
+    assert await events(hass, entity, end, end + timedelta(days=1)) == []
+    for language, label in (
+        ("en", "Completion history (read-only)"),
+        ("es", "Historial de realizaciones (solo lectura)"),
+    ):
+        messages = await async_get_translations(hass, language, "selector", [DOMAIN])
+        assert messages[f"component.{DOMAIN}.selector.projection.options.{HISTORY}"] == label
+    fixture.history_all_day = True
+    with suppress_expected_unavailable():
+        await native_events(hass, entity, start, end)
+    fixture.history_all_day = False
+    fixture.history_grants.remove(HISTORY_FIRST)
+    _, coordinator = entry.runtime_data
+    await coordinator.async_refresh()
+    assert hass.states.get(entity).state == STATE_UNAVAILABLE
+    with suppress_expected_unavailable():
+        await native_events(hass, entity, start, end)
+    assert (await configure(hass, NATIVE, HISTORY_OTHER, entry))["reason"] == "wrong_source"
+    replacement_url = NATIVE + "/"
+    rejected = await configure(hass, replacement_url, HISTORY_ROTATED, entry)
+    assert rejected["errors"] == {"token": "invalid_auth"}
+    suggested = {
+        key.schema: key.description["suggested_value"]
+        for key in rejected["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+    assert suggested == {"url": replacement_url}
+    fixture.history_grants.add(HISTORY_ROTATED)
+    rotated = await configure(hass, NATIVE, HISTORY_ROTATED, entry)
+    assert rotated["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entity_id(hass, entry) == entity and entry.data["token"] == HISTORY_ROTATED
+    assert await native_events(hass, entity, start, end) == history
+    return entry.entry_id, entry.unique_id, entity
 
 
 async def deadline_fixtures(hass, fixture):
@@ -1305,9 +1435,22 @@ async def verify_sensor_restart(
     tasks_entry,
     tasks_identity,
     tasks_id,
+    history_entry,
+    history_identity,
+    history_id,
 ):
     async with core(config, language="es") as restarted:
         await restarted.async_block_till_done()
+        history = restarted.config_entries.async_get_entry(history_entry)
+        assert history.unique_id == history_identity and entity_id(restarted, history) == history_id
+        assert restarted.states.get(history_id).state == "off"
+        assert await restarted.config_entries.async_unload(history_entry)
+        form = await configure(restarted, NATIVE, HISTORY_OTHER, projection=HISTORY)
+        spanish_history = await confirm_history_visibility(restarted, form)
+        assert spanish_history["type"] == "create_entry"
+        assert spanish_history["title"] == "Historial de realizaciones de Domus (edge)"
+        await restarted.async_block_till_done()
+        assert await restarted.config_entries.async_unload(spanish_history["result"].entry_id)
         restored = restarted.config_entries.async_get_entry(entry_id)
         assert restored.unique_id == identity
         assert deadline_entities(restarted, restored) == (due, overdue)
@@ -1420,6 +1563,7 @@ async def live():
         )
         balance_entries = []
         attention_entries = []
+        history_entries = []
         identities, item_ids = set(), set()
         for target in targets:
             url, token, label = target["url"], target["token"], target["label"]
@@ -1441,6 +1585,31 @@ async def live():
             identities.add(entry.unique_id)
             await hass.async_block_till_done()
             entity = entity_id(hass, entry)
+            async with session.get(
+                url + HISTORY_PATH, headers={"Authorization": f"Bearer {token}"}
+            ) as denied:
+                assert denied.status == 401
+            async with session.get(
+                url + PATH, headers={"Authorization": f"Bearer {target['history']}"}
+            ) as denied:
+                assert denied.status == 401
+            form = await configure(hass, url, target["history"], projection=HISTORY)
+            history = await confirm_history_visibility(hass, form)
+            assert history["type"] == "create_entry", history.get("errors")
+            history_entry = history["result"]
+            history_entries.append(history_entry)
+            assert history_entry.unique_id not in identities
+            identities.add(history_entry.unique_id)
+            await hass.async_block_till_done()
+            history_id = entity_id(hass, history_entry)
+            past = now - timedelta(days=1)
+            (performed,) = await native_events(hass, history_id, past, now + timedelta(minutes=1))
+            assert performed["uid"].startswith("performed:") and not performed["all_day"]
+            assert performed["summary"] == "Weekly points fixture"
+            performed_time = datetime.fromisoformat(performed["start"])
+            assert past <= performed_time <= now
+            assert datetime.fromisoformat(performed["end"]) - performed_time == timedelta(minutes=1)
+            assert await events(hass, history_id, past - timedelta(days=1), past) == []
             async with session.get(
                 url + DEADLINES_PATH, headers={"Authorization": f"Bearer {token}"}
             ) as denied:
@@ -1577,8 +1746,10 @@ async def live():
             targets
         )
         assert len({attention_entity(hass, entry) for entry in attention_entries}) == len(targets)
+        assert len({entity_id(hass, entry) for entry in history_entries}) == len(targets)
         for entry in (
             entries
+            + history_entries
             + deadline_entries
             + stock_entries
             + shopping_entries

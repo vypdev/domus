@@ -16,6 +16,11 @@
         "description": "Quienes puedan leer entidades en esta instancia de Home Assistant podrán ver si hay tareas vencidas o productos bajo mínimos. La visibilidad de paneles y tarjetas controla dónde aparece la entidad. El historial de Home Assistant puede conservar estados anteriores.",
         "data": {"share_attention": "La persona que administra el hogar autoriza compartir estos dos motivos con este público"}
       },
+      "history_visibility": {
+        "title": "Confirma quién puede ver el historial de realizaciones",
+        "description": "Quienes puedan leer calendarios en esta instancia de Home Assistant podrán ver los títulos registrados y cuándo se realizaron las tareas. Revisa quién tiene acceso antes de conectar.",
+        "data": {"share_completion_history": "La persona que administra el hogar autoriza compartir los títulos registrados y las horas de realización con este público"}
+      },
       "family_visibility": {
         "title": "Confirma quién puede ver los puntos de Familia",
         "description": "Cualquier persona con permiso para leer entidades en esta instancia de Home Assistant puede ver estos puntos. Ocultar un panel o una tarjeta no restringe el acceso a la entidad. El historial de Home Assistant puede conservar valores anteriores.",
@@ -27,6 +32,7 @@
       "invalid_auth": "Domus no ha aceptado este token. Comprueba que corresponda a la proyección y la instalación elegidas.",
       "invalid_endpoint": "Usa un origen HTTPS o la dirección privada de la aplicación de Home Assistant.",
       "confirm_attention_visibility": "Confirma el permiso para compartir la atención del hogar y continuar.",
+      "confirm_history_visibility": "Confirma el permiso para compartir el historial de realizaciones y continuar.",
       "confirm_family_visibility": "Confirma el permiso para compartir los puntos del miembro seleccionado para continuar."
     },
     "abort": {
@@ -38,6 +44,7 @@
   "exceptions": {
     "attention_unavailable": {"message": "Domus no pudo comprobar la atención del hogar. Revisa la dirección de Domus y el permiso para recuperar las actualizaciones."},
     "calendar_unavailable": {"message": "Domus no pudo devolver un calendario completo para este intervalo."},
+    "history_unavailable": {"message": "Domus no pudo devolver el historial completo para este intervalo. Revisa la dirección de Domus y el permiso del historial y vuelve a intentarlo."},
     "deadlines_unavailable": {"message": "Domus no pudo devolver los recuentos de vencimientos."},
     "shopping_unavailable": {"message": "Domus no pudo devolver la lista de la compra completa."},
     "tasks_unavailable": {"message": "Domus no pudo devolver la lista completa de tareas abiertas."},
@@ -46,13 +53,14 @@
     "family-points-balance_unavailable": {"message": "Domus no pudo devolver el saldo contabilizado de puntos de Familia."}
   },
   "selector": {
-    "projection": {"options": {"attention": "Atención del hogar (solo lectura)", "calendar": "Calendario", "deadlines": "Recuentos de vencimientos", "stock": "Recuento de productos con existencias bajas", "family-points": "Puntos semanales de Familia (solo lectura)", "family-points-balance": "Saldo contabilizado de puntos de Familia (solo lectura)", "shopping": "Lista de la compra compartida (solo lectura)", "tasks": "Tareas abiertas del hogar (solo lectura)"}}
+    "projection": {"options": {"attention": "Atención del hogar (solo lectura)", "calendar": "Calendario", "completion-history": "Historial de realizaciones (solo lectura)", "deadlines": "Recuentos de vencimientos", "stock": "Recuento de productos con existencias bajas", "family-points": "Puntos semanales de Familia (solo lectura)", "family-points-balance": "Saldo contabilizado de puntos de Familia (solo lectura)", "shopping": "Lista de la compra compartida (solo lectura)", "tasks": "Tareas abiertas del hogar (solo lectura)"}}
   },
   "entity": {
     "binary_sensor": {
       "attention_required": {"name": "Atención del hogar de Domus", "state_attributes": {"reasons": {"name": "Motivos de atención"}}}
     },
     "calendar": {
+      "completion_history": {"name": "Historial de realizaciones de Domus"},
       "schedule": {
         "name": "Agenda de Domus",
         "state_attributes": {"projection_pending": {"name": "Proyección pendiente"}}

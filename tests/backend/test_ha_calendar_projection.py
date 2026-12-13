@@ -145,3 +145,35 @@ def test_calendar_reports_distinct_occurrences_across_filtered_pages(api):
     assert (selected.json()["count"], selected.json()["occurrence_count"]) == (1, 1)
     external = api.client.get(BASE + "/home-assistant", params=params, headers=CONTEXT).json()
     assert external["count"] == 2 and "occurrence_count" not in external
+
+
+@pytest.mark.parametrize("kind, instant", [("due", 100), ("performed", None)])
+def test_history_rejects_nonperformance_or_dateless_event(kind, instant):
+    from domus.application.calendar_queries import CalendarEntry, CalendarPage
+    from domus.application.ha_calendar_projection import ha_completion_history
+    from domus.domain.calendar_values import CalendarKind, CalendarRange, CalendarTiming
+    from domus.domain.errors import StorageFailure
+    from domus.domain.task_values import OccurrenceState, Priority
+
+    day = date(2026, 3, 29)
+    entry = CalendarEntry(
+        f"{kind}:fixture",
+        CalendarKind(kind),
+        CalendarTiming.MANUAL,
+        "work",
+        "Fixture",
+        OccurrenceState.COMPLETED,
+        Priority.NORMAL,
+        (),
+        (),
+        None,
+        None,
+        day,
+        "12:00:00",
+        instant,
+    )
+    page = CalendarPage(
+        CalendarRange(day, date(2026, 3, 30)), "Europe/Madrid", (entry,), 1, 1, None, False
+    )
+    with pytest.raises(StorageFailure, match="invalid_calendar_projection"):
+        ha_completion_history(page)

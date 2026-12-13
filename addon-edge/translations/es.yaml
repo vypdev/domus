@@ -5,6 +5,12 @@ configuration:
       Introduce entre uno y cuatro orígenes distintos con protocolo y puerto
       cuando corresponda, sin rutas. Reinicia Domus después de cambiarlos.
       Domus utiliza tu sesión actual de Home Assistant.
+  ha_completion_history_digest:
+    name: Resumen del permiso del historial de realizaciones
+    description: >-
+      Resumen SHA-256 opcional para el calendario de realizaciones de solo lectura.
+      Confirma que el público de Home Assistant puede ver los títulos registrados y
+      las horas reales de realización. Elimina el resumen y reinicia Domus para revocar el acceso.
   ha_calendar_digest:
     name: Resumen del token del calendario
     description: >-

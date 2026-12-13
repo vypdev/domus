@@ -91,6 +91,8 @@ distinguishes completed source checks from the remaining installed and merge gat
   member grants and the same ledger as their Domus views.
   The opt-in [household attention sensor](tasks/ha-attention.md) exposes the
   reasons for overdue work and low stock in one read-only binary entity.
+  The opt-in [completion history calendar](tasks/ha-completion-history.md) shows
+  time-stamped task realizations with their retained titles under a separate grant.
   Household settings can simulate one task proposal against current stock and
   [save and reopen inactive drafts with immutable revisions](evidence/automation-draft-qualification.md).
   [Manual execution](evidence/automation-execution-qualification.md) pins the enabled draft revision

@@ -5,6 +5,12 @@ configuration:
       The URLs used to open Home Assistant, including scheme and port when present,
       for example http://homeassistant.local:8123. Enter one to four distinct origins
       without paths. Restart Domus after changing them. Your existing HA sign-in is used.
+  ha_completion_history_digest:
+    name: Completion history grant digest
+    description: >-
+      Optional SHA-256 digest for the read-only completion history calendar. Confirm
+      that the receiving Home Assistant audience may see recorded task titles and
+      actual performance times. Remove this digest and restart Domus to revoke access.
   ha_calendar_digest:
     name: Calendar grant digest
     description: >-

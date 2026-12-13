@@ -30,7 +30,7 @@ from domus.domain.errors import DomusError, InvalidInput
 from domus.domain.storage import Installation
 from domus.entrypoints.entry_context import EntryHTTPContext
 from domus.entrypoints.ha_attention_http import ATTENTION_DIGEST_ENV
-from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV
+from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV, HISTORY_DIGEST_ENV
 from domus.entrypoints.ha_deadline_http import DEADLINE_DIGEST_ENV
 from domus.entrypoints.ha_family_points_http import (
     FAMILY_BALANCE_DIGEST_ENV,
@@ -99,6 +99,7 @@ def create_owned_runtime(
     ha_family_points_grant: FamilyPointsGrant | None = None,
     ha_family_balance_grant: FamilyPointsGrant | None = None,
     ha_attention_digest: str | None = None,
+    ha_completion_history_digest: str | None = None,
 ) -> NativeRuntime:
     origins = PublicOrigins(public_origins).values
     identity = SupervisorIdentity(HomeAssistantWebSocket(HAEndpoint.supervisor()), token)
@@ -116,6 +117,7 @@ def create_owned_runtime(
             ha_family_points_grant,
             ha_family_balance_grant,
             ha_attention_digest,
+            ha_completion_history_digest,
         )
         runtime.storage = storage
         return runtime
@@ -139,6 +141,7 @@ def create_business_runtime(
     ha_family_points_grant: FamilyPointsGrant | None = None,
     ha_family_balance_grant: FamilyPointsGrant | None = None,
     ha_attention_digest: str | None = None,
+    ha_completion_history_digest: str | None = None,
 ) -> NativeRuntime:
     installation = Installation(instance_id, channel)
     origins = PublicOrigins(public_origins).values
@@ -158,6 +161,7 @@ def create_business_runtime(
         ha_family_points_grant,
         ha_family_balance_grant,
         ha_attention_digest,
+        ha_completion_history_digest,
     )
 
 
@@ -173,6 +177,7 @@ def _compose_business(
     ha_family_points_grant: FamilyPointsGrant | None = None,
     ha_family_balance_grant: FamilyPointsGrant | None = None,
     ha_attention_digest: str | None = None,
+    ha_completion_history_digest: str | None = None,
 ) -> NativeRuntime:
     clock, entropy = MonotonicClock(), SecureEntropy()
     sessions = IngressSessions(
@@ -233,6 +238,7 @@ def _compose_business(
         family_points_grant=ha_family_points_grant,
         family_balance_grant=ha_family_balance_grant,
         attention_digest=ha_attention_digest,
+        completion_history_digest=ha_completion_history_digest,
     )
     worker = recurrence_worker(store, store.installation)
     bind_lifespan(app, worker)
@@ -294,6 +300,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
     shopping_digest = os.environ.pop(SHOPPING_DIGEST_ENV, None)
     tasks_digest = os.environ.pop(TASKS_DIGEST_ENV, None)
     attention_digest = os.environ.pop(ATTENTION_DIGEST_ENV, None)
+    completion_history_digest = os.environ.pop(HISTORY_DIGEST_ENV, None)
     runtime = None
     try:
         family_points_grant = FamilyPointsGrant.optional(
@@ -315,6 +322,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 family_points_grant,
                 family_balance_grant,
                 attention_digest,
+                completion_history_digest,
             )
         )
         if args.data_directory is not None:
@@ -333,6 +341,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_family_points_grant=family_points_grant,
                 ha_family_balance_grant=family_balance_grant,
                 ha_attention_digest=attention_digest,
+                ha_completion_history_digest=completion_history_digest,
             )
             app = runtime.app
         elif args.database is not None:
@@ -352,6 +361,7 @@ def _run(argv: list[str] | None, begin_cleanup: Callable[[], None]) -> int:
                 ha_family_points_grant=family_points_grant,
                 ha_family_balance_grant=family_balance_grant,
                 ha_attention_digest=attention_digest,
+                ha_completion_history_digest=completion_history_digest,
             )
             app = runtime.app
         else:

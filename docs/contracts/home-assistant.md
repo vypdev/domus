@@ -24,13 +24,22 @@ and multi-instance calls must explicitly choose it. Names are stable English ide
 | `sensor.domus_posted_family_points_balance` | Opt-in posted ledger balance for one selected active member, possibly negative after reversal | Numeric points only. Uses the protected Family balance after posted reward spending. |
 | `binary_sensor.domus_attention_required` | Opt-in indication of overdue tasks or products below their replenishment minimum | Up to two ordered reason codes. Open Domus for details. |
 | calendar.domus_schedule | Planned occurrence windows and due-date markers | stable UID; actual completion is not substituted |
-| calendar.domus_completion_history | Optional separate actual-work timeline | completion UID and actual timestamp; explicit history label |
+| `calendar.domus_completion_history` | Separate opt-in calendar of retained task performances | Recorded task title, actual performed time and one stable UID per completion cycle. |
 | `todo.domus_tasks` | Implemented opt-in open household occurrences | Read-only titles, current task states and stable opaque occurrence identities. |
 | `todo.domus_shopping` | Implemented opt-in outstanding purchasing lines | Read-only names, quantities, units and stable opaque item identities. |
 
 Actual entity_ids are assigned by HA and may have channel/instance suffixes; clients discover them.
 Availability is unavailable when authoritative data cannot be read; empty successful collections remain empty success.
 State properties read cached projection data and do not perform blocking network calls.
+
+[Completion history](../tasks/ha-completion-history.md) reads the same retained
+performance cycles as the protected Domus calendar. A reopened task can have
+multiple performances with distinct event identities. The calendar exposes each
+recorded title and actual time through a grant dedicated to this projection,
+installation and channel. Complete dated ranges can be read in Home Assistant.
+An authorized empty range is available with no events. Denied, incomplete or
+oversized ranges are unavailable. Plan and due events stay in the separately
+configured Schedule calendar.
 
 The [open-task list](../tasks/ha-open-tasks.md) reads the existing open-only
 occurrence selection in one household transaction. It includes draft, available,

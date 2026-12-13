@@ -15,13 +15,27 @@ from test_ha_app_launcher import ORIGIN
 from test_ha_app_launcher import launch as launch
 from test_task_commands import fixture
 
-from domus.application.task_requests import CreateTask, CreateTaskOccurrence
+from domus.application.task_requests import (
+    CompleteTask,
+    CreateTask,
+    CreateTaskOccurrence,
+    ReopenTask,
+    UpdateTaskDefinition,
+    VerifyTask,
+)
 from domus.composition import ha_app, ingress, server
 from domus.domain.calendar_values import CalendarFilters, CalendarKind, CalendarRange
 from domus.domain.errors import Forbidden, InvalidInput
 from domus.domain.storage import Installation
-from domus.domain.task_values import TaskContent
-from domus.entrypoints.ha_calendar_http import CALENDAR_DIGEST_ENV, CALENDAR_PATH, CALENDAR_PORT
+from domus.domain.task_values import DefinitionState, TaskContent, VerificationState
+from domus.entrypoints.ha_calendar_http import (
+    CALENDAR_DIGEST_ENV,
+    CALENDAR_PATH,
+    CALENDAR_PORT,
+    HISTORY_DIGEST_ENV,
+    HISTORY_PATH,
+)
+from domus.infrastructure.sqlite_calendar import SQLiteCalendar
 
 PUBLIC = "https://domus.example"
 SUPERVISOR = "fixture-supervisor-token"
@@ -53,6 +67,7 @@ def runtime(
     family_points_grant=None,
     family_balance_grant=None,
     attention_fingerprint=None,
+    history_fingerprint=None,
 ):
     if native:
         return ingress.create_business_runtime(
@@ -69,6 +84,7 @@ def runtime(
             ha_family_points_grant=family_points_grant,
             ha_family_balance_grant=family_balance_grant,
             ha_attention_digest=attention_fingerprint,
+            ha_completion_history_digest=history_fingerprint,
         )
     return server.create_runtime(
         "https://ha.example",
@@ -84,6 +100,7 @@ def runtime(
         ha_family_points_grant=family_points_grant,
         ha_family_balance_grant=family_balance_grant,
         ha_attention_digest=attention_fingerprint,
+        ha_completion_history_digest=history_fingerprint,
     )
 
 
@@ -356,3 +373,176 @@ def test_native_cli_binds_private_calendar_and_original_ingress_on_one_runtime(
     monkeypatch.setenv("SUPERVISOR_TOKEN", SUPERVISOR)
     monkeypatch.setenv(CALENDAR_DIGEST_ENV, "a" * 64)
     assert ingress.main(["--channel", "edge"]) == 2
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_history_shares_only_retained_performances_with_its_own_grant(
+    tmp_path, native, monkeypatch
+):
+    tasks, store, actor, _ = fixture(tmp_path)
+    created = tasks.create("history", CreateTask(TaskContent("Recorded title"))).result.decode()
+    definition = created["definition_id"]
+    occurrence = tasks.create_occurrence(
+        "history-due", CreateTaskOccurrence(definition, due_at=40)
+    ).result.decode()["occurrence_id"]
+    first = tasks.complete("first", CompleteTask(occurrence, 1, ("child",), 60)).result.decode()
+    first_cycle = first["cycle"]["cycle_id"]
+    tasks.verify("approve", VerifyTask(occurrence, 2, first_cycle, VerificationState.APPROVED))
+    tasks.update_definition(
+        "rename",
+        UpdateTaskDefinition(definition, 1, TaskContent("New title"), DefinitionState.ACTIVE),
+    )
+    tasks.reopen("reopen", ReopenTask(occurrence, 3, first_cycle, "Repeat the work"))
+    second = tasks.complete("second", CompleteTask(occurrence, 4, ("other",), 70)).result.decode()
+    second_cycle = second["cycle"]["cycle_id"]
+    installation = store.installation
+    prefix = f"{installation.instance_id}.{installation.channel}.completion-history."
+    token = prefix + "a" * 64
+    rotated = prefix + "c" * 64
+    schedule = bearer(installation)
+    url = "http://local-domus-edge:8100" if native else PUBLIC
+    params = {**WINDOW, "kind": "performed", "limit": 1}
+    expected = [
+        {
+            "uid": f"performed:{cycle}",
+            "kind": "performed",
+            "summary": "Recorded title",
+            "start": f"1970-01-01T00:00:00.{milliseconds:03d}000+00:00",
+            "all_day": False,
+        }
+        for cycle, milliseconds in ((first_cycle, 60), (second_cycle, 70))
+    ]
+
+    disabled = runtime(native, installation, store.path, digest(schedule))
+    try:
+        response = TestClient(disabled.app, base_url=url).get(
+            HISTORY_PATH, params=params, headers=header(token)
+        )
+        assert response.status_code in (403, 404, 422)
+        assert "Recorded title" not in response.text
+    finally:
+        disabled.close()
+
+    live = runtime(
+        native, installation, store.path, digest(schedule), history_fingerprint=digest(token)
+    )
+    try:
+        client = TestClient(live.app, base_url=url)
+        for wrong in (
+            schedule,
+            rotated,
+            f"{uuid4()}.{installation.channel}.completion-history.{'a' * 64}",
+            token.replace(f".{installation.channel}.", ".stable."),
+        ):
+            response = client.get(HISTORY_PATH, params=params, headers=header(wrong))
+            assert response.status_code == 401 and response.json() == {
+                "error": "invalid_history_credential"
+            }
+        assert client.get(CALENDAR_PATH, params=WINDOW, headers=header(token)).status_code == 401
+        assert client.get(CALENDAR_PATH, params=WINDOW, headers=header(schedule)).status_code == 200
+        assert client.post(HISTORY_PATH, headers=header(token)).status_code == 405
+        for invalid in (
+            {**params, "kind": "due"},
+            {**params, "member_id": "child"},
+            {**params, "end": "1970-05-01"},
+            {**params, "cursor": "performed~unknown"},
+        ):
+            result = client.get(HISTORY_PATH, params=invalid, headers=header(token))
+            assert result.status_code == 422 and result.json() == {"error": "invalid_request"}
+        with monkeypatch.context() as patch:
+            patch.setattr(SQLiteCalendar, "rules_pending", lambda *_: True)
+            result = client.get(HISTORY_PATH, params=params, headers=header(token))
+            assert result.status_code == 200, result.text
+            assert result.headers["cache-control"] == "no-store"
+            envelope = result.json()
+        assert (envelope["instance_id"], envelope["channel"]) == (
+            installation.instance_id,
+            installation.channel,
+        )
+        page = envelope["projection"]
+        assert len(page["events"]) == 1 and page["count"] == 2 and not page["pending"]
+        cursor = page["next_cursor"]
+        assert cursor
+        other = client.get(HISTORY_PATH, params={**params, "cursor": cursor}, headers=header(token))
+        second_page = other.json()["projection"]
+        assert second_page["next_cursor"] is None
+        combined = page["events"] + second_page["events"]
+        assert sorted(combined, key=lambda event: event["start"]) == expected
+        empty = client.get(
+            HISTORY_PATH,
+            params={**params, "start": "1970-01-02", "end": "1970-01-03"},
+            headers=header(token),
+        ).json()["projection"]
+        assert empty["events"] == [] and empty["count"] == 0 and not empty["pending"]
+        if native:
+            ingress_client = TestClient(live.app, base_url="http://local-domus-edge:8099")
+            assert (
+                ingress_client.get(HISTORY_PATH, params=params, headers=header(token)).status_code
+                != 200
+            )
+        else:
+            assert (
+                client.get(
+                    HISTORY_PATH,
+                    params=params,
+                    headers={**header(token), "Host": "another.example"},
+                ).status_code
+                == 403
+            )
+        human = query(store, actor, tasks.clock)
+        projection = replace(human, human=installation, installation_history=True)
+        dates = CalendarRange(date(1970, 1, 1), date(1970, 1, 2))
+        history_filter = CalendarFilters(CalendarKind.PERFORMED)
+        with pytest.raises(Forbidden):
+            projection.page(dates, CalendarFilters(CalendarKind.PERFORMED, member_id="child"))
+        history_page = projection.page(dates, history_filter, limit=1)
+        with pytest.raises(InvalidInput, match="invalid_task_cursor"):
+            human.page(dates, history_filter, limit=1, cursor=history_page.next_cursor)
+    finally:
+        live.close()
+
+    restarted = runtime(
+        native, installation, store.path, digest(schedule), history_fingerprint=digest(rotated)
+    )
+    try:
+        client = TestClient(restarted.app, base_url=url)
+        assert client.get(HISTORY_PATH, params=params, headers=header(token)).status_code == 401
+        stale = client.get(
+            HISTORY_PATH, params={**params, "cursor": cursor}, headers=header(rotated)
+        )
+        assert stale.status_code == 422
+        result = client.get(HISTORY_PATH, params={**params, "limit": 2}, headers=header(rotated))
+        observed = result.json()["projection"]["events"]
+        assert sorted(observed, key=lambda event: event["start"]) == expected
+    finally:
+        restarted.close()
+
+
+def test_history_bearer_validation_and_launcher_options(tmp_path, launch, capsys):
+    identity = str(uuid4())
+    with pytest.raises(
+        InvalidInput, match="ha_completion_history_requires_persistent_secure_origin"
+    ):
+        server.create_runtime(
+            "https://ha.example", PUBLIC, identity, "edge", ha_completion_history_digest="a" * 64
+        )
+    with pytest.raises(InvalidInput, match="invalid_ha_completion_history_digest"):
+        runtime(
+            False,
+            Installation(identity, "edge"),
+            tmp_path / "invalid.sqlite3",
+            None,
+            history_fingerprint="not-a-digest",
+        )
+    root, calls = launch
+    options = root / "options.json"
+    options.write_text(json.dumps({"public_origins": [ORIGIN], "ha_completion_history_digest": 42}))
+    assert ha_app.main(["--channel", "edge"]) == 2 and not calls
+    assert "42" not in capsys.readouterr().err
+    options.write_text(
+        json.dumps({"public_origins": [ORIGIN], "ha_completion_history_digest": "c" * 64})
+    )
+    assert ha_app.main(["--channel", "edge"]) == 0
+    _, argv, environment = calls[1]
+    assert "c" * 64 not in argv
+    assert environment[HISTORY_DIGEST_ENV] == "c" * 64

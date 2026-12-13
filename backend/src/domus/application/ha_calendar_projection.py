@@ -32,7 +32,26 @@ class HACalendarPage:
     external_sync: Literal["disabled"] = "disabled"
 
 
-def _event(entry: CalendarEntry) -> HACalendarEvent:
+@dataclass(frozen=True, slots=True)
+class HACompletionEvent:
+    uid: str
+    summary: str
+    start: str
+    kind: Literal["performed"] = "performed"
+    all_day: Literal[False] = False
+
+
+@dataclass(frozen=True, slots=True)
+class HACompletionHistory:
+    period: CalendarRange
+    events: tuple[HACompletionEvent, ...]
+    count: int
+    next_cursor: str | None
+    pending: Literal[False] = False
+    external_sync: Literal["disabled"] = "disabled"
+
+
+def _start(entry: CalendarEntry) -> str:
     day = entry.local_date
     if day is None:
         raise StorageFailure("invalid_calendar_projection")
@@ -51,9 +70,24 @@ def _event(entry: CalendarEntry) -> HACalendarEvent:
             start = wall.replace(tzinfo=timezone(offset)).isoformat()
         except ValueError, OverflowError:
             raise StorageFailure("invalid_calendar_projection") from None
+    return start
+
+
+def _event(entry: CalendarEntry) -> HACalendarEvent:
     return HACalendarEvent(
-        entry.entry_id, entry.kind, entry.title, start, instant is None, entry.state
+        entry.entry_id,
+        entry.kind,
+        entry.title,
+        _start(entry),
+        entry.instant_ms is None,
+        entry.state,
     )
+
+
+def _completion(entry: CalendarEntry) -> HACompletionEvent:
+    if entry.kind is not CalendarKind.PERFORMED or entry.instant_ms is None:
+        raise StorageFailure("invalid_calendar_projection")
+    return HACompletionEvent(entry.entry_id, entry.title, _start(entry))
 
 
 def ha_calendar_projection(page: CalendarPage) -> HACalendarPage:
@@ -63,4 +97,13 @@ def ha_calendar_projection(page: CalendarPage) -> HACalendarPage:
         page.count,
         page.next_cursor,
         page.pending,
+    )
+
+
+def ha_completion_history(page: CalendarPage) -> HACompletionHistory:
+    return HACompletionHistory(
+        page.period,
+        tuple(_completion(entry) for entry in page.entries),
+        page.count,
+        page.next_cursor,
     )

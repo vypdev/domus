@@ -16,6 +16,11 @@
         "description": "Anyone allowed to read entities in this Home Assistant instance can see whether tasks are overdue or stock is below minimum. Dashboard and card visibility control where the entity appears. Home Assistant Recorder may keep earlier states.",
         "data": {"share_attention": "The household administrator authorizes sharing these two reasons with this audience"}
       },
+      "history_visibility": {
+        "title": "Confirm who can see completion history",
+        "description": "Anyone allowed to read calendars in this Home Assistant instance can see recorded task titles and the times the tasks were performed. Review this audience before connecting.",
+        "data": {"share_completion_history": "The household administrator authorizes sharing recorded task titles and performance times with this audience"}
+      },
       "family_visibility": {
         "title": "Confirm who can see Family points",
         "description": "Anyone allowed to read entities in this Home Assistant instance can see these points. Hiding a dashboard or card does not restrict entity access. Home Assistant Recorder may keep earlier values.",
@@ -27,6 +32,7 @@
       "invalid_auth": "Domus did not accept this bearer. Check that it matches the selected projection and installation.",
       "invalid_endpoint": "Use an HTTPS origin or the private Home Assistant app address.",
       "confirm_attention_visibility": "Confirm permission to share household attention to continue.",
+      "confirm_history_visibility": "Confirm permission to share completion history to continue.",
       "confirm_family_visibility": "Confirm permission to share the selected member's points to continue."
     },
     "abort": {
@@ -38,6 +44,7 @@
   "exceptions": {
     "attention_unavailable": {"message": "Domus could not check household attention. Check the Domus address and grant to restore updates."},
     "calendar_unavailable": {"message": "Domus could not return a complete calendar for this range."},
+    "history_unavailable": {"message": "Domus could not return complete history for this range. Check the Domus address and history grant, then try again."},
     "deadlines_unavailable": {"message": "Domus could not return the task deadline counts."},
     "shopping_unavailable": {"message": "Domus could not return the complete shared shopping list."},
     "tasks_unavailable": {"message": "Domus could not return the complete open-task list."},
@@ -46,13 +53,14 @@
     "family-points-balance_unavailable": {"message": "Domus could not return the posted Family points balance."}
   },
   "selector": {
-    "projection": {"options": {"attention": "Household attention (read-only)", "calendar": "Calendar", "deadlines": "Task deadline counts", "stock": "Low-stock product count", "family-points": "Weekly Family points (read-only)", "family-points-balance": "Posted Family points balance (read-only)", "shopping": "Shared shopping list (read-only)", "tasks": "Open household tasks (read-only)"}}
+    "projection": {"options": {"attention": "Household attention (read-only)", "calendar": "Calendar", "completion-history": "Completion history (read-only)", "deadlines": "Task deadline counts", "stock": "Low-stock product count", "family-points": "Weekly Family points (read-only)", "family-points-balance": "Posted Family points balance (read-only)", "shopping": "Shared shopping list (read-only)", "tasks": "Open household tasks (read-only)"}}
   },
   "entity": {
     "binary_sensor": {
       "attention_required": {"name": "Domus household attention", "state_attributes": {"reasons": {"name": "Attention reasons"}}}
     },
     "calendar": {
+      "completion_history": {"name": "Domus Completion History"},
       "schedule": {
         "name": "Domus Schedule",
         "state_attributes": {"projection_pending": {"name": "Projection pending"}}

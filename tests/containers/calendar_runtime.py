@@ -18,7 +18,12 @@ from domus.application.inventory import InventoryCommands
 from domus.application.points import PointsConsumer
 from domus.application.recurrence_commands import CreateFixedTask, RecurrenceCommands
 from domus.application.task_commands import TaskCommands
-from domus.application.task_requests import CompleteTask, CreateTask, CreateTaskOccurrence
+from domus.application.task_requests import (
+    CompleteTask,
+    CreateTask,
+    CreateTaskOccurrence,
+    UpdateTaskDefinition,
+)
 from domus.composition.server import create_owned_runtime
 from domus.domain.identity import HumanIdentity, Member, MemberStatus, Role
 from domus.domain.inventory import BaseUnit
@@ -27,7 +32,7 @@ from domus.domain.recurrence_rules import FixedPattern, Frequency, NominalDate
 from domus.domain.recurrence_time import TimePolicy
 from domus.domain.storage import Installation
 from domus.domain.task_material_values import MaterialQuantity
-from domus.domain.task_values import OccurrenceState, TaskContent, TaskOverrides
+from domus.domain.task_values import DefinitionState, OccurrenceState, TaskContent, TaskOverrides
 from domus.entrypoints.ha_family_points_http import FamilyPointsGrant
 from domus.infrastructure.application_runtime import SecureIdentifiers, SystemClock, TimeZoneCatalog
 from domus.infrastructure.owned_storage import open_storage
@@ -108,9 +113,19 @@ def seed(channel, label):
             CreateTask(
                 TaskContent("Weekly points fixture"), overrides=TaskOverrides(point_value_minor=175)
             ),
-        ).result.decode()["occurrence_id"]
+        ).result.decode()
         tasks.complete(
-            "fixture-points-completion", CompleteTask(work, 1, (FAMILY_POINTS_MEMBER,), clock.now())
+            "fixture-points-completion",
+            CompleteTask(work["occurrence_id"], 1, (FAMILY_POINTS_MEMBER,), clock.now()),
+        )
+        tasks.update_definition(
+            "fixture-points-rename",
+            UpdateTaskDefinition(
+                work["definition_id"],
+                1,
+                TaskContent("Renamed points fixture"),
+                DefinitionState.ACTIVE,
+            ),
         )
         PointsConsumer(store, store.installation, clock).tick(lambda: True)
         print(storage.installation.instance_id)
@@ -178,6 +193,9 @@ def serve(mode, channel, host, config_path):
         )
         instance = completed.stdout.strip()
     digest = hashlib.sha256(f"{instance}.{channel}.{'d' * 64}".encode("ascii")).hexdigest()
+    history_digest = hashlib.sha256(
+        f"{instance}.{channel}.completion-history.{'6' * 64}".encode("ascii")
+    ).hexdigest()
     deadline_digest = hashlib.sha256(
         f"{instance}.{channel}.deadlines.{'e' * 64}".encode("ascii")
     ).hexdigest()
@@ -204,6 +222,7 @@ def serve(mode, channel, host, config_path):
         options = {
             **config["options"],
             "ha_calendar_digest": digest,
+            "ha_completion_history_digest": history_digest,
             "ha_deadline_digest": deadline_digest,
             "ha_stock_digest": stock_digest,
             "ha_attention_digest": attention_digest,
@@ -234,6 +253,7 @@ def serve(mode, channel, host, config_path):
         channel,
         ROOT,
         ha_calendar_digest=digest,
+        ha_completion_history_digest=history_digest,
         ha_deadline_digest=deadline_digest,
         ha_stock_digest=stock_digest,
         ha_attention_digest=attention_digest,

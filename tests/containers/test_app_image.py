@@ -753,6 +753,7 @@ def _supervisor_candidate(channel, target):
     }
     assert config["ports"] == {} and config["ingress_port"] == 8099
     assert config["schema"]["ha_calendar_digest"] == "str?"
+    assert config["schema"]["ha_completion_history_digest"] == "str?"
     assert config["schema"]["ha_deadline_digest"] == "str?"
     assert config["schema"]["ha_stock_digest"] == "str?"
     assert config["schema"]["ha_attention_digest"] == "str?"
@@ -763,6 +764,7 @@ def _supervisor_candidate(channel, target):
     assert config["schema"]["ha_family_balance_member"] == "str?"
     assert config["schema"]["ha_family_balance_digest"] == "str?"
     assert "ha_calendar_digest" not in config["options"]
+    assert "ha_completion_history_digest" not in config["options"]
     assert "ha_deadline_digest" not in config["options"]
     assert "ha_stock_digest" not in config["options"]
     assert "ha_attention_digest" not in config["options"]
@@ -874,6 +876,7 @@ def test_calendar_core_uses_both_exact_packaged_compositions(image, tmp_path):
                 assert not _calendar_checked(docker("port", name)).strip()
                 token = f"{marker['instance_id']}.{channel}.{'d' * 64}"
                 deadline = f"{marker['instance_id']}.{channel}.deadlines.{'e' * 64}"
+                history = f"{marker['instance_id']}.{channel}.completion-history.{'6' * 64}"
                 family_points = f"{marker['instance_id']}.{channel}.family-points.family.fixture"
                 family_balance = (
                     f"{marker['instance_id']}.{channel}.family-points-balance.family.fixture"
@@ -882,6 +885,7 @@ def test_calendar_core_uses_both_exact_packaged_compositions(image, tmp_path):
                     {
                         "url": url,
                         "token": token,
+                        "history": history,
                         "deadline": deadline,
                         "stock": f"{marker['instance_id']}.{channel}.stock.{'f' * 64}",
                         "attention": f"{marker['instance_id']}.{channel}.attention.{'8' * 64}",
