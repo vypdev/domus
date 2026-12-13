@@ -30,6 +30,9 @@ class DomusCalendar(CoordinatorEntity, CalendarEntity):
         self.client, coordinator = entry.runtime_data
         super().__init__(coordinator)
         self._attr_unique_id = entry.unique_id
+        if self.client.history:
+            self._attr_translation_key = "completion_history"
+            self._attr_suggested_object_id = "domus_completion_history"
 
     @property
     def event(self) -> CalendarEvent | None:
@@ -38,7 +41,7 @@ class DomusCalendar(CoordinatorEntity, CalendarEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, bool]:
-        return {"projection_pending": self.coordinator.data.pending}
+        return {} if self.client.history else {"projection_pending": self.coordinator.data.pending}
 
     async def async_get_events(
         self, _hass: HomeAssistant, start_date: datetime, end_date: datetime
@@ -47,6 +50,9 @@ class DomusCalendar(CoordinatorEntity, CalendarEntity):
             result = await self.client.read(start_date, end_date, dt_util.DEFAULT_TIME_ZONE)
         except CalendarUnavailable:
             raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="calendar_unavailable"
+                translation_domain=DOMAIN,
+                translation_key="history_unavailable"
+                if self.client.history
+                else "calendar_unavailable",
             ) from None
         return list(result.events)

@@ -11,7 +11,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .attention_client import ATTENTION, ATTENTION_TITLE, AttentionClient
-from .client import CalendarClient, CalendarUnavailable, Projection
+from .client import COMPLETION_HISTORY, CalendarClient, CalendarUnavailable, Projection
 from .connection import ProjectionUnavailable
 from .count_client import DEADLINES, FAMILY_BALANCE, FAMILY_POINTS, STOCK, CountClient, CountPurpose
 from .shopping_client import SHOPPING, SHOPPING_TITLE, ShoppingClient, ShoppingItem
@@ -46,16 +46,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if projection in COUNT_PROJECTIONS:
         return await _setup_counts(hass, entry, projection)
     client = CalendarClient(
-        async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_TOKEN]
+        async_get_clientsession(hass),
+        entry.data[CONF_URL],
+        entry.data[CONF_TOKEN],
+        history=projection == COMPLETION_HISTORY,
     )
 
     async def update() -> Projection:
         now = dt_util.now()
         try:
-            return await client.read(now, now + timedelta(days=31), now.tzinfo)
+            horizon = timedelta(minutes=1) if client.history else timedelta(days=31)
+            return await client.read(now, now + horizon, now.tzinfo)
         except CalendarUnavailable:
             raise UpdateFailed(
-                translation_domain=DOMAIN, translation_key="calendar_unavailable"
+                translation_domain=DOMAIN,
+                translation_key="history_unavailable" if client.history else "calendar_unavailable",
             ) from None
 
     coordinator = DataUpdateCoordinator(

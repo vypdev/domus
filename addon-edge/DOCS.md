@@ -257,8 +257,10 @@ People with task configuration permission can set optional base points when crea
 Leaving the field empty uses the household default. Home Assistant can read
 the due-today and overdue task counts shown on Overview through a dedicated installation
 grant. Enable the [native deadline sensors](../docs/tasks/ha-deadline-sensors.md) using
-the optional `ha_deadline_digest` setting. The calendar uses its own
-`ha_calendar_digest` setting. The [low-stock sensor](../docs/tasks/ha-low-stock-sensor.md)
+the optional `ha_deadline_digest` setting. Schedule uses `ha_calendar_digest`.
+The optional [completion history calendar](../docs/tasks/ha-completion-history.md)
+uses a separate `ha_completion_history_digest` and requires audience confirmation
+before sharing recorded task titles and actual performance times. The [low-stock sensor](../docs/tasks/ha-low-stock-sensor.md)
 uses `ha_stock_digest` to read the count from Overview. The optional
 `ha_attention_digest` shares only the overdue-task and low-stock reasons in one
 [read-only household alert](../docs/tasks/ha-attention.md). Confirm the receiving

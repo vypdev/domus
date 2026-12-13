@@ -16,6 +16,8 @@ from .connection import InvalidEndpoint as InvalidEndpoint
 from .connection import ProjectionUnavailable as CalendarUnavailable
 
 PATH = "/api/v1/ha/calendar"
+HISTORY_PATH = "/api/v1/ha/completion-history"
+COMPLETION_HISTORY = "completion-history"
 PAGE_SIZE = 100
 MAX_EVENTS = 1_000
 MAX_PAGE_BYTES = 128 * 1024
@@ -25,6 +27,7 @@ _READ_TIMEOUT = 15
 _MIN_DATE = date(1970, 1, 1)
 _KINDS = ("planned", "due")
 _TOKEN = re.compile(r"([0-9a-f-]{36})\.(stable|edge)\.[0-9a-f]{64}")
+_HISTORY_TOKEN = re.compile(r"([0-9a-f-]{36})\.(stable|edge)\.completion-history\.[0-9a-f]{64}")
 _DAY = timedelta(days=1)
 
 
@@ -73,6 +76,7 @@ def _event(raw: object, kind: str) -> CalendarEvent:
         or not isinstance(start, str)
         or len(start) > 40
         or type(all_day) is not bool
+        or (kind == "performed" and all_day)
     ):
         raise CalendarUnavailable
     try:
@@ -92,11 +96,17 @@ def _event(raw: object, kind: str) -> CalendarEvent:
 class CalendarClient:
     """Keep the bearer private and publish a result only after all pages succeed."""
 
-    def __init__(self, session: ClientSession, url: str, token: str) -> None:
-        self.instance_id, self.channel = bearer_source(token, _TOKEN)
+    def __init__(
+        self, session: ClientSession, url: str, token: str, *, history: bool = False
+    ) -> None:
+        self.history = history
+        self.instance_id, self.channel = bearer_source(token, _HISTORY_TOKEN if history else _TOKEN)
         self.identity = f"{self.instance_id}.{self.channel}"
+        if history:
+            self.identity += f".{COMPLETION_HISTORY}"
         self.url = connection_origin(url, self.channel)
-        self._endpoint = self.url.with_path(PATH)
+        self._endpoint = self.url.with_path(HISTORY_PATH if history else PATH)
+        self._kinds = ("performed",) if history else _KINDS
         self._authorization = f"Bearer {token}"
         self._session = session
         self._lock = asyncio.Lock()
@@ -159,13 +169,14 @@ class CalendarClient:
                 and (not isinstance(next_cursor, str) or not 1 <= len(next_cursor) <= 512)
             )
             or type(pending) is not bool
+            or (self.history and pending)
         ):
             raise CalendarUnavailable
         return Page(tuple(_event(item, kind) for item in events), count, next_cursor, pending)
 
     async def probe(self, now: datetime) -> None:
         today = now.astimezone(UTC).date()
-        await self._page(today, today + _DAY, "planned", 1, None)
+        await self._page(today, today + _DAY, self._kinds[0], 1, None)
 
     async def read(self, start: datetime, end: datetime, zone: tzinfo) -> Projection:
         if (
@@ -189,7 +200,7 @@ class CalendarClient:
             async with asyncio.timeout(_READ_TIMEOUT), self._lock:
                 while first < last:
                     boundary = min(first + MAX_DAYS * _DAY, last)
-                    for kind in _KINDS:
+                    for kind in self._kinds:
                         cursor = None
                         cursors = set()
                         count = None

@@ -88,6 +88,7 @@ class CalendarQueries:
     human: HumanIdentity | Installation
     cursors: TaskCursors
     times: RecurrenceTimes
+    installation_history: bool = False
 
     def _read(self, unit: UnitOfWork) -> tuple[Household, TaskActor | None]:
         home = self.scope.household(unit)
@@ -121,7 +122,9 @@ class CalendarQueries:
                 "policy_revision": actor.identity_policy_revision,
             }
         else:
-            subject = {"query": "ha-calendar"}
+            subject = {
+                "query": "ha-completion-history" if self.installation_history else "ha-calendar"
+            }
         return JsonDocument.from_value(
             {
                 **subject,
@@ -256,12 +259,18 @@ class CalendarQueries:
         limit: int = 25,
         cursor: str | None = None,
     ) -> CalendarPage:
-        if isinstance(self.human, Installation) and (
-            filters.kind not in (CalendarKind.PLANNED, CalendarKind.DUE)
-            or filters != CalendarFilters(filters.kind)
-            or (period.end - period.start).days > 90
-        ):
-            raise Forbidden("permission_denied")
+        installed = isinstance(self.human, Installation)
+        history = installed and self.installation_history
+        if installed:
+            allowed = (
+                (CalendarKind.PERFORMED,) if history else (CalendarKind.PLANNED, CalendarKind.DUE)
+            )
+            if (
+                filters.kind not in allowed
+                or filters != CalendarFilters(filters.kind)
+                or (period.end - period.start).days > 90
+            ):
+                raise Forbidden("permission_denied")
         if type(limit) is not int or not 1 <= limit <= 100:
             raise InvalidInput("invalid_page_size")
         with self.transactions.read() as unit:
@@ -306,7 +315,7 @@ class CalendarQueries:
                 next_cursor = (
                     f"{position.kind.value}~{self.cursors.encode(binding, position.source_id)}"
                 )
-            pending = (
+            pending = not history and (
                 unit.calendar.rules_pending(home.household_id)
                 or unit.recurrence.relative_sources_pending(home.household_id)
                 or bool(

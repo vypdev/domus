@@ -17,7 +17,7 @@ from domus.entrypoints.ha_attention_http import (
     ATTENTION_PATH,
     attention_api,
 )
-from domus.entrypoints.ha_calendar_http import CALENDAR_PATH
+from domus.entrypoints.ha_calendar_http import CALENDAR_PATH, HISTORY_PATH
 from domus.entrypoints.ha_deadline_http import DEADLINE_GRANT_PREFIX, DEADLINE_PATH, deadline_api
 from domus.entrypoints.ha_family_points_http import (
     FAMILY_BALANCE_PATH,
@@ -52,6 +52,7 @@ def attach_ha_projections(
     family_points_grant: FamilyPointsGrant | None = None,
     family_balance_grant: FamilyPointsGrant | None = None,
     attention_digest: str | None = None,
+    completion_history_digest: str | None = None,
     public_origin: str | None = None,
 ) -> None:
     if all(
@@ -65,6 +66,7 @@ def attach_ha_projections(
             family_points_grant,
             family_balance_grant,
             attention_digest,
+            completion_history_digest,
         )
     ):
         return
@@ -83,10 +85,14 @@ def attach_ha_projections(
             raise InvalidInput("ha_family_points_requires_persistent_secure_origin")
         if family_balance_grant is not None:
             raise InvalidInput("ha_family_balance_requires_persistent_secure_origin")
-        raise InvalidInput("ha_attention_requires_persistent_secure_origin")
+        if attention_digest is not None:
+            raise InvalidInput("ha_attention_requires_persistent_secure_origin")
+        raise InvalidInput("ha_completion_history_requires_persistent_secure_origin")
     routes: dict[str, ProjectionRoute] = {}
     if calendar_digest is not None:
         routes[CALENDAR_PATH] = calendar_route(store, calendar_digest)
+    if completion_history_digest is not None:
+        routes[HISTORY_PATH] = calendar_route(store, completion_history_digest, history=True)
     if deadline_digest is not None:
         credential = ProjectionGrant(
             store.installation,
