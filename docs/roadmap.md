@@ -76,7 +76,10 @@ distinguishes completed source checks from the remaining installed and merge gat
   Optional [product brand and description](evidence/product-metadata-qualification.md)
   provide independent field drafts and deliberate conflict/original-operation
   recovery; their exact-head acceptance is recorded in PR #184.
-  Multiple lists, prices, refunds, lot and package management and optional online lookup remain open.
+  Members can direct manual requests to [named shared shopping
+  lists](evidence/shopping-named-lists-qualification.md). Drafts stay with their
+  destination list, and purchases and stock still use the household ledger.
+  Prices, refunds, lot and package management and optional online lookup remain open.
 - M4 starts with the [manual automation preview](evidence/automation-preview-qualification.md)
   and includes the native Home Assistant calendar,
   [task deadline sensors](evidence/ha-deadline-sensors-qualification.md),
@@ -101,8 +104,14 @@ distinguishes completed source checks from the remaining installed and merge gat
   [Daily task execution](evidence/daily-automation-execution-qualification.md) adds deliberate
   rule-owned grants, durable scheduled admission, future-only timing adoption and daily history.
   Its image and installed acceptance are recorded separately in that qualification map.
-  Event triggers, multi-step execution, the advanced editor and additional
-  Domus-owned HA entities and services remain open.
+  [Durable automation sequences](evidence/automation-task-sequences-qualification.md)
+  run ordered task and wait steps and retain deadlines and known effects across
+  restart. Sequences can start manually, on a daily schedule or after
+  [approval of a selected task](../specs/automation-task-approval-sequences.md).
+  A [Shopping step](evidence/automation-task-sequences-qualification.md#shopping-requests-from-sequences)
+  can add a tracked Pantry product to a named list.
+  Broader event triggers, the advanced editor and additional Domus-owned HA
+  entities and services remain open.
   The existing gateway is already integrated.
 - M5 includes the [assigned and unclaimed task summaries on Overview](evidence/overview-task-qualification.md)
   and the [due today and overdue summaries](evidence/overview-deadlines-qualification.md).
