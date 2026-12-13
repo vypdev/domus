@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.138
+
+- Add an opt-in Home Assistant calendar showing completed tasks at their recorded times.
+
 ## 0.0.0-edge.137
 
 - Add a read-only Home Assistant binary sensor for household attention.

@@ -811,10 +811,11 @@ def test_calendar_core_uses_both_exact_packaged_compositions(image, tmp_path):
     fixture = Path(__file__).with_name("calendar_runtime.py")
     names, targets = [], []
     try:
-        for channel in ("edge", "stable"):
-            candidate_image = (
-                os.environ.get("DOMUS_TEST_STABLE_IMAGE", image) if channel == "stable" else image
-            )
+        images = {
+            "edge": os.environ.get("DOMUS_EDGE_IMAGE", image),
+            "stable": os.environ.get("DOMUS_TEST_STABLE_IMAGE", image),
+        }
+        for channel, candidate_image in images.items():
             for mode in ("native", "standalone"):
                 if mode == "native":
                     host = "local-domus-edge" if channel == "edge" else "local-domus"
