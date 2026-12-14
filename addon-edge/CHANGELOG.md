@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0-edge.141
+
+- Show the latest choice condition and both paths when reviewing a conflicting draft.
+- Tie denied-run Shopping guidance to the first pending effect and reject unknown admission receipt versions.
+
 ## 0.0.0-edge.140
 
 - Accept and recover version-2 conditional sequence admission receipts so later runs remain available.

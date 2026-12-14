@@ -3,11 +3,12 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
-Edge.140 adds one conditional choice to an advanced automation sequence. The
+Edge.141 adds one conditional choice to an advanced automation sequence. The
 Simple view summarizes branching rules without rewriting them. Preview shows
 both possible paths; run history distinguishes the chosen path, skipped steps
-and retained effects. Edge.140 also recovers the version-2 admission receipt
-after a lost response. This candidate keeps storage schema 44. Stop the prior
+and retained effects. Edge.141 recovers the version-2 admission receipt after a
+lost response, shows both paths during concurrent-change review and guides a
+denied run from its first pending effect. This candidate keeps storage schema 44. Stop the prior
 Edge app and retain its compatible cold private-data copy before updating.
 See the [automation user guide](../docs/user-guide.md#automation-sequences) and
 [qualification record](../docs/evidence/automation-conditional-choices-qualification.md).
