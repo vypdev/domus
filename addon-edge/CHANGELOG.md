@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.144
+
+- Keep conditional choices within the 32-task limit while allowing a wait path when the task budget is full.
+
 ## 0.0.0-edge.143
 
 - Show the locally edited Shopping product, quantity, unit and destination list in both Simple choice paths.

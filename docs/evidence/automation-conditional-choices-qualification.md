@@ -198,3 +198,13 @@ TypeScript checks pass; the full frontend suite passes 2,683 cases across 58
 files with 100% statements, branches, functions and lines globally and in
 all 129 nonempty source files. A new exact installed Edge candidate, CI and
 review remain required for this source change.
+
+Edge.144 pins source `c4f0021cc295f604651fde88967fa35284e446f0`.
+Two downloads of the Dockerfile's direct codeload archive matched SHA-256
+`48ed179dd3f5fc01e6c2d211b5f2349259cb2db9847109a2fe48b701b03f247f`.
+Two independent locked frontend builds produced the same four UI files, and
+two independent wheel builds matched SHA-256
+`73a9d092e0dc7068c7342802ef687b155a1f4502927cda6c5f425544df18fedb`.
+The 268 Python files remain byte-identical to Edge.143, and all 272 wheel
+files match the pinned manifest. Exact-head image CI, review and installed
+Edge.144 acceptance remain open.
