@@ -1,9 +1,8 @@
 import {expect, test} from '@playwright/test';
 import type {Locator} from '@playwright/test';
+import {entryOrigin} from './entry-origin';
 
 const ingress = '/api/hassio_ingress/fixture_domus_supervisor_1234567890';
-const nativePort = Number(process.env.DOMUS_ENTRY_NATIVE_PORT ?? '56174');
-const standalonePort = Number(process.env.DOMUS_ENTRY_STANDALONE_PORT ?? '56175');
 
 for (const mode of ['native', 'standalone'] as const) {
   for (const language of ['en', 'es'] as const) {
@@ -13,7 +12,7 @@ for (const mode of ['native', 'standalone'] as const) {
 
       test('authors, recovers an admitted original and resumes a wait after reopening', async ({page, context, request}) => {
         test.setTimeout(100_000);
-        const origin = `http://127.0.0.1:${mode === 'native' ? nativePort : standalonePort}`;
+        const origin = entryOrigin(mode);
         const base = origin + (mode === 'native' ? ingress : '') + '/';
         const api = base + 'api/v1/automation/sequences';
         const label = (english: string, spanish: string) => touch ? spanish : english;
@@ -143,7 +142,7 @@ for (const mode of ['native', 'standalone'] as const) {
 
       test('requests a Pantry product in the reviewed named list and opens the retained Shopping result', async ({page, context, request}) => {
         test.setTimeout(100_000);
-        const origin = 'http://127.0.0.1:' + (mode === 'native' ? nativePort : standalonePort);
+        const origin = entryOrigin(mode);
         const base = origin + (mode === 'native' ? ingress : '') + '/';
         const api = base + 'api/v1/automation/sequences';
         const commands = base + 'api/v1/inventory/commands';
@@ -246,7 +245,7 @@ for (const mode of ['native', 'standalone'] as const) {
       test('previews and executes both conditional paths from the advanced editor', async ({page, context, request}) => {
         test.setTimeout(110_000);
         page.setDefaultTimeout(10_000);
-        const origin = `http://127.0.0.1:${mode === 'native' ? nativePort : standalonePort}`;
+        const origin = entryOrigin(mode);
         const base = origin + (mode === 'native' ? ingress : '') + '/';
         const api = base + 'api/v1/automation/sequences';
         const inventoryCommands = base + 'api/v1/inventory/commands';

@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import type {BrowserContext, Locator, Page, Request, Route} from '@playwright/test';
+import {entryOrigin as origin} from './entry-origin';
 
 for (const mode of ['native', 'standalone'] as const) for (const locale of ['en', 'es'] as const) {
   test.describe(`recurring template ${mode}/${locale}`, () => {
@@ -355,7 +356,6 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
 
 const prefix = '/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 type Mode = 'native' | 'standalone';
-const origin = (mode: Mode) => `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
 const base = (mode: Mode) => origin(mode) + (mode === 'native' ? prefix : '');
 async function open(page: Page, context: BrowserContext, mode: Mode) {
   if (mode === 'native') await context.addCookies([{name: 'ingress_session', value: 'f'.repeat(128), domain: '127.0.0.1', path: '/', httpOnly: true, sameSite: 'Strict'}]);

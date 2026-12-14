@@ -278,3 +278,21 @@ All 268 Python files remain byte-identical to Edge.145, and all 272 wheel
 files match the pinned manifest. The worktree frontend build and wheel have
 the same file hashes and wheel digest. The 11 package and wheel checks pass.
 This verifies the candidate bytes, not its exact-head CI or installed journey.
+
+Home Assistant upgraded the isolated App `b116b389_domus_edge` from Edge.145
+to `0.0.0-edge.146` after retaining a cold copy of Edge.145. It reported the
+new version **running**. Ingress reopened `Domus QA 210 Edge139` with its
+synthetic Pantry product, the choice rule's saved revision 2 and enabled
+revision 1. Its four earlier completed runs remained in history. Opening the
+latest run showed the matching path and its settled task, the skipped alternate
+path and the settled common continuation. This was a read-only upgrade and
+history check; it did not admit another run or change household data.
+
+Bugbot's review of `22fbd27` found that custom Playwright entry ports started
+fixture servers on the requested ports while older browser suites still used
+fixed default origins. The entry configuration and every included suite now
+use the same two environment-derived origins; the product-metadata suite no
+longer has an independent port override. Strict TypeScript checks passed, as
+did two native/standalone entry cases and the native product-metadata case
+with nondefault ports `56274` and `56275`. The full exact-head browser and
+image campaigns and authenticated installed standalone journey remain open.

@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test';
 import {createHash} from 'node:crypto';
+import {entryOrigin} from './entry-origin';
 
 const ingress='/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 test.use({hasTouch:true,viewport:{width:390,height:844}});
@@ -7,7 +8,7 @@ test.use({hasTouch:true,viewport:{width:390,height:844}});
 for(const mode of ['native','standalone'] as const)for(const locale of ['en','es'] as const){
   test(`manual shopping annotations preserve literal notes and original recovery in ${mode}/${locale}`,async({page,context,request},info)=>{
     test.setTimeout(90_000);
-    const origin=`http://127.0.0.1:${mode==='native'?56174:56175}`;
+    const origin=entryOrigin(mode);
     const base=origin+(mode==='native'?ingress:'')+'/';
     const commands=base+'api/v1/inventory/commands';
     const external:string[]=[],errors:string[]=[];
@@ -139,7 +140,7 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
     test('complete supplementary values survive native entry, validation and protected persistence',async({page,context,request},info)=>{
       test.setTimeout(120_000);
       page.setDefaultTimeout(15_000);
-      const origin=`http://127.0.0.1:${mode==='native'?56174:56175}`;
+      const origin=entryOrigin(mode);
       const base=origin+(mode==='native'?ingress:'')+'/';
       const commands=base+'api/v1/inventory/commands',rewardCommands=base+'api/v1/family/rewards/commands';
       const text=(en:string,es:string)=>locale==='es'?es:en;

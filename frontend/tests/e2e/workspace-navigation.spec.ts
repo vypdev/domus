@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test';
+import {entryOrigin} from './entry-origin';
 
 test.use({hasTouch: true});
 
@@ -7,7 +8,7 @@ const ingress = '/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 for (const mode of ['native', 'standalone'] as const) {
   test(`local barcode lookup and reviewed association recovery in ${mode}`, async ({page, context, request}, info) => {
     test.setTimeout(50_000);
-    const origin = `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
+    const origin = entryOrigin(mode);
     const base = origin + (mode === 'native' ? ingress : '') + '/';
     const barcode = '00036000291452';
     const longName = 'QA91' + 'X'.repeat(156);
@@ -245,7 +246,7 @@ for (const mode of ['native', 'standalone'] as const) {
   test(`shared workspace navigation in ${mode}`, async ({page, context, request}, info) => {
     // This complete workspace journey includes several domains and retained screenshots.
     test.setTimeout(120_000);
-    const origin = `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
+    const origin = entryOrigin(mode);
     const base = origin + (mode === 'native' ? ingress : '') + '/';
     if (process.env.DOMUS_BROWSER_IMAGE) {
       const image = await request.get(origin + '/__fixture__/image');
@@ -1671,7 +1672,7 @@ for (const mode of ['native', 'standalone'] as const) {
 for (const mode of ['native', 'standalone'] as const) {
   test(`manual automation confirmation and original receipt in ${mode}`, async ({page, context, request}, info) => {
     test.setTimeout(90_000);
-    const origin = `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
+    const origin = entryOrigin(mode);
     const base = origin + (mode === 'native' ? ingress : '') + '/';
     if (process.env.DOMUS_BROWSER_IMAGE) {
       const answer = await request.get(origin + '/__fixture__/image');
