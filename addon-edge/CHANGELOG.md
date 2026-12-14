@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.143
+
+- Show the locally edited Shopping product, quantity, unit and destination list in both Simple choice paths.
+
 ## 0.0.0-edge.142
 
 - Keep keyboard focus on the moved effect or grouped choice condition when reordering a sequence.

@@ -133,3 +133,42 @@ no longer available. The fixture response is now captured at the request
 boundary before the UI receives it. The standalone English case passed on
 rerun with the same product, preview and both-path assertions. Exact-head CI
 must still run the complete browser matrix.
+
+Home Assistant upgraded the same isolated App from Edge.141 to Edge.142 after
+creating a cold update backup. Its App info reported `0.0.0-edge.142` running,
+and the Ingress UI retained the synthetic household and the choice rule's
+saved revision 2 and enabled revision 1. In the installed Advanced editor, a
+negated choice moved down and focused its nested product field at the new
+position. A two-effect matching path moved its first task down and focused
+that same task at its new position. Reopening the saved rule discarded only
+these unsaved focus-test edits and still showed revision 2.
+
+A separate manual wait-only QA rule with a 300-second wait was admitted. Its
+Ingress run changed from queued/running to waiting with a retained deadline;
+the row read `Waiting until the saved deadline`. Stopping that run retained
+the deadline and changed the row to `Stopped during wait`, and Spanish showed
+`Detenida durante la espera`. The temporary rule was disabled after the test;
+it created no task, Shopping request or stock movement. Exact-head CI,
+review and the authenticated standalone installed journey remain open.
+
+Bugbot reconciled the six earlier findings on `cd240dc` and reported one new
+valid presentation gap: Simple view named the amount in a conditional Shopping
+path but hid its product, base unit and destination list. Commit `45468c0`
+uses one localized Shopping summary for saved effects and unsaved edits,
+including an explicit field label while a new branch request is incomplete.
+A browser regression changes the product, unit, list and quantity in Advanced,
+then verifies the local Simple summary in English and Spanish. The directed
+44-case sequence suite and TypeScript runtime check pass. The full frontend
+suite passes 2,682 cases across 58 files with 100% statements, branches,
+functions and lines globally and in all 129 nonempty source files. Bugbot's
+review of this new head remains pending.
+
+Edge.143 pins source `45468c0d156a9a19356022999a285d68174f0746`.
+Two downloads of the Dockerfile's direct codeload archive matched SHA-256
+`1a355e620556d202d13bd9589cc0831c655f71b1f3d0d162fa494af66a9d3900`.
+Two independent locked frontend builds produced identical four-file UI
+manifests, and two wheel builds matched SHA-256
+`b9293c03021847cd8025233069d8137f18d92461b363f67860c901b8f03847e6`.
+The 268 Python files are byte-identical to Edge.142; all 272 declared file
+hashes match the new wheel. The 10 package contract tests and documentation
+check pass. This does not yet establish exact-head CI or installed acceptance.
