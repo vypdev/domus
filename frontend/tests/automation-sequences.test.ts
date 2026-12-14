@@ -820,6 +820,50 @@ test('a new Advanced choice edits both paths and refuses an incomplete condition
   expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).steps[1].matching).toHaveLength(1);
 });
 
+test('adding a choice at the task limit keeps its matching path within the plan budget', async () => {
+  for (const taskCount of [31, 32]) {
+    const component = document.createElement('domus-automation-sequences');
+    const intents = vi.fn();
+    component.addEventListener('domus-automation-sequence-intent', intents);
+    const steps = Array.from({length: taskCount}, (_, index) =>
+      ({kind: 'task.create' as const, title: 'Task ' + index}));
+    const view: SequenceView = {drafts: empty, rule: {...rule, plan: {...plan, steps}},
+      run: null, history: null, preview: null, editRevision: 1, busy: false, pending: false,
+      readOnly: false, notice: null, operationId: null};
+    component.view = view;
+    document.body.append(component);
+    await component.updateComplete;
+    const root = component.shadowRoot!;
+    const control = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+      .find(button => button.state.label === label)!;
+    const press = async (label: string) => {
+      control(label).dispatchEvent(new CustomEvent('ha-press-request'));
+      await component.updateComplete;
+    };
+    await press('Advanced editor');
+    expect(control('Add conditional choice').disabled).toBe(false);
+    await press('Add conditional choice');
+    const matching = root.querySelector('#step-' + taskCount + '-matching-0');
+    expect(matching).not.toBeNull();
+    matching!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: '1'}}));
+    await component.updateComplete;
+    root.querySelector('#stock-product-choice-' + taskCount)!
+      .dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: 'soap'}}));
+    await component.updateComplete;
+    expect(control('Add task').disabled).toBe(true);
+    expect(control('Add task to this path').disabled).toBe(true);
+    await press('Preview');
+    const authored = intents.mock.lastCall?.[0].detail.plan as SequencePlan;
+    expect(authored.steps[taskCount]).toMatchObject({kind: 'condition.choose', matching: [
+      taskCount === 31 ? {kind: 'task.create', title: '1'} : {kind: 'wait', seconds: 1},
+    ]});
+    expect(authored.steps.reduce((total, step) => total + (step.kind === 'task.create' ? 1
+      : step.kind === 'condition.choose' ? step.matching.filter(effect => effect.kind === 'task.create').length : 0), 0))
+      .toBe(32);
+    component.remove();
+  }
+});
+
 test('run history names the chosen, skipped and pending paths in both languages', async () => {
   const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
     {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},

@@ -186,3 +186,15 @@ the local three-piece edit. Reopening the previously saved rule discarded the
 unsaved QA draft; its revision 2 and enabled revision 1 were unchanged. This
 proves the Edge.143 Shopping summary and retained-data Ingress checkpoint,
 not the authenticated standalone journey or full release acceptance.
+
+Bugbot's review of `6cf0893` found a valid task-cap gap: adding a choice to
+32 existing tasks seeded a 33rd matching-path task. The editor now counts
+tasks across both paths before selecting the initial effect. At 31 tasks it
+seeds the usual task; at 32 it seeds an editable wait, so authors can still
+add a conditional choice without submitting an oversized task plan. A browser
+regression previews both boundary cases and confirms that task-add controls
+remain unavailable at the cap. The 45 directed sequence cases and strict
+TypeScript checks pass; the full frontend suite passes 2,683 cases across 58
+files with 100% statements, branches, functions and lines globally and in
+all 129 nonempty source files. A new exact installed Edge candidate, CI and
+review remain required for this source change.

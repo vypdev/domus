@@ -201,6 +201,11 @@ function editNodes(edits: readonly Edit[], condition: DraftCondition): number {
       + step.matching.length + step.otherwise.length : 1), 0);
 }
 
+function editTaskCount(edits: readonly Edit[]): number {
+  return edits.flatMap(step => step.kind === 'condition.choose' ? [...step.matching, ...step.otherwise] : [step])
+    .filter(step => step.kind === 'task.create').length;
+}
+
 function conditionChildren(value: DraftCondition): readonly DraftCondition[] {
   if (value.kind === 'stock_below_minimum') return [];
   return value.kind === 'not' ? [value.child] : value.children;
@@ -321,7 +326,8 @@ export class DomusAutomationSequences extends LitElement {
   }
   private add(kind: Edit['kind']): void {
     const step: Edit = kind === 'condition.choose'
-      ? {kind, condition: EMPTY_CONDITION, matching: [newEffect('task.create')], otherwise: []}
+      ? {kind, condition: EMPTY_CONDITION,
+        matching: [newEffect(editTaskCount(this.edits) >= 32 ? 'wait' : 'task.create')], otherwise: []}
       : newEffect(kind);
     this.edits = [...this.edits, step];
     this.previewCurrent = false;
@@ -572,9 +578,7 @@ export class DomusAutomationSequences extends LitElement {
       <div class="actions">
         ${this.button('addBranchTask', () => {
           update([...steps, newEffect('task.create')]); this.focusControl('step-' + index + '-' + path + '-' + steps.length);
-        }, blocked || full
-          || this.edits.flatMap(step => step.kind === 'condition.choose' ? [...step.matching, ...step.otherwise] : [step])
-            .filter(step => step.kind === 'task.create').length >= 32)}
+        }, blocked || full || editTaskCount(this.edits) >= 32)}
         ${this.button('addBranchWait', () => {
           update([...steps, newEffect('wait')]); this.focusControl('step-' + index + '-' + path + '-' + steps.length);
         }, blocked || full)}
@@ -652,9 +656,8 @@ export class DomusAutomationSequences extends LitElement {
           index === 0, index === this.edits.length - 1);
       })}</ol>
       <div class="actions">
-        ${this.button('addTask', () => this.add('task.create'), blocked || full || this.edits.flatMap(step =>
-          step.kind === 'condition.choose' ? [...step.matching, ...step.otherwise] : [step])
-          .filter(step => step.kind === 'task.create').length >= 32, this.copy('addTask'), 'add-task')}
+        ${this.button('addTask', () => this.add('task.create'), blocked || full || editTaskCount(this.edits) >= 32,
+          this.copy('addTask'), 'add-task')}
         ${this.button('addWait', () => this.add('wait'), blocked || full)}
         ${this.button('addShopping', () => this.add('shopping.add-extra'), blocked || full)}
         ${this.editorMode === 'advanced' && !branching ? this.button('addChoice', () => this.add('condition.choose'),
