@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0-edge.142
+
+- Keep keyboard focus on the moved effect or grouped choice condition when reordering a sequence.
+- Distinguish an active or stopped wait from work that has not started in run history.
+
 ## 0.0.0-edge.141
 
 - Show the latest choice condition and both paths when reviewing a conflicting draft.

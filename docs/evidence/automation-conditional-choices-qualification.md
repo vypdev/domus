@@ -112,6 +112,15 @@ new index, labels the first unsettled wait according to its retained deadline
 and run state, and resolves the first rendered field of a grouped choice after
 moving it. Directed keyboard and history regressions pass; the full frontend
 suite now passes 2,681 tests with 100% statements, branches, functions and
-lines globally and in every nonempty source file. These three latest changes
-still require a new pinned candidate, exact-head CI/review and installed
-Ingress and standalone acceptance.
+lines globally and in every nonempty source file. The newly pinned candidate
+below still requires exact-head CI/review and installed Ingress and standalone
+acceptance.
+
+Edge.142 pins source `2bcb969b47b2d4c9c6dfe2dad4dec2275131cc5b`.
+Two downloads of the Dockerfile's direct codeload archive matched SHA-256
+`1d2ae83dec21ec2b56dbf4ebcf0c3799d2c9c8234cbbf07e17db4bf5e32f2380`.
+Two independent wheel builds matched SHA-256
+`097cad6f56d3ac426f197d246761b31c06d2c35e39107546c7c87141d57d706c`;
+its 268 Python files and four compiled UI files match the manifest exactly.
+The 11 packaging and wheel checks pass. This is package source evidence, not
+an installed-image, CI or standalone result.
