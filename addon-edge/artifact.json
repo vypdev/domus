@@ -270,15 +270,15 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "ec75760a1e68a600e336d50e0e3c0133f02a8d5ce187e73b4e8081cd7d75465e",
-  "sourceCommit": "ed07fa796b873a996c1ed831f754463dfd9d5b9c",
+  "sourceArchiveSHA256": "3736c9ae3844df20f2869b5cfc8c6e5d4489ead81bf66777e86f1e5458116c0a",
+  "sourceCommit": "002079dff75de76689c7093409cc755dbd6e16b7",
   "storageSchema": 44,
   "uiFiles": {
-    ".vite/manifest.json": "668abe95d06660196fe04df6a5b0e9093f499f73a63f7eed74f8d44e4bb08b52",
+    ".vite/manifest.json": "e46c00e5a1f2bf154ae719c0578dadfc675f1a2047aeaf789c5fbddd1387ba50",
     "assets/index-CjJnHZzV.css": "0f2c8c2e31576c0b64fe60373150f09390dafb896df6c07777b2a220ad430e48",
-    "assets/index-vTK7N-09.js": "b17000f6f592fbbe38c98b1ccc471e2e251071a10bb8e76e7d14a5c6a0f14d1e",
-    "index.html": "945c5fc48ea3a889e3e771e40b790cfed5df9afd7224126c74adc68183b318bc"
+    "assets/index-D36NgqnP.js": "6aa026402b95acea0e08f29831196d3157851f008b931aed14114d213751e7a4",
+    "index.html": "39f4cdfedde3f642f392915bed8201232e82696bc137bacc2cafaebb03674461"
   },
-  "version": "0.0.0-edge.147",
-  "wheelSHA256": "4d931ece2d9550d3d18ddf7b729269c9d09889b28dbc54bcaf5f1a31c2e2e548"
+  "version": "0.0.0-edge.148",
+  "wheelSHA256": "2c0b9f8fed507aa6ced5e1431be6a3a6448fb1eb6704294be64ce2df775bb949"
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.148
+
+- Show a translated empty prompt in the automation sequence selectors in English and Spanish.
+
 ## 0.0.0-edge.147
 
 - Restore keyboard focus after removing or moving an effect inside a conditional choice, including while Shopping choices load.

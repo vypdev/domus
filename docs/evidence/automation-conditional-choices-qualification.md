@@ -340,3 +340,13 @@ cases and 2,687 frontend tests pass; statements, branches, functions and
 lines remain at 100% globally and in all 129 nonempty source files. Strict
 TypeScript checks pass. This correction still needs a newly pinned Edge
 candidate, exact-head CI and review, and authenticated standalone acceptance.
+
+Edge.148 pins source `002079dff75de76689c7093409cc755dbd6e16b7` for
+the localized selector correction. Two direct codeload archives matched
+SHA-256 `3736c9ae3844df20f2869b5cfc8c6e5d4489ead81bf66777e86f1e5458116c0a`.
+Two locked frontend builds produced the same four UI files, and two wheel
+builds matched SHA-256
+`2c0b9f8fed507aa6ced5e1431be6a3a6448fb1eb6704294be64ce2df775bb949`.
+All 268 Python files remain byte-identical to Edge.147; the manifest pins
+the exact 272 wheel files and keeps storage schema 44. Worktree package
+checks, exact-head CI/review and installed acceptance remain pending.
