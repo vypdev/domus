@@ -69,7 +69,7 @@ When an admitted run reaches the choice, evaluate existing authoritative conditi
 | Matching path | Unconfigured | Require one or more existing step types before saving a plan with a choice. |
 | Alternate path | Empty | An empty alternate simply continues at the next top-level step. |
 
-Count every authored action, wait and condition node, including an alternate that may never run. Preserve the current maximum of 64 semantic nodes, condition depth eight, task-creation limit 32 and 2,592,000-second wait ceiling. Each canonical plan, HTTP command body and browser original-request journal payload must independently fit within 65,536 UTF-8 bytes, counting both alternatives and the common continuation without truncation. Preserve the existing pending admission limits of 100 per rule and 1,000 per household. Continue rejecting unknown versions, unknown actions and unsupported fields before writes.
+Count every authored action, wait and condition node, including an alternate that may never run. Preserve the current maximum of 64 semantic nodes, condition depth eight, task-creation limit 32 and 2,592,000-second wait ceiling. Keep bounded payload and queue behavior. Continue rejecting unknown versions, unknown actions and unsupported fields before writes.
 
 ## 8. Clean Architecture design
 

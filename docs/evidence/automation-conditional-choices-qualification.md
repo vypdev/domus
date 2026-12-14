@@ -6,6 +6,14 @@ Source assertions below are implementation evidence. Candidate, CI, review and
 merge gates remain open until their exact commits and installed observations
 are recorded.
 
+The maintainer's [accepted bound decision](https://github.com/vypdev/domus/issues/210#issuecomment-7683262668)
+sets independent 65,536-byte UTF-8 limits for the canonical plan, HTTP command
+body and browser original-request journal payload. The complete plan counts
+both alternatives and the shared continuation; an oversized preview, save or
+replay fails before writing. Pending admissions retain the existing limits of
+100 per rule and 1,000 per household. This qualification records the decision
+without changing the Action's verified SDD publication bytes.
+
 | Case | Current source evidence | Remaining gate |
 | --- | --- | --- |
 | C21001–C21002 | [Browser component and controller cases](../../frontend/tests/automation-sequences.test.ts) exercise Simple by default, non-destructive Advanced switching, unsaved branch edits, preview and both locales. The [compiled browser journey](../../frontend/tests/e2e/automation-sequences.spec.ts) switches between both views after saving and retains the branch inputs. | Exact installed Edge journey; conflict after a branching edit. |
