@@ -79,3 +79,11 @@ regressions cover all three, including a version-3 receipt on a version-5 plan
 and English/Spanish conflict text. All 2,680 frontend cases pass again with
 100% across 129 nonempty source files. A newly pinned candidate, its exact
 CI/review and installed standalone journey still have to qualify these changes.
+
+The first Edge.141 amd64 image attempt rejected its source archive before
+compilation. The pin had been calculated from GitHub's API tarball endpoint,
+whose gzip bytes differ from the Dockerfile's direct `codeload.github.com`
+archive for the same commit. Two direct downloads through `gh api` matched the
+correct codeload SHA-256 `f6232dc781caf436a1d1c04eb6038d91f517aeaa504cfcb606c6929eb263e9a3`.
+The artifact and Dockerfile now use that exact digest; the failed attempt is
+retained as negative evidence and cannot count as an image pass.
