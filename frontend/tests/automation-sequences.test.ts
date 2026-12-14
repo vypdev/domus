@@ -967,6 +967,42 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
   expect(root.querySelector('#step-0')).not.toBeNull();
 });
 
+test('moving or removing a choice clears its previous preview', async () => {
+  const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'wait', seconds: 1}], otherwise: []},
+    {kind: 'task.create', title: 'After choice'},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: {...rule, plan: choicePlan}, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const press = async (label: string) => {
+    Array.from(root.querySelectorAll('vyp-ha-button')).find(button => button.state.label === label)!
+      .dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  await press('Open Advanced editor');
+  await press('Preview');
+  component.view = {...initial, preview: {matched: true, choiceMatched: true}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Possible paths in this plan');
+  await press('Move down');
+  expect(root.textContent).not.toContain('Possible paths in this plan');
+  expect(root.textContent).not.toContain('The condition is met now.');
+  await press('Preview');
+  component.view = {...initial, preview: {matched: true, choiceMatched: true}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Possible paths in this plan');
+  await press('Remove');
+  expect(root.querySelector('#stock-product-choice-1')).toBeNull();
+  expect(root.textContent).not.toContain('Possible paths in this plan');
+  expect(root.textContent).not.toContain('The condition is met now.');
+});
+
 test('Simple choice summary shows unsaved Shopping product, unit and destination in both languages', async () => {
   const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
     {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'flour'},

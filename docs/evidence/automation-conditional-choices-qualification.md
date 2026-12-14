@@ -223,3 +223,14 @@ Reopening the earlier saved choice rule discarded this local QA draft and
 still showed saved revision 2 and enabled revision 1. This establishes the
 installed Ingress task-cap and retained-data checkpoint; authenticated
 standalone, exact-head CI and review remain separate gates.
+
+Bugbot's review of `ed203b0` reported a valid stale-preview case: removing
+the top-level choice left its previous choice verdict and possible-path
+heading visible. Moving any top-level step could likewise leave an outdated
+preview. The editor now invalidates its current preview whenever a top-level
+step is moved or removed. A browser regression previews a choice, moves it,
+previews again and removes it; both edits remove the old preview. All 46
+directed sequence cases and 2,684 frontend tests pass with 100% statements,
+branches, functions and lines globally and in all 129 nonempty source files.
+The corrected source requires a newly pinned candidate and exact installed,
+CI and review qualification.

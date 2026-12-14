@@ -317,7 +317,7 @@ export class DomusAutomationSequences extends LitElement {
     const rows = [...this.edits];
     const [current] = rows.splice(index, 1);
     if (position !== null) rows.splice(position, 0, current);
-    this.edits = rows; this.requestUpdate();
+    this.edits = rows; this.previewCurrent = false; this.requestUpdate();
     const target = rows[Math.min(position ?? index, rows.length - 1)];
     const targetIndex = Math.min(position ?? index, rows.length - 1);
     this.focusControl(rows.length ? target.kind === 'condition.choose'
