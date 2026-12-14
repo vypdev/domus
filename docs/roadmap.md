@@ -112,8 +112,12 @@ distinguishes completed source checks from the remaining installed and merge gat
   [approval of a selected task](../specs/automation-task-approval-sequences.md).
   A [Shopping step](evidence/automation-task-sequences-qualification.md#shopping-requests-from-sequences)
   can add a tracked Pantry product to a named list.
-  Broader event triggers, the advanced editor and additional Domus-owned HA
-  entities and services remain open.
+  The [conditional choice increment](evidence/automation-conditional-choices-qualification.md)
+  adds a Simple summary and an optional Advanced editor for one choice, with a
+  durable decision, separate paths and a common continuation. Its source,
+  installed and delivery gates are tracked in that qualification record.
+  Broader event triggers, effects, bounded repetition, parallelism and
+  additional Domus-owned HA entities and services remain open.
   The existing gateway is already integrated.
 - M5 includes the [assigned and unclaimed task summaries on Overview](evidence/overview-task-qualification.md)
   and the [due today and overdue summaries](evidence/overview-deadlines-qualification.md).

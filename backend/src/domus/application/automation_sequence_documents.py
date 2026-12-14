@@ -129,6 +129,7 @@ def _result(data: JsonObject) -> SequenceStepResult:
 def sequence_run_document(value: AutomationSequenceRun) -> JsonDocument:
     progress = value.progress
     approval = value.approval
+    branching = progress.plan.choice_position is not None
     approval_fields: JsonObject = {}
     if approval is not None:
         approval_fields["approval"] = {
@@ -139,7 +140,7 @@ def sequence_run_document(value: AutomationSequenceRun) -> JsonDocument:
     results: list[JsonValue] = [_result_value(result) for result in value.results]
     return JsonDocument.from_value(
         {
-            "version": 1,
+            "version": 2 if branching else 1,
             "binding": binding_value(value.binding),
             "run_id": value.run_id,
             "admitted_at": value.admitted_at,
@@ -150,6 +151,7 @@ def sequence_run_document(value: AutomationSequenceRun) -> JsonDocument:
             "plan": progress.plan.document().encoded,
             "index": progress.index,
             "condition_matched": progress.condition_matched,
+            **({"choice_matched": progress.choice_matched} if branching else {}),
             "wait_until_ms": progress.wait_until_ms,
             "halt_reason": progress.halt_reason.value if progress.halt_reason is not None else None,
             "status": progress.status.value,
@@ -163,6 +165,9 @@ def sequence_run_document(value: AutomationSequenceRun) -> JsonDocument:
 def read_sequence_run(encoded: str) -> AutomationSequenceRun:
     try:
         data = JsonDocument(encoded).decode()
+        version = data["version"]
+        if type(version) is not int or version not in (1, 2):
+            raise InvalidInput("invalid_automation_sequence_run")
         halt = data["halt_reason"]
         approval = cast(JsonObject | None, data.get("approval"))
         value = AutomationSequenceRun(
@@ -175,6 +180,7 @@ def read_sequence_run(encoded: str) -> AutomationSequenceRun:
                 cast(bool | None, data["condition_matched"]),
                 cast(int | None, data["wait_until_ms"]),
                 None if halt is None else SequenceHalt(cast(str, halt)),
+                cast(bool | None, data["choice_matched"]) if version == 2 else None,
             ),
             cast(str | None, data["admitted_by"]),
             cast(str | None, data["admission_actor"]),

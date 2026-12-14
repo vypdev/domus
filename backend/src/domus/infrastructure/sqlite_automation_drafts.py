@@ -6,6 +6,7 @@ from typing import cast
 
 from domus.domain.automation import (
     APPROVAL_SEQUENCE_RULE_VERSION,
+    CHOICE_SEQUENCE_RULE_VERSION,
     SEQUENCE_AUTOMATION_RULE_VERSION,
     SHOPPING_SEQUENCE_RULE_VERSION,
     AutomationDraft,
@@ -28,7 +29,7 @@ _SEQUENCE_VERSION = (
     "CASE WHEN json_valid(definition) THEN "
     f"coalesce(json_extract(definition,'$.version'),0) IN "
     f"({SEQUENCE_AUTOMATION_RULE_VERSION},{APPROVAL_SEQUENCE_RULE_VERSION},"
-    f"{SHOPPING_SEQUENCE_RULE_VERSION}) "
+    f"{SHOPPING_SEQUENCE_RULE_VERSION},{CHOICE_SEQUENCE_RULE_VERSION}) "
     "ELSE 0 END"
 )
 

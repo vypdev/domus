@@ -4,7 +4,8 @@ import json
 from dataclasses import replace
 
 from test_automation_drafts import read
-from test_automation_preview import CONTEXT, USER
+from test_automation_preview import CONTEXT, USER, snapshot
+from test_inventory_catalog_http import post as inventory_post
 from test_inventory_catalog_http import register
 from test_shared_shopping import sources, view
 from test_shopping_http import command
@@ -14,6 +15,109 @@ from test_task_runtime import api as api
 from domus.domain.identity import Member, MemberStatus, Permission, PermissionRule, Role
 
 BASE = "/api/v1/automation/sequences"
+
+
+def test_conditional_choice_http_preview_save_and_trace_both_paths(api):
+    api.user(USER, True)
+    product = register(api, "soap", "Soap", "piece")
+    minimum = inventory_post(
+        api,
+        "minimum",
+        "configure-replenishment",
+        product_id=product,
+        minimum="2",
+        target="4",
+        expected_revision="0",
+    )
+    assert minimum.status_code == 200, minimum.text
+    choice = {
+        "kind": "condition.choose",
+        "condition": {"kind": "stock_below_minimum", "product_id": product},
+        "matching": [{"kind": "task.create", "title": "Buy soap"}],
+        "otherwise": [{"kind": "task.create", "title": "Check soap"}],
+    }
+    plan = {
+        "version": 6,
+        "trigger": {"kind": "manual"},
+        "condition": None,
+        "steps": [choice, {"kind": "task.create", "title": "Store soap"}],
+    }
+
+    def post(path, key, payload):
+        return api.client.post(path, json=payload, headers=api.headers(key) | CONTEXT)
+
+    before = snapshot(api)
+    preview = post(BASE + "/preview", "preview", plan)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["choice_matched"] is True
+    assert preview.json()["matched"] is True
+    assert snapshot(api) == before
+    for bad in (
+        plan | {"version": 5},
+        plan | {"steps": [choice | {"matching": []}]},
+        plan | {"steps": [choice | {"matching": [choice]}]},
+        plan | {"steps": [choice | {"script": "run()"}]},
+    ):
+        assert post(BASE + "/preview", "bad-preview", bad).status_code == 422
+
+    saved = post(BASE, "save", plan | {"rule_id": None, "expected_revision": "0"})
+    assert saved.status_code == 200, saved.text
+    rule_id = saved.json()["result"]["rule_id"]
+    route = BASE + "/" + rule_id
+    draft = read(api, route).json()["draft"]
+    assert draft["steps"] == 3 and json.loads(draft["plan"]) == plan
+    assert (
+        post(
+            route + "/commands/enable",
+            "enable",
+            {"revision": "1", "expected_control_revision": "0"},
+        ).status_code
+        == 200
+    )
+
+    def run(key, chosen):
+        admitted = post(
+            route + "/commands/admit", key, {"revision": "1", "expected_control_revision": "1"}
+        )
+        assert admitted.status_code == 200, admitted.text
+        run_id = admitted.json()["result"]["run_id"]
+        for _ in range(5):
+            api.runtime.automation_worker._tick(lambda: True)
+        detail = read(api, BASE + "/runs/" + run_id).json()
+        assert detail["status"] == "completed", detail
+        assert detail["choice_matched"] is chosen
+        assert detail["chosen_path"] == ("matching" if chosen else "otherwise")
+        assert detail["skipped_steps"] == 1
+        assert [item["index"] for item in detail["results"]] == ([1, 3] if chosen else [2, 3])
+        assert len(detail["available_tasks"]) == 2
+        assert read(api, route + "/runs").json()["runs"][0]["chosen_path"] in (
+            "matching",
+            "otherwise",
+        )
+        return run_id
+
+    first_id = run("first", True)
+    intake = inventory_post(api, "intake", "intake", product_id=product, quantity="4")
+    assert intake.status_code == 200, intake.text
+    assert post(BASE + "/preview", "preview-after", plan).json()["choice_matched"] is False
+    run("second", False)
+    api.user("b" * 32, False)
+    assert read(api, BASE + "/runs/" + first_id).status_code == 403
+    assert read(api, route + "/runs").status_code == 403
+    api.user(USER, True)
+    with api.store.write() as unit:
+        member = unit.members.by_user("home", USER)
+        unit.members.save(
+            replace(
+                member,
+                revision=member.revision + 1,
+                exceptions=(PermissionRule(Permission.TASKS_READ, False),),
+            ),
+            member.revision,
+        )
+    restricted = read(api, BASE + "/runs/" + first_id).json()
+    assert restricted["available_tasks"] == []
+    assert all(item["task_occurrence_id"] is None for item in restricted["results"])
 
 
 def test_shopping_sequence_uses_the_named_list_and_keeps_each_origin(api):

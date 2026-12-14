@@ -896,27 +896,6 @@
         "title": "AutomatedExtraAttribution",
         "type": "object"
       },
-      "AutomationConditionResult": {
-        "properties": {
-          "conditions": {
-            "items": {
-              "$ref": "#/components/schemas/ConditionDecision"
-            },
-            "title": "Conditions",
-            "type": "array"
-          },
-          "matched": {
-            "title": "Matched",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "matched",
-          "conditions"
-        ],
-        "title": "AutomationConditionResult",
-        "type": "object"
-      },
       "AutomationControlDetail": {
         "additionalProperties": false,
         "properties": {
@@ -9515,6 +9494,44 @@
         "title": "ScheduledTaskTextBody",
         "type": "object"
       },
+      "SequenceChoiceBody": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/ConditionBody-Input"
+          },
+          "kind": {
+            "const": "condition.choose",
+            "title": "Kind",
+            "type": "string"
+          },
+          "matching": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceEffectBody"
+            },
+            "maxItems": 63,
+            "minItems": 1,
+            "title": "Matching",
+            "type": "array"
+          },
+          "otherwise": {
+            "items": {
+              "$ref": "#/components/schemas/SequenceEffectBody"
+            },
+            "maxItems": 63,
+            "title": "Otherwise",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "condition",
+          "matching",
+          "otherwise"
+        ],
+        "title": "SequenceChoiceBody",
+        "type": "object"
+      },
       "SequenceControlBody": {
         "additionalProperties": false,
         "properties": {
@@ -9696,6 +9713,27 @@
         "title": "SequenceDraftSummary",
         "type": "object"
       },
+      "SequenceEffectBody": {
+        "discriminator": {
+          "mapping": {
+            "shopping.add-extra": "#/components/schemas/SequenceShoppingBody",
+            "task.create": "#/components/schemas/CreateTaskProposalBody",
+            "wait": "#/components/schemas/SequenceWaitBody"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CreateTaskProposalBody"
+          },
+          {
+            "$ref": "#/components/schemas/SequenceWaitBody"
+          },
+          {
+            "$ref": "#/components/schemas/SequenceShoppingBody"
+          }
+        ]
+      },
       "SequencePlanBody": {
         "additionalProperties": false,
         "properties": {
@@ -9744,7 +9782,8 @@
             "enum": [
               3,
               4,
-              5
+              5,
+              6
             ],
             "title": "Version",
             "type": "integer"
@@ -9757,6 +9796,53 @@
           "steps"
         ],
         "title": "SequencePlanBody",
+        "type": "object"
+      },
+      "SequencePreviewDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "choice_conditions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ConditionDecision"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Conditions"
+          },
+          "choice_matched": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Matched"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionDecision"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "matched",
+          "conditions"
+        ],
+        "title": "SequencePreviewDetail",
         "type": "object"
       },
       "SequenceRunBody": {
@@ -9798,6 +9884,32 @@
             },
             "title": "Available Tasks",
             "type": "array"
+          },
+          "choice_matched": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice Matched"
+          },
+          "chosen_path": {
+            "anyOf": [
+              {
+                "enum": [
+                  "matching",
+                  "otherwise"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen Path"
           },
           "condition_matched": {
             "anyOf": [
@@ -9851,6 +9963,11 @@
           },
           "settled_steps": {
             "title": "Settled Steps",
+            "type": "integer"
+          },
+          "skipped_steps": {
+            "default": 0,
+            "title": "Skipped Steps",
             "type": "integer"
           },
           "source_task_id": {
@@ -9951,6 +10068,21 @@
             ],
             "title": "Approval Reopened"
           },
+          "chosen_path": {
+            "anyOf": [
+              {
+                "enum": [
+                  "matching",
+                  "otherwise"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen Path"
+          },
           "revision": {
             "$ref": "#/components/schemas/RevisionText"
           },
@@ -9969,6 +10101,11 @@
           },
           "settled_steps": {
             "title": "Settled Steps",
+            "type": "integer"
+          },
+          "skipped_steps": {
+            "default": 0,
+            "title": "Skipped Steps",
             "type": "integer"
           },
           "status": {
@@ -10067,7 +10204,8 @@
             "enum": [
               3,
               4,
-              5
+              5,
+              6
             ],
             "title": "Version",
             "type": "integer"
@@ -10200,6 +10338,7 @@
       "SequenceStepBody": {
         "discriminator": {
           "mapping": {
+            "condition.choose": "#/components/schemas/SequenceChoiceBody",
             "shopping.add-extra": "#/components/schemas/SequenceShoppingBody",
             "task.create": "#/components/schemas/CreateTaskProposalBody",
             "wait": "#/components/schemas/SequenceWaitBody"
@@ -10215,6 +10354,9 @@
           },
           {
             "$ref": "#/components/schemas/SequenceShoppingBody"
+          },
+          {
+            "$ref": "#/components/schemas/SequenceChoiceBody"
           }
         ]
       },
@@ -18460,7 +18602,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AutomationConditionResult"
+                  "$ref": "#/components/schemas/SequencePreviewDetail"
                 }
               }
             },

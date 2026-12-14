@@ -422,7 +422,7 @@ def verify_automation_sequences(
             if terminal is None or replace(terminal, revision=run.revision) != run:
                 raise StorageFailure("invalid_automation_sequence_terminal_proof")
         for result in run.results:
-            step = run.progress.plan.steps[result.index]
+            step = run.progress.plan.step_at(result.index)
             if isinstance(step, ShoppingStep):
                 if not allow_shopping:
                     raise StorageFailure("invalid_automation_sequence_shopping_proof")

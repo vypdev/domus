@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import cast
 
-from domus.application.automation_preview import evaluate_sequence
+from domus.application.automation_preview import evaluate_sequence, evaluate_sequence_choice
 from domus.application.automation_queue_limits import automation_queue_full
 from domus.application.automation_scheduled_execution import ScheduledAutomationStep
 from domus.application.automation_scheduled_planning import DailyAutomationPlanner
@@ -20,6 +20,7 @@ from domus.application.task_events import lifecycle_page
 from domus.application.task_requests import CreateTask
 from domus.domain.automation import (
     SHOPPING_REQUEST_ACTION,
+    ChoiceStep,
     DailyTrigger,
     ShoppingStep,
     TaskApprovalTrigger,
@@ -380,6 +381,12 @@ class SequenceExecution:
             return run.advance(progress.record_condition(evaluated.matched)), None
         step = progress.step
         now = self.clock.now()
+        if isinstance(step, ChoiceStep):
+            try:
+                evaluated = evaluate_sequence_choice(unit, home, step.condition)
+            except NotFound:
+                return run.advance(progress.halt(SequenceHalt.DENIED)), None
+            return run.advance(progress.record_choice(evaluated.matched)), None
         if isinstance(step, WaitStep):
             deadline = progress.wait_until_ms
             if deadline is None:

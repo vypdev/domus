@@ -13,6 +13,7 @@ from domus.domain.automation import (
     AutomationRule,
     AutomationSequence,
     AutomationSimulation,
+    Condition,
     DailyTrigger,
     evaluate_conditions,
     simulate,
@@ -91,6 +92,12 @@ def evaluate_sequence(
     unit: UnitOfWork, home: str, plan: AutomationSequence
 ) -> AutomationConditionResult:
     return evaluate_conditions(plan.condition, _stock_condition(unit, home))
+
+
+def evaluate_sequence_choice(
+    unit: UnitOfWork, home: str, condition: Condition
+) -> AutomationConditionResult:
+    return evaluate_conditions(condition, _stock_condition(unit, home))
 
 
 @dataclass(frozen=True, slots=True)
