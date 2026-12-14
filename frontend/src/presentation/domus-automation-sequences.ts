@@ -375,11 +375,16 @@ export class DomusAutomationSequences extends LitElement {
     if (step.kind === 'condition.choose') return this.copy('matching') + ' / ' + this.copy('otherwise');
     if (step.kind === 'task.create') return step.title;
     if (step.kind === 'wait') return this.copy('duration') + ' · ' + step.seconds;
-    const product = this.view?.shoppingProducts?.items.find(item => item.id === step.product_id)?.name ?? step.product_id;
-    const list = this.view?.shoppingLists?.items.find(item => item.id === step.list_id)?.label ?? step.list_id;
-    const quantity = this.language === 'es' ? step.quantity.replace('.', ',') : step.quantity;
-    const unit = inventoryMessage(inventoryUnitMessage(step.base_unit, step.quantity), this.language);
-    return [this.copy('shoppingRequest'), product, quantity + ' ' + unit, list].join(' · ');
+    return this.shoppingSummary(step.product_id, step.list_id, step.base_unit, step.quantity);
+  }
+  private shoppingSummary(productId: string, listId: string, baseUnit: BaseUnit | null, quantity: string): string {
+    const product = this.view?.shoppingProducts?.items.find(item => item.id === productId)?.name
+      ?? (productId || this.copy('shoppingProduct'));
+    const list = this.view?.shoppingLists?.items.find(item => item.id === listId)?.label
+      ?? (listId || this.copy('shoppingList'));
+    const displayQuantity = this.language === 'es' ? quantity.replace('.', ',') : quantity;
+    const unit = baseUnit === null ? '' : ' ' + inventoryMessage(inventoryUnitMessage(baseUnit, quantity), this.language);
+    return [this.copy('shoppingRequest'), product, (displayQuantity || this.copy('shoppingQuantity')) + unit, list].join(' · ');
   }
   private effectPlan(step: EffectEdit): SequenceEffect {
     if (step.kind === 'task.create') return {kind: step.kind, title: taskText(step.value, 160, true)};
@@ -525,7 +530,8 @@ export class DomusAutomationSequences extends LitElement {
 
   private editSummary(step: Edit): string {
     if (step.kind === 'condition.choose') return this.copy('matching') + ' / ' + this.copy('otherwise');
-    if (step.kind === 'shopping.add-extra') return this.copy('shoppingRequest') + ' · ' + step.quantity;
+    if (step.kind === 'shopping.add-extra')
+      return this.shoppingSummary(step.productId, step.listId, step.unit, step.quantity);
     return step.kind === 'wait' ? this.copy('duration') + ' · ' + step.value : step.value;
   }
 

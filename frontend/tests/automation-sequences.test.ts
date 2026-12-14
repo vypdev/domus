@@ -875,7 +875,7 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
   document.body.append(component);
   await component.updateComplete;
   const root = component.shadowRoot!;
-  expect(root.textContent).toContain('Shopping request · 500.5');
+  expect(root.textContent).toContain('Shopping request · flour · 500.5 grams · baking');
   const press = (label: string, index = 0) => Array.from(root.querySelectorAll('vyp-ha-button'))
     .filter(element => element.state.label === label)[index].dispatchEvent(new CustomEvent('ha-press-request'));
   press('Open Advanced editor');
@@ -921,6 +921,53 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
   press('Add task');
   await component.updateComplete;
   expect(root.querySelector('#step-0')).not.toBeNull();
+});
+
+test('Simple choice summary shows unsaved Shopping product, unit and destination in both languages', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'flour'},
+      matching: [shoppingStep], otherwise: [{kind: 'wait', seconds: 0}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  component.view = {drafts: empty, rule: {...rule, plan: branchPlan}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null,
+    shoppingProducts: {items: [{id: 'flour', name: 'Flour', unit: 'gram'},
+      {id: 'tea', name: 'Tea', unit: 'piece'}], next: null},
+    shoppingLists: {items: [{id: 'baking', label: 'Baking'}, {id: 'weekly', label: 'Weekly'}], next: null}};
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const summary = () => root.querySelector('.editor')!.textContent!;
+  const press = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(element => element.state.label === label)!.dispatchEvent(new CustomEvent('ha-press-request'));
+  expect(summary()).toContain('Shopping request · Flour · 500.5 grams · Baking');
+  press('Open Advanced editor');
+  await component.updateComplete;
+  root.querySelector('#step-0-matching-0')!.dispatchEvent(new CustomEvent('ha-select-request',
+    {detail: {value: 'tea'}}));
+  await component.updateComplete;
+  root.querySelector('#shopping-list-0-matching-0')!.dispatchEvent(new CustomEvent('ha-select-request',
+    {detail: {value: 'weekly'}}));
+  await component.updateComplete;
+  root.querySelector('#quantity-0-matching-0')!.dispatchEvent(new CustomEvent('ha-value-request',
+    {detail: {value: '3'}}));
+  await component.updateComplete;
+  press('Simple editor');
+  await component.updateComplete;
+  expect(summary()).toContain('Shopping request · Tea · 3 pieces · Weekly');
+  expect(summary()).not.toContain('Shopping request · Flour');
+  component.language = 'es';
+  await component.updateComplete;
+  expect(summary()).toContain('Solicitud de compra · Tea · 3 unidades · Weekly');
+  component.language = 'en';
+  await component.updateComplete;
+  press('Open Advanced editor');
+  await component.updateComplete;
+  press('Add Shopping request to this path');
+  await component.updateComplete;
+  press('Simple editor');
+  await component.updateComplete;
+  expect(summary()).toContain('Shopping request · Pantry product · Quantity to request · Destination shopping list');
 });
 
 test('moving a grouped or negated choice restores focus to its rendered condition', async () => {
