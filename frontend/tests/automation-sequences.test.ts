@@ -1082,6 +1082,31 @@ test('moving or removing a choice clears its previous preview', async () => {
   expect(root.textContent).not.toContain('The condition is met now.');
 });
 
+test('sequence selectors localize their empty prompt in both languages', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'flour'},
+      matching: [shoppingStep], otherwise: [{kind: 'wait', seconds: 0}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  component.language = 'es';
+  component.view = {drafts: empty, rule: {...rule, plan: branchPlan}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(element => element.state.label === 'Abrir editor avanzado')!;
+  button.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const prompts = () => Array.from(root.querySelectorAll('vyp-ha-select'))
+    .map(element => element.state.placeholder);
+  expect(prompts()).toHaveLength(5);
+  expect(prompts()).toEqual(Array(5).fill('Elige una opción'));
+  component.language = 'en';
+  await component.updateComplete;
+  expect(prompts()).toEqual(Array(5).fill('Select an option'));
+});
+
 test('Simple choice summary shows unsaved Shopping product, unit and destination in both languages', async () => {
   const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
     {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'flour'},

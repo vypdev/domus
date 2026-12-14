@@ -46,6 +46,7 @@ const COPY = {
     approvalHelp: 'A new approval for the selected task starts the enabled sequence.',
     approvalSkipped: 'Skipped because the task was reopened before the sequence started.',
     sourceLink: 'Open the approved task',
+    chooseOption: 'Select an option',
     condition: 'Condition', product: 'Product ID for stock below minimum', all: 'All conditions',
     any: 'Any condition', not: 'Negated condition', save: 'Save draft', preview: 'Preview',
     wrapCondition: 'Group or negate this condition', addCondition: 'Add stock condition',
@@ -117,6 +118,7 @@ const COPY = {
     approvalHelp: 'Una nueva aprobación de la tarea seleccionada inicia la secuencia activa.',
     approvalSkipped: 'La tarea se reabrió antes de iniciar la secuencia y se omitió la aprobación.',
     sourceLink: 'Abrir la tarea aprobada',
+    chooseOption: 'Elige una opción',
     condition: 'Condición', product: 'ID del producto con existencias bajo el mínimo', all: 'Todas las condiciones',
     any: 'Alguna condición', not: 'Negación de la condición', save: 'Guardar borrador', preview: 'Previsualizar',
     wrapCondition: 'Agrupar o negar esta condición', addCondition: 'Añadir condición de existencias',
@@ -358,13 +360,13 @@ export class DomusAutomationSequences extends LitElement {
     };
     const unit = step.unit === null ? '' : ' · ' + inventoryMessage(step.unit, this.language);
     return html`<vyp-ha-select id=${id} .value=${step.productId || null}
-      .state=${selectState({label: this.copy('shoppingProduct'), options: productOptions, clearable: false})}
+      .state=${selectState({placeholder: this.copy('chooseOption'), label: this.copy('shoppingProduct'), options: productOptions, clearable: false})}
       ?disabled=${blocked || productOptions.length === 0} @ha-select-request=${(event: SelectValueEvent) => {
         const product = products.find(item => item.id === event.detail.value);
         if (product) change({productId: product.id, unit: product.unit});
       }}></vyp-ha-select>
       <vyp-ha-select id=${'shopping-list-' + suffix} .value=${step.listId || null}
-        .state=${selectState({label: this.copy('shoppingList'), options: listOptions, clearable: false})}
+        .state=${selectState({placeholder: this.copy('chooseOption'), label: this.copy('shoppingList'), options: listOptions, clearable: false})}
         ?disabled=${blocked || listOptions.length === 0} @ha-select-request=${(event: SelectValueEvent) => {
           const list = lists.find(item => item.id === event.detail.value);
           if (list) change({listId: list.id});
@@ -488,7 +490,7 @@ export class DomusAutomationSequences extends LitElement {
         </fieldset>`}
       <div class="actions">
         <vyp-ha-select id=${wrapId} .value=${null} .state=${selectState({
-          label: this.copy('wrapCondition'), clearable: false, options: [
+          placeholder: this.copy('chooseOption'), label: this.copy('wrapCondition'), clearable: false, options: [
             {value: 'all', label: this.copy('all')}, {value: 'any', label: this.copy('any')},
             {value: 'not', label: this.copy('not')},
           ],
@@ -641,7 +643,7 @@ export class DomusAutomationSequences extends LitElement {
         ${this.button('simpleEditor', () => {this.editorMode = 'simple'; this.requestUpdate();}, this.editorMode === 'simple')}
         ${this.button('advancedEditor', () => {this.editorMode = 'advanced'; this.requestUpdate();}, this.editorMode === 'advanced')}
       </div>
-      <vyp-ha-select .value=${this.trigger} .state=${selectState({label: this.copy('trigger'), clearable: false, options: [
+      <vyp-ha-select .value=${this.trigger} .state=${selectState({placeholder: this.copy('chooseOption'), label: this.copy('trigger'), clearable: false, options: [
         {value: 'manual', label: this.copy('manual')}, {value: 'daily', label: this.copy('daily')},
         {value: 'task.approved', label: this.copy('approval')},
       ]})} ?disabled=${blocked} @ha-select-request=${(event: SelectValueEvent) => {
@@ -694,7 +696,7 @@ export class DomusAutomationSequences extends LitElement {
     }
     return html`<p>${this.copy('approvalHelp')}</p>
       ${options.length ? html`<vyp-ha-select .value=${this.definitionId || null}
-        .state=${selectState({label: this.copy('source'), clearable: false, options})} ?disabled=${blocked}
+        .state=${selectState({placeholder: this.copy('chooseOption'), label: this.copy('source'), clearable: false, options})} ?disabled=${blocked}
         @ha-select-request=${(event: SelectValueEvent) => {
           if (typeof event.detail.value !== 'string' || !options.some(task => task.value === event.detail.value)) return;
           this.definitionId = event.detail.value;

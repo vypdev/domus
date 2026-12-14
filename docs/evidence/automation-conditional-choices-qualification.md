@@ -319,3 +319,24 @@ All 268 Python files remain byte-identical to Edge.146. The candidate
 manifest pins the exact 272 wheel files and keeps storage schema 44.
 Exact-head package checks, installed Edge and standalone acceptance, CI and
 review remain required before merging.
+
+Home Assistant upgraded the isolated App `b116b389_domus_edge` from Edge.146
+to `0.0.0-edge.147` after a partial cold backup containing only that App. It
+reported the new version running. Ingress retained the synthetic
+`Domus QA 210 Edge139` household, its Pantry product, the choice rule's saved
+revision 2 and enabled revision 1, and four earlier completed runs. Pressing
+Enter on Remove for the sole matching-path task moved focus to Add wait.
+Reopening the saved rule discarded that unsaved change and restored both
+paths. The same focus behavior passed at 390 × 844 in Spanish; the Add wait
+control remained visible and legible. No draft save, run or household write
+was submitted.
+
+That Spanish mobile check also exposed the English `Select an option` default
+in the empty condition-wrapper selector. The Domus adapter now supplies a
+localized prompt to every selector in this sequence editor, leaving the
+shared `@vypdev/ha-ui` package unchanged. A Chromium regression verifies all
+five visible select states in Spanish and English. All 49 directed sequence
+cases and 2,687 frontend tests pass; statements, branches, functions and
+lines remain at 100% globally and in all 129 nonempty source files. Strict
+TypeScript checks pass. This correction still needs a newly pinned Edge
+candidate, exact-head CI and review, and authenticated standalone acceptance.
