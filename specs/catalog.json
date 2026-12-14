@@ -1134,7 +1134,8 @@
         "specs/household-automation.md",
         "specs/automation-scheduled-execution.md",
         "specs/automation-task-sequences.md",
-        "specs/automation-task-approval-sequences.md"
+        "specs/automation-task-approval-sequences.md",
+        "specs/automation-task-conditional-choices.md"
       ],
       "workflows": [
         ".github/workflows/ci_check.yml"
