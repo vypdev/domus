@@ -79,7 +79,7 @@ def test_build_pins_source_checksum_bases_lock_and_nonroot_native_entrypoint() -
     assert re.fullmatch(r"[a-f0-9]{40}", commits[0])
     assert commits[0] == "85ca2179300ca56b109587fc1e4e1ac2dd91bdce"
     assert (
-        "DOMUS_SOURCE_SHA256=49ee7ab1adb4c3f26eedf28dbef43f8d60b75e70bb3fa09af40fc241eea7765a"
+        "DOMUS_SOURCE_SHA256=da06fee44e3c540758fbfbace843230a5308f3de07aa0ba8eaa07babdfb17b3e"
         in source
     )
     assert "ARG BUILD_VERSION=0.0.0-edge.139" in source

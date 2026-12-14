@@ -270,7 +270,7 @@
     "domus/infrastructure/task_materials.py": "d5d2934e36f290c7bf44b473392f014eab8749f1f3b3d26a3402079e65d2818f"
   },
   "schemaVersion": 1,
-  "sourceArchiveSHA256": "49ee7ab1adb4c3f26eedf28dbef43f8d60b75e70bb3fa09af40fc241eea7765a",
+  "sourceArchiveSHA256": "da06fee44e3c540758fbfbace843230a5308f3de07aa0ba8eaa07babdfb17b3e",
   "sourceCommit": "85ca2179300ca56b109587fc1e4e1ac2dd91bdce",
   "storageSchema": 44,
   "uiFiles": {

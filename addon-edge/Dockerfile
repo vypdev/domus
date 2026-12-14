@@ -2,7 +2,7 @@
 FROM ghcr.io/astral-sh/uv:0.11.29@sha256:eb2843a1e56fd9e30c7276ce1a52cba86e64c7b385f5e3279a0e08e02dd058fc AS uv
 FROM python:3.14.6-slim-trixie@sha256:7bec7ddcddeff7975d6ba9b4be7dd6f6b2f55e7491539145e2978f7f97ce9144 AS source
 ARG DOMUS_SOURCE_COMMIT=85ca2179300ca56b109587fc1e4e1ac2dd91bdce
-ARG DOMUS_SOURCE_SHA256=49ee7ab1adb4c3f26eedf28dbef43f8d60b75e70bb3fa09af40fc241eea7765a
+ARG DOMUS_SOURCE_SHA256=da06fee44e3c540758fbfbace843230a5308f3de07aa0ba8eaa07babdfb17b3e
 ADD https://codeload.github.com/vypdev/domus/tar.gz/${DOMUS_SOURCE_COMMIT} /tmp/source.tar.gz
 RUN printf '%s  /tmp/source.tar.gz\n' "$DOMUS_SOURCE_SHA256" | sha256sum --check - \
     && mkdir /app \
