@@ -39,6 +39,23 @@ touch at 390 × 844. It authored and previewed the choice, kept both paths when
 switching views, ran both outcomes and inspected chosen and skipped history.
 The 124 sequence regression cases, 51 architecture cases and both published
 OpenAPI comparisons passed. Mypy, Ruff, TypeScript, catalog and documentation
-checks passed. The frontend suite passed 2,679 cases across 58 files with 100%
+checks passed. The frontend suite passed 2,680 cases across 58 files with 100%
 statements, branches, functions and lines, globally and by file. These source
 checks precede the exact PR CI, architecture images and installed Edge checks.
+
+## Installed candidate checkpoint
+
+Edge.139 was installed in Home Assistant as an isolated test add-on and used
+through Ingress. A manual version-6 choice preview selected the matching path
+at zero stock. Its first run completed the before task, the matching task and
+the common continuation once, and marked the otherwise task skipped. After
+recording four pieces of stock, the product was no longer below its minimum.
+The second run was blocked by the original-request journal: the backend wrote
+the new version-2 admission receipt with `choice_matched: null`, while the
+browser decoder still required the version-1 receipt shape. The server had
+already completed the first run, so the browser correctly avoided an unsafe
+duplicate request but could not clear its journal by checking that receipt.
+The decoder now accepts the exact version-2 shape for version-6 plans and
+rejects a non-null verdict before execution. Both send and original-lookup
+paths have a regression test. The next installed candidate must confirm that
+recovery clears the journal and the otherwise path completes.

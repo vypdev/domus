@@ -228,13 +228,18 @@ function receipt(value: unknown, request: SequenceRequest, scope: DraftScope): S
   if (request.action === 'admit') {
     const admitted = fields(administrationJSON(text(fact.admitted, 65_536)),
       ['version', 'binding', 'run_id', 'admitted_at', 'admitted_by', 'admission_actor', 'admission_key',
-        'planned', 'plan', 'index', 'condition_matched', 'wait_until_ms', 'halt_reason', 'status', 'results', 'revision'], []);
+        'planned', 'plan', 'index', 'condition_matched', 'wait_until_ms', 'halt_reason', 'status', 'results', 'revision'],
+      ['choice_matched']);
     const binding = fields(admitted.binding,
       ['installation_id', 'channel', 'household_id', 'rule_id', 'rule_revision', 'control_revision', 'grant_id'], []);
+    const admittedPlan = sequencePlan(wireJSON(text(admitted.plan, 65_536)));
+    const admittedVersion = integer(admitted.version, 1);
     check(runId === admitted.run_id && runId !== null && admitted.admission_key === request.key
       && admitted.admitted_by === scope.memberId && binding.rule_id === request.target
       && admitted.admission_actor === scope.context.subject && admitted.status === 'queued'
-      && integer(admitted.version, 1) === 1 && integer(admitted.index, 0) === 0
+      && (admittedVersion === 2) === (admittedPlan.version === 6)
+      && (admittedVersion === 1 ? admitted.choice_matched === undefined : admitted.choice_matched === null)
+      && integer(admitted.index, 0) === 0
       && admitted.wait_until_ms === null && admitted.halt_reason === null && admitted.condition_matched === null
       && Array.isArray(admitted.results) && admitted.results.length === 0
       && responseRevision(binding.rule_revision) === body.revision

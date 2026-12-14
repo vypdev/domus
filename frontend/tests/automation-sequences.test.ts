@@ -409,6 +409,32 @@ test('HTTP writes and historical originals check the exact command and member', 
     .rejects.toMatchObject({code: 'invalid_response'});
 });
 
+test('HTTP accepts and recovers the version-two receipt for a queued conditional choice', async () => {
+  const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'task.create', title: 'Before'},
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Low'}], otherwise: [{kind: 'task.create', title: 'Stocked'}]},
+    {kind: 'task.create', title: 'After'},
+  ]};
+  const admission = {version: 2, binding: {installation_id: scope.context.installationId,
+    channel: scope.context.channel, household_id: 'home', rule_id: 'sequence', rule_revision: 2,
+    control_revision: 1, grant_id: 'grant'}, run_id: 'run', admitted_at: 10_000,
+    admitted_by: scope.memberId, admission_actor: scope.context.subject, admission_key: 'same-key',
+    planned: null, plan: JSON.stringify(choicePlan), index: 0, condition_matched: null,
+    choice_matched: null, wait_until_ms: null, halt_reason: null, status: 'queued', results: [], revision: 1};
+  let valid = true;
+  const transport = vi.fn(async (route: string) => route.endsWith('/csrf')
+    ? response(route, {csrf_token: 'a'.repeat(64)})
+    : response(route, envelope({member_id: scope.memberId, requires_task_permission: true,
+      run_id: 'run', admitted: JSON.stringify({...admission, choice_matched: valid ? null : true})})));
+  const client = new HttpAutomationSequences(target, transport);
+  const command = request('admit', {revision: two, expected_control_revision: one});
+  expect(await client.send(scope, command).result).toMatchObject({kind: 'committed', runId: 'run'});
+  expect(await client.original(scope, command).result).toMatchObject({kind: 'committed', runId: 'run'});
+  valid = false;
+  await expect(client.original(scope, command).result).rejects.toMatchObject({code: 'invalid_response'});
+});
+
 test('controller retains a later draft during recovery and clears private state on proof rejection', async () => {
   const f = fixture(), controller = f.owner(); controller.bind(scope);
   await controller.handle({type: 'drafts'});
