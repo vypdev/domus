@@ -348,5 +348,30 @@ Two locked frontend builds produced the same four UI files, and two wheel
 builds matched SHA-256
 `2c0b9f8fed507aa6ced5e1431be6a3a6448fb1eb6704294be64ce2df775bb949`.
 All 268 Python files remain byte-identical to Edge.147; the manifest pins
-the exact 272 wheel files and keeps storage schema 44. Worktree package
-checks, exact-head CI/review and installed acceptance remain pending.
+the exact 272 wheel files and keeps storage schema 44. All 11 worktree
+package and wheel checks passed. `Copilot / Review` and
+`Copilot / Verification` passed for pinned head `519beb1`; all historical
+findings were reconciled. The exact-head backend job passed in 33m33s.
+Frontend passed 209 entry-browser and 85 catalog journeys, with 100% across
+all four supported source coverage metrics. Both image qualifications and
+authenticated standalone acceptance remain pending.
+
+Home Assistant upgraded the isolated App `b116b389_domus_edge` from Edge.147
+to `0.0.0-edge.148` after a partial cold backup containing only that App. It
+reported the new version running. Ingress retained the synthetic
+`Domus QA 210 Edge139` household, its Pantry product, the choice rule's saved
+revision 2 and enabled revision 1, and all four completed runs. The Advanced
+choice editor displayed `Elige una opción` for its empty condition-wrapper
+selector in Spanish and offered `Todas las condiciones`, `Alguna condición`
+and `Negación de la condición` at 390 × 844. The selector and paths remained
+usable in the mobile layout. No draft save, new run or household write was
+submitted. Authenticated standalone and exact-head image qualification
+remain open.
+
+In exact-head CI run `49224924497`, the amd64 image built and its packaged
+Chromium campaign passed all 154 household journeys across native and
+standalone compositions. The following count assertion still required 150
+from the previous test inventory, so the job failed despite zero browser
+failures. The workflow now requires the observed 154 with zero unexpected,
+skipped or flaky cases. This correction needs a new exact-head CI run; the
+failed job does not qualify as an image pass.
