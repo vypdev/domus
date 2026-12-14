@@ -206,5 +206,20 @@ Two independent locked frontend builds produced the same four UI files, and
 two independent wheel builds matched SHA-256
 `73a9d092e0dc7068c7342802ef687b155a1f4502927cda6c5f425544df18fedb`.
 The 268 Python files remain byte-identical to Edge.143, and all 272 wheel
-files match the pinned manifest. Exact-head image CI, review and installed
-Edge.144 acceptance remain open.
+files match the pinned manifest. The package check alone does not establish
+exact-head image CI, review or installed acceptance.
+
+Home Assistant upgraded the isolated test App `b116b389_domus_edge` from
+Edge.143 to `0.0.0-edge.144` after retaining a cold copy of the previous
+version. The App reported **running**, and Ingress verified the existing
+`Domus QA 210 Edge139` household. In a new unsaved Manual sequence, the
+Advanced editor accepted 32 distinct task titles. At that task limit it
+disabled Add task, then allowed Add conditional choice and seeded an editable
+one-second wait in the matching path. Add task was also disabled in both
+choice paths. With the synthetic Pantry product as the choice condition,
+the installed preview reported that the condition was met and showed the
+matching wait without rejecting the plan. No save or run was submitted.
+Reopening the earlier saved choice rule discarded this local QA draft and
+still showed saved revision 2 and enabled revision 1. This establishes the
+installed Ingress task-cap and retained-data checkpoint; authenticated
+standalone, exact-head CI and review remain separate gates.
