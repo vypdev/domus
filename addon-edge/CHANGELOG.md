@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.0-edge.139
+
+- Add one conditional choice to advanced automation sequences, with a durable selected path and shared continuation.
+- Show both possible paths in preview and the chosen, skipped and retained effects in run history.
+
 ## 0.0.0-edge.138
 
 - Add an opt-in Home Assistant calendar showing completed tasks at their recorded times.

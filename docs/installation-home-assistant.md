@@ -7,6 +7,14 @@ Install Domus Edge through the durable Supervisor repository source
 offered by Supervisor to the artifact declaration. It records the preview version,
 source commit, source archive and installed file hashes. [Edge artifact](../addon-edge/artifact.json)
 
+The Edge.139 candidate adds conditional paths to saved automation sequences.
+Its immutable runtime source is `85ca2179300ca56b109587fc1e4e1ac2dd91bdce`,
+with storage schema 44 and `@vypdev/ha-ui@0.1.0-next.6`. The
+[qualification record](evidence/automation-conditional-choices-qualification.md)
+separates source tests from image CI and the installed Ingress and standalone
+journeys. Keep the prior compatible app and its cold private-data copy together
+for rollback; do not treat this Edge preview as a Stable release.
+
 The Edge.110 candidate adds current recurring task template editing from Tasks.
 Later ordinary fixed/relative generation uses the revised title, instructions and
 priority; already generated tasks retain their saved content. Its runtime is

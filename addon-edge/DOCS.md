@@ -3,6 +3,14 @@
 The current Edge package contains the immutable runtime declared in
 [artifact.json](artifact.json).
 
+Edge.139 adds one conditional choice to an advanced automation sequence. The
+Simple view summarizes branching rules without rewriting them. Preview shows
+both possible paths; run history distinguishes the chosen path, skipped steps
+and retained effects. This candidate keeps storage schema 44. Stop the prior
+Edge app and retain its compatible cold private-data copy before updating.
+See the [automation user guide](../docs/user-guide.md#automation-sequences) and
+[qualification record](../docs/evidence/automation-conditional-choices-qualification.md).
+
 Edge.133 includes Shopping request steps to automation sequences and uses schema 44.
 Stop Edge.131 and keep its matching schema-43 cold backup before upgrading.
 Restore that backup with Edge.131 if you must roll back. See the
