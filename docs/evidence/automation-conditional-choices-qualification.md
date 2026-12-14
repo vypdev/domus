@@ -308,3 +308,14 @@ fallback. All 48 directed sequence cases and 2,686 frontend tests pass;
 statements, branches, functions and lines remain at 100% globally and in all
 129 nonempty source files. Strict TypeScript checks pass. The corrected source
 still requires an exact installed candidate, CI and review.
+
+Edge.147 pins source `ed07fa796b873a996c1ed831f754463dfd9d5b9c` for the
+branch-editor focus correction. Two direct codeload archives matched SHA-256
+`ec75760a1e68a600e336d50e0e3c0133f02a8d5ce187e73b4e8081cd7d75465e`.
+Two locked frontend builds produced the same four UI files, and two wheel
+builds matched SHA-256
+`4d931ece2d9550d3d18ddf7b729269c9d09889b28dbc54bcaf5f1a31c2e2e548`.
+All 268 Python files remain byte-identical to Edge.146. The candidate
+manifest pins the exact 272 wheel files and keeps storage schema 44.
+Exact-head package checks, installed Edge and standalone acceptance, CI and
+review remain required before merging.

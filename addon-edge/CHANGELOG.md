@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.147
+
+- Restore keyboard focus after removing or moving an effect inside a conditional choice, including while Shopping choices load.
+
 ## 0.0.0-edge.146
 
 - Reject gaps in settled automation run results so history cannot mark an earlier effect unrun after a later effect settled.
