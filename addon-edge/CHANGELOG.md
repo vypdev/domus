@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.146
+
+- Reject gaps in settled automation run results so history cannot mark an earlier effect unrun after a later effect settled.
+
 ## 0.0.0-edge.145
 
 - Clear an automation preview when its author moves or removes a top-level step.

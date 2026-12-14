@@ -243,7 +243,8 @@ two independent wheel builds matched SHA-256
 All 268 Python files remain byte-identical to Edge.144, and all 272 wheel
 files match the pinned manifest. The worktree frontend build and wheel have
 the same file hashes and wheel digest. The 11 package and wheel checks pass.
-Exact-head image CI, review and standalone acceptance remain open.
+Edge.145 image CI was superseded by the source correction below; standalone
+acceptance remains open.
 
 Home Assistant upgraded the same isolated App `b116b389_domus_edge` to
 `0.0.0-edge.145` after creating a cold backup, and the App reported **running**.
@@ -264,5 +265,16 @@ plan, excluding only the unselected choice path. Directed HTTP regressions
 reject gaps in flat and branched runs and retain a valid pre-choice prefix.
 All 47 directed sequence cases and 2,685 frontend tests pass; the full suite
 retains 100% statements, branches, functions and lines globally and in all
-129 nonempty source files. A new exact-head candidate, CI and installed
-standalone acceptance are required for this source correction.
+129 nonempty source files. Edge.146 below pins this correction; its exact-head
+CI, review and installed standalone acceptance remain required.
+
+Edge.146 pins source `f30e775afdcda09ad948220fa005189903fa904a`.
+Two direct codeload archives matched SHA-256
+`318e73e15ff2266873955397628bd4180003b75308807b94a0b937d2d05bb5eb`.
+Two independent locked frontend builds produced the same four UI files, and
+two independent wheel builds matched SHA-256
+`5048cfe30338a24951e3b68d70de42645fe31e55e8d30aa7c2f61e0f8c3ab8bd`.
+All 268 Python files remain byte-identical to Edge.145, and all 272 wheel
+files match the pinned manifest. The worktree frontend build and wheel have
+the same file hashes and wheel digest. The 11 package and wheel checks pass.
+This verifies the candidate bytes, not its exact-head CI or installed journey.
