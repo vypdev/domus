@@ -97,7 +97,7 @@ const COPY = {
     addBranchShopping: 'Add Shopping request to this path', chosen: 'Chosen path', skipped: 'Skipped',
     upcoming: 'Upcoming', settled: 'Settled', choiceNow: 'Choice condition matches now',
     choiceNotNow: 'Choice condition does not match now', previewPaths: 'Possible paths in this plan',
-    notRun: 'Not run',
+    notRun: 'Not run', waitStopped: 'Stopped during wait',
   },
   es: {
     name: 'Secuencias de automatización', addTask: 'Añadir tarea', addWait: 'Añadir espera', new: 'Nueva secuencia',
@@ -168,7 +168,7 @@ const COPY = {
     addBranchShopping: 'Añadir solicitud de compra a esta ruta', chosen: 'Ruta elegida', skipped: 'Omitido',
     upcoming: 'Pendiente', settled: 'Realizado', choiceNow: 'La condición de elección se cumple ahora',
     choiceNotNow: 'La condición de elección no se cumple ahora', previewPaths: 'Rutas posibles en este plan',
-    notRun: 'No ejecutado',
+    notRun: 'No ejecutado', waitStopped: 'Detenida durante la espera',
   },
 } as const;
 type Copy = keyof typeof COPY.en;
@@ -303,15 +303,21 @@ export class DomusAutomationSequences extends LitElement {
   private focusControl(id: string): void {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('#' + id)?.focus());
   }
+  private conditionFocusId(value: DraftCondition, id: string): string {
+    if (value.kind === 'stock_below_minimum') return 'stock-product-' + id;
+    if (value.kind === 'not') return this.conditionFocusId(value.child, id + '-0');
+    return this.conditionFocusId(value.children[0]!, id + '-0');
+  }
   private change(index: number, position: number | null): void {
     const rows = [...this.edits];
     const [current] = rows.splice(index, 1);
     if (position !== null) rows.splice(position, 0, current);
     this.edits = rows; this.requestUpdate();
     const target = rows[Math.min(position ?? index, rows.length - 1)];
+    const targetIndex = Math.min(position ?? index, rows.length - 1);
     this.focusControl(rows.length ? target.kind === 'condition.choose'
-      ? 'stock-product-choice-' + Math.min(position ?? index, rows.length - 1)
-      : 'step-' + Math.min(position ?? index, rows.length - 1) : 'add-task');
+      ? this.conditionFocusId(target.condition, 'choice-' + targetIndex)
+      : 'step-' + targetIndex : 'add-task');
   }
   private add(kind: Edit['kind']): void {
     const step: Edit = kind === 'condition.choose'
@@ -322,7 +328,8 @@ export class DomusAutomationSequences extends LitElement {
     if (kind === 'shopping.add-extra' && (!this.view?.shoppingProducts || !this.view.shoppingLists))
       this.intent({type: 'shopping-options'});
     this.requestUpdate(); this.focusControl(kind === 'condition.choose'
-      ? 'stock-product-choice-' + (this.edits.length - 1) : 'step-' + (this.edits.length - 1));
+      ? this.conditionFocusId((step as ChoiceEdit).condition, 'choice-' + (this.edits.length - 1))
+      : 'step-' + (this.edits.length - 1));
   }
   private shoppingStep(step: ShoppingEdit, id: string, blocked: boolean, update: (next: ShoppingEdit) => void) {
     const suffix = id.replace(/^step-/u, '');
@@ -548,7 +555,8 @@ export class DomusAutomationSequences extends LitElement {
           : step.kind === 'shopping.add-extra' ? 'shoppingRequest' : 'title');
         const move = (offset: number) => {
           const rows = [...steps]; const [selected] = rows.splice(position, 1);
-          rows.splice(position + offset, 0, selected); update(rows); this.focusControl(id);
+          rows.splice(position + offset, 0, selected); update(rows);
+          this.focusControl('step-' + index + '-' + path + '-' + (position + offset));
         };
         return this.effectEditor(step, id, label, blocked,
           next => update(steps.map((item, at) => at === position ? next : item)),
@@ -733,20 +741,22 @@ export class DomusAutomationSequences extends LitElement {
       body: JSON.stringify({revision: run.revision})}, action === 'stop' ? 'stopHelp' : 'retryHelp');
     const pending = run.status === 'waiting' || run.status === 'running' || run.status === 'queued';
     const trace = sequenceTraceSteps(run.plan, run.choiceMatched);
-    const firstUnsettled = run.status === 'denied' ? trace.find(row => !row.skipped && (
+    const firstUnsettled = trace.find(row => !row.skipped && (
       row.step.kind === 'condition.choose' ? run.choiceMatched == null
-        : !run.results.some(result => result.index === row.index))) : undefined;
+        : !run.results.some(result => result.index === row.index)));
     return html`<p>${this.copy(run.approvalReopened ? 'approvalSkipped' : run.status)}${run.deadline === null ? nothing : html` · ${this.timeAt(run.deadline)}`}</p>
       ${run.plan.trigger.kind === 'task.approved' ? run.sourceTaskId && view.sources !== null ? this.taskLink(run.sourceTaskId, 'sourceLink')
         : html`<p>${this.copy('sourceUnavailable')}</p>` : nothing}
       ${!run.approvalReopened && run.matched !== null ? html`<p>${this.copy(run.matched ? 'matched' : 'unmatched')}</p>` : nothing}
       ${run.status === 'cancelled' && run.availableTasks.length ? html`<p>${this.copy('kept')}</p>` : nothing}
-      ${firstUnsettled?.step.kind === 'shopping.add-extra'
+      ${run.status === 'denied' && firstUnsettled?.step.kind === 'shopping.add-extra'
         ? html`<p>${this.copy('shoppingBlocked')}</p>` : nothing}
       ${run.approvalReopened ? nothing : html`<ol>${trace.map(({step, index, path, skipped}) => {
         const result = run.results.find(item => item.index === index);
         const terminal = ['completed', 'no_action', 'cancelled', 'denied', 'failed'].includes(run.status);
-        const state = skipped ? 'skipped' : result ? 'settled' : terminal ? 'notRun' : 'upcoming';
+        const activeWait = step.kind === 'wait' && run.deadline !== null && firstUnsettled?.index === index;
+        const state = skipped ? 'skipped' : result ? 'settled'
+          : activeWait ? terminal ? 'waitStopped' : 'waiting' : terminal ? 'notRun' : 'upcoming';
         if (step.kind === 'condition.choose') return html`<li><p>${index + 1}. ${this.copy('addChoice')} ·
           ${run.choiceMatched == null ? this.copy(terminal ? 'notRun' : 'upcoming')
             : this.copy('chosen') + ': ' + this.copy(run.choiceMatched ? 'matching' : 'otherwise')}</p>

@@ -87,3 +87,31 @@ archive for the same commit. Two direct downloads through `gh api` matched the
 correct codeload SHA-256 `f6232dc781caf436a1d1c04eb6038d91f517aeaa504cfcb606c6929eb263e9a3`.
 The artifact and Dockerfile now use that exact digest; the failed attempt is
 retained as negative evidence and cannot count as an image pass.
+
+Edge.141 was then installed in the isolated Home Assistant App, upgrading
+Edge.140 with the existing cold backup retained. The app reported version
+`0.0.0-edge.141` and remained running. Through Spanish Ingress, a new manual
+run with four pieces in stock and a two-piece minimum chose the otherwise
+path: its before task, otherwise task and continuation settled, and the
+matching task was skipped. After raising the synthetic product's minimum to
+five and target to six, preview reported a matching choice. A second new run
+chose the matching path, settled its before, matching and continuation tasks,
+and skipped the otherwise task. The two distinct admissions and their chosen
+paths remained visible without a duplicate. In two installed browser tabs, a
+save of revision 2 changed the matching title. A stale revision-1 save then
+reported a conflict, showed the latest product condition and both path
+effects including the revised title, and retained the local unsaved title for
+comparison. Opening the saved sequence discarded the stale local edit and
+showed revision 2 while enabled revision 1 remained unchanged.
+
+The next review of `1693a8c` found three further focus/progress gaps: a
+reordered branch effect focused its old position, an active or stopped wait
+was labeled as future or unrun work, and moving a grouped choice could target
+an absent condition field. The source fix focuses each moved effect at its
+new index, labels the first unsettled wait according to its retained deadline
+and run state, and resolves the first rendered field of a grouped choice after
+moving it. Directed keyboard and history regressions pass; the full frontend
+suite now passes 2,681 tests with 100% statements, branches, functions and
+lines globally and in every nonempty source file. These three latest changes
+still require a new pinned candidate, exact-head CI/review and installed
+Ingress and standalone acceptance.

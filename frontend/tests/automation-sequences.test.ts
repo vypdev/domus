@@ -883,9 +883,11 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
   press('Move down · 1. Task title');
   await component.updateComplete;
   expect(root.querySelector('#step-0-matching-0')).toHaveProperty('value', '1');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-1'));
   press('Move up · 2. Task title');
   await component.updateComplete;
   expect(root.querySelector('#step-0-matching-0')).toHaveProperty('value', 'Buy soap');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-0'));
   root.querySelector('#step-0-matching-0')!.dispatchEvent(new CustomEvent('ha-value-request',
     {detail: {value: 'Buy more soap'}}));
   await component.updateComplete;
@@ -919,6 +921,33 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
   press('Add task');
   await component.updateComplete;
   expect(root.querySelector('#step-0')).not.toBeNull();
+});
+
+test('moving a grouped or negated choice restores focus to its rendered condition', async () => {
+  for (const condition of [
+    {kind: 'not', child: {kind: 'stock_below_minimum', product_id: 'soap'}} as const,
+    {kind: 'all', children: [{kind: 'stock_below_minimum', product_id: 'soap'}]} as const,
+  ]) {
+    const component = document.createElement('domus-automation-sequences');
+    component.view = {drafts: empty, rule: {...rule, plan: {version: 6, trigger: {kind: 'manual'}, condition: null,
+      steps: [{kind: 'condition.choose', condition, matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: []},
+        {kind: 'task.create', title: 'Later task'}]}}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+    document.body.append(component);
+    await component.updateComplete;
+    const root = component.shadowRoot!;
+    const press = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+      .find(button => button.state.label === label)!.dispatchEvent(new CustomEvent('ha-press-request'));
+    press('Open Advanced editor');
+    await component.updateComplete;
+    press('Move down');
+    await component.updateComplete;
+    await vi.waitFor(() => expect(root.activeElement?.id).toBe('stock-product-choice-1-0'));
+    press('Move up');
+    await component.updateComplete;
+    await vi.waitFor(() => expect(root.activeElement?.id).toBe('stock-product-choice-0-0'));
+    component.remove();
+  }
 });
 
 test('a branching revision is visible during conflict review without discarding local flat edits', async () => {
@@ -1241,6 +1270,13 @@ test('history distinguishes waiting and retained task links from unavailable eff
     buttons.find(button => button.state.label.startsWith(label))!.dispatchEvent(new CustomEvent('ha-press-request'));
   };
   expect(root.textContent).toContain('Waiting until the saved deadline');
+  expect(root.textContent).toContain('Wait in seconds · 5 · Waiting until the saved deadline');
+  component.view = {...initial, run: {...waiting, status: 'cancelled'}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Wait in seconds · 5 · Stopped during wait');
+  expect(root.textContent).toContain('Follow-up · Not run');
+  component.view = initial;
+  await component.updateComplete;
   press('Refresh sequences');
   expect(intents.mock.lastCall?.[0].detail.type).toBe('drafts');
   press('Waiting until the saved deadline ·');
