@@ -1,8 +1,8 @@
 import {expect, test} from '@playwright/test';
 import type {APIRequestContext, BrowserContext, Page} from '@playwright/test';
+import {entryOrigin as origin} from './entry-origin';
 
 type Mode = 'native' | 'standalone';
-const origin = (mode: Mode) => `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
 const base = (mode: Mode) => origin(mode) + (mode === 'native'
   ? '/api/hassio_ingress/fixture_domus_supervisor_1234567890' : '');
 const words = {

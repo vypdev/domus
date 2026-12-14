@@ -680,6 +680,25 @@ stock condition** inside a group to add another product check. The worker checks
 the condition again when the run starts and keeps that decision for the rest of
 the run.
 
+The **Simple editor** is the default. Choose **Advanced editor** to add one
+**conditional choice** among the ordered steps. Enter a stock condition, then
+add at least one task, wait or Shopping request under **If condition matches**.
+**Otherwise** is optional; an empty alternate continues to the next step.
+Both paths can be reordered within themselves, and steps after the choice run
+regardless of the chosen path. Preview shows both possible paths and which
+condition is true with the current stock. That sample does not start a run:
+Domus evaluates the condition again when execution reaches the choice, even
+after a wait, and records the result before starting either path.
+
+Both editor views use the same local draft and saved revision. When a plan has
+a choice, Simple shows a read-only summary and **Open Advanced editor**; it
+cannot save a shortened version of that plan. Switching views keeps unsaved
+edits. The plan allows one choice, no nested choices, at most 64 semantic
+nodes including its trigger, steps and condition nodes, at most 32 task
+creations across both paths, and waits of
+up to 2,592,000 seconds each. Save rejects an incomplete path or exceeded
+limit without replacing the saved draft.
+
 To request something from Shopping, choose **Add Shopping request**. Select a
 Pantry product, a destination list and a positive quantity in the unit shown.
 Review the amount and list before enabling the revision. The household rule
@@ -704,7 +723,10 @@ latest saved plan. Review both and choose **Keep my edits for the next
 revision**, then save again when ready.
 
 **Run history** shows the pinned revision, the saved wait deadline and each
-settled step. **Open request in Shopping** shows the settled request in its
+settled step. A conditional run shows the chosen path, skipped steps and
+the common continuation separately. An unfinished run keeps pending steps
+visible; a stopped or failed run keeps prior effects and marks steps that
+never ran. **Open request in Shopping** shows the settled request in its
 destination list while the result is available. **Stop run** stops later work
 and keeps the tasks and Shopping requests already created.
 Replacing or disabling an enabled revision stops its pending runs. To recover
@@ -713,7 +735,9 @@ the same request after it confirms the original is absent.
 
 The [task sequence specification](../specs/automation-task-sequences.md) describes
 the limits, saved timing and execution permissions. The [approval trigger specification](../specs/automation-task-approval-sequences.md)
-describes the activation boundary and recovery rules.
+describes the activation boundary and recovery rules. The [conditional choice
+specification](../specs/automation-task-conditional-choices.md) describes
+the two paths and durable decision.
 
 ## Channels and privacy
 

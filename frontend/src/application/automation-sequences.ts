@@ -11,13 +11,39 @@ type ScheduledSequenceTrigger = Readonly<{kind: 'manual'} | {kind: 'daily'; time
 type ApprovalSequenceTrigger = Readonly<{kind: 'task.approved'; definition_id: string}>;
 export type SequenceShoppingStep = Readonly<{kind: 'shopping.add-extra'; product_id: string;
   list_id: string; base_unit: BaseUnit; quantity: string}>;
-export type SequenceStep = Readonly<{kind: 'task.create'; title: string} | {kind: 'wait'; seconds: number}>
+export type SequenceEffect = Readonly<{kind: 'task.create'; title: string} | {kind: 'wait'; seconds: number}>
   | SequenceShoppingStep;
+export type SequenceChoice = Readonly<{kind: 'condition.choose'; condition: DraftCondition;
+  matching: readonly SequenceEffect[]; otherwise: readonly SequenceEffect[]}>;
+export type SequenceStep = SequenceEffect | SequenceChoice;
 export type SequencePlan = Readonly<(
   {version: 3; trigger: ScheduledSequenceTrigger}
   | {version: 4; trigger: ApprovalSequenceTrigger}
   | {version: 5; trigger: ScheduledSequenceTrigger | ApprovalSequenceTrigger}
+  | {version: 6; trigger: ScheduledSequenceTrigger | ApprovalSequenceTrigger}
 ) & {condition: DraftCondition | null; steps: readonly SequenceStep[]}>;
+export function authoredSequenceSteps(plan: Pick<SequencePlan, 'steps'>): readonly SequenceStep[] {
+  return plan.steps.flatMap(step => step.kind === 'condition.choose'
+    ? [step, ...step.matching, ...step.otherwise] : [step]);
+}
+export function sequenceEffects(plan: Pick<SequencePlan, 'steps'>): readonly SequenceEffect[] {
+  return authoredSequenceSteps(plan).filter((step): step is SequenceEffect => step.kind !== 'condition.choose');
+}
+export type SequenceTraceStep = Readonly<{step: SequenceStep; index: number;
+  path: 'matching' | 'otherwise' | null; skipped: boolean}>;
+export function sequenceTraceSteps(plan: SequencePlan, chosen: boolean | null | undefined): readonly SequenceTraceStep[] {
+  const rows: SequenceTraceStep[] = [];
+  for (const step of plan.steps) {
+    rows.push({step, index: rows.length, path: null, skipped: false});
+    if (step.kind === 'condition.choose') {
+      for (const effect of step.matching) rows.push({step: effect, index: rows.length,
+        path: 'matching', skipped: chosen === false});
+      for (const effect of step.otherwise) rows.push({step: effect, index: rows.length,
+        path: 'otherwise', skipped: chosen === true});
+    }
+  }
+  return rows;
+}
 export type SequenceSource = Readonly<{id: string; title: string}>;
 export type SequenceDraft = Readonly<{id: string; revision: Revision; title: string | null; stepCount: number;
   requestsShopping?: true}>;
@@ -30,14 +56,15 @@ export const SEQUENCE_STATUSES = ['queued', 'running', 'waiting', 'completed', '
 export type SequenceStatus = typeof SEQUENCE_STATUSES[number];
 export type SequenceRun = Readonly<{id: string; ruleId: string; ruleRevision: Revision; revision: Revision;
   status: SequenceStatus; admittedAt: number; deadline: number | null; settled: number; total: number;
-  approvalReopened?: true}>;
+  approvalReopened?: true; chosenPath?: 'matching' | 'otherwise' | null; skippedSteps?: number}>;
 export type SequenceResult = Readonly<{index: number; completedAt: number; deadline: number | null;
   taskOperationId: string | null; taskOccurrenceId: string | null;
   shopping?: Readonly<{operationId: string; extraId: string | null; listId: string | null;
     productId: string | null}>}>;
 export type SequenceRunDetail = SequenceRun & Readonly<{plan: SequencePlan; matched: boolean | null;
   planned: ReviewedDailyTime | null; results: readonly SequenceResult[]; availableTasks: readonly string[];
-  sourceTaskId?: string | null}>;
+  sourceTaskId?: string | null; choiceMatched?: boolean | null}>;
+export type SequencePreview = Readonly<{matched: boolean; choiceMatched?: boolean}>;
 export type SequencePage<T> = Readonly<{items: readonly T[]; next: string | null}>;
 export const SEQUENCE_ACTIONS = ['save', 'enable', 'disable', 'adopt', 'admit', 'stop', 'retry'] as const;
 export type SequenceAction = typeof SEQUENCE_ACTIONS[number];
@@ -51,7 +78,7 @@ export interface SequenceServer {
   rule(scope: DraftScope, ruleId: string): EntryRead<SequenceRule>;
   history(scope: DraftScope, ruleId: string, cursor: string | null): EntryRead<SequencePage<SequenceRun>>;
   run(scope: DraftScope, runId: string): EntryRead<SequenceRunDetail>;
-  preview(scope: DraftScope, plan: SequencePlan): EntryRead<boolean>;
+  preview(scope: DraftScope, plan: SequencePlan): EntryRead<SequencePreview>;
   send(scope: DraftScope, request: SequenceRequest): EntryRead<SequenceWrite>;
   original(scope: DraftScope, request: SequenceRequest): EntryRead<SequenceWrite>;
 }
@@ -71,7 +98,7 @@ export type SequenceIntent = Readonly<{type: 'drafts' | 'more-drafts' | 'recover
   | Readonly<{type: 'write'; action: SequenceAction; target: string | null; body: string}>;
 export type SequenceNotice = 'denied' | 'unavailable' | 'shoppingOptionsDenied' | 'uncertain' | 'missing' | 'conflict' | 'rejected' | 'historical' | 'saved' | 'legacy';
 export type SequenceView = Readonly<{drafts: SequencePage<SequenceDraft> | null; rule: SequenceRule | null;
-  history: SequencePage<SequenceRun> | null; run: SequenceRunDetail | null; preview: boolean | null;
+  history: SequencePage<SequenceRun> | null; run: SequenceRunDetail | null; preview: SequencePreview | null;
   editRevision: number; busy: boolean; pending: boolean; readOnly: boolean; notice: SequenceNotice | null;
   operationId: string | null; editConflict?: Readonly<{id: string; revision: Revision}>;
   sources?: SequencePage<SequenceSource> | null;
@@ -97,7 +124,7 @@ export class AutomationSequenceController {
   private rule: SequenceRule | null = null;
   private history: SequencePage<SequenceRun> | null = null;
   private run: SequenceRunDetail | null = null;
-  private preview: boolean | null = null;
+  private preview: SequencePreview | null = null;
   private notice: SequenceNotice | null = null;
   private operationId: string | null = null;
   private editRevision = 0;
@@ -185,7 +212,8 @@ export class AutomationSequenceController {
     return this.use(this.server.rule(scope, id), rule => {
       this.rule = rule; this.editRevision++; this.history = this.run = this.preview = null;
       this.editConflict = undefined;
-      if (rule.plan.version === 5 && (!this.shoppingLists || !this.shoppingProducts))
+      if ((rule.plan.version === 5 || rule.plan.version === 6 && sequenceEffects(rule.plan).some(
+        step => step.kind === 'shopping.add-extra')) && (!this.shoppingLists || !this.shoppingProducts))
         return this.loadShoppingOptions(scope);
     });
   }

@@ -34,7 +34,7 @@ function fixture() {
     rule: vi.fn<SequenceServer['rule']>(() => settled(rule)),
     history: vi.fn<SequenceServer['history']>(() => settled(empty)),
     run: vi.fn<SequenceServer['run']>(() => failed()),
-    preview: vi.fn<SequenceServer['preview']>(() => settled(true)),
+    preview: vi.fn<SequenceServer['preview']>(() => settled({matched: true})),
     send: vi.fn<SequenceServer['send']>(() => settled({kind: 'committed', operationId: 'original', ruleId: 'sequence', runId: null})),
     original: vi.fn<SequenceServer['original']>(() => settled({kind: 'missing'})),
   };
@@ -249,6 +249,17 @@ function detail(run = completed) {
     }))};
 }
 
+test('flat run results cover every settled position in order', async () => {
+  const original = detail();
+  const body = {...original, status: 'running', settled_steps: 2,
+    results: [original.results[0], original.results[2]], available_tasks: ['now-present']};
+  const transport = vi.fn(async route => response(route, body));
+  const http = new HttpAutomationSequences(target, transport);
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  transport.mockImplementationOnce(async route => response(route, {...body, results: original.results.slice(0, 2)}));
+  expect(await http.run(scope, 'run').result).toMatchObject({results: [{index: 0}, {index: 1}]});
+});
+
 test('Shopping results retain the operation without exposing an unavailable target', async () => {
   const run = {...completed, plan: shoppingPlan, settled: 1, total: 1, availableTasks: [],
     results: [{index: 0, completedAt: 10_000, deadline: null, taskOperationId: null, taskOccurrenceId: null}]};
@@ -369,7 +380,7 @@ test('HTTP qualifies protected preview, history and best-effort task links with 
   expect(await client.run(scope, 'run').result).toEqual(restricted);
   expect(await client.history(scope, 'sequence', 'prior ?').result).toMatchObject({items: [{id: 'run', deadline: 15_000}], next: 'older'});
   expect(transport.mock.lastCall?.[0]).toContain('&cursor=prior%20%3F');
-  expect(await client.preview(scope, plan).result).toBe(true);
+  expect(await client.preview(scope, plan).result).toEqual({matched: true});
   await expect(client.history(scope, 'different', null).result).rejects.toMatchObject({code: 'invalid_response'});
 });
 
@@ -409,13 +420,46 @@ test('HTTP writes and historical originals check the exact command and member', 
     .rejects.toMatchObject({code: 'invalid_response'});
 });
 
+test('HTTP accepts and recovers the version-two receipt for a queued conditional choice', async () => {
+  const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'task.create', title: 'Before'},
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Low'}], otherwise: [{kind: 'task.create', title: 'Stocked'}]},
+    {kind: 'task.create', title: 'After'},
+  ]};
+  const admission = {version: 2, binding: {installation_id: scope.context.installationId,
+    channel: scope.context.channel, household_id: 'home', rule_id: 'sequence', rule_revision: 2,
+    control_revision: 1, grant_id: 'grant'}, run_id: 'run', admitted_at: 10_000,
+    admitted_by: scope.memberId, admission_actor: scope.context.subject, admission_key: 'same-key',
+    planned: null, plan: JSON.stringify(choicePlan), index: 0, condition_matched: null,
+    choice_matched: null, wait_until_ms: null, halt_reason: null, status: 'queued', results: [], revision: 1};
+  let valid = true;
+  let receiptVersion = 2;
+  let receiptPlan: SequencePlan = choicePlan;
+  const transport = vi.fn(async (route: string) => route.endsWith('/csrf')
+    ? response(route, {csrf_token: 'a'.repeat(64)})
+    : response(route, envelope({member_id: scope.memberId, requires_task_permission: true,
+      run_id: 'run', admitted: JSON.stringify({...admission, version: receiptVersion,
+        plan: JSON.stringify(receiptPlan), choice_matched: valid ? null : true})})));
+  const client = new HttpAutomationSequences(target, transport);
+  const command = request('admit', {revision: two, expected_control_revision: one});
+  expect(await client.send(scope, command).result).toMatchObject({kind: 'committed', runId: 'run'});
+  expect(await client.original(scope, command).result).toMatchObject({kind: 'committed', runId: 'run'});
+  valid = false;
+  await expect(client.original(scope, command).result).rejects.toMatchObject({code: 'invalid_response'});
+  valid = true;
+  receiptVersion = 3;
+  receiptPlan = shoppingPlan;
+  await expect(client.original(scope, command).result).rejects.toMatchObject({code: 'invalid_response'});
+});
+
 test('controller retains a later draft during recovery and clears private state on proof rejection', async () => {
   const f = fixture(), controller = f.owner(); controller.bind(scope);
   await controller.handle({type: 'drafts'});
   await controller.handle({type: 'open', id: rule.draft.id});
   await controller.handle({type: 'preview', plan});
   await controller.handle({type: 'history', id: rule.draft.id});
-  expect(f.last()).toMatchObject({rule, preview: true, history: empty});
+  expect(f.last()).toMatchObject({rule, preview: {matched: true}, history: empty});
   f.server.history.mockReturnValueOnce(settled({items: [completed], next: 'older'}));
   await controller.handle({type: 'history', id: rule.draft.id});
   await controller.handle({type: 'more-runs'});
@@ -557,7 +601,7 @@ test('a successful sequence read clears a stale unavailable notice and preserves
 
   await controller.handle(save);
   await controller.handle({type: 'preview', plan});
-  expect(f.last()).toMatchObject({preview: true, notice: 'saved', operationId: 'original'});
+  expect(f.last()).toMatchObject({preview: {matched: true}, notice: 'saved', operationId: 'original'});
 });
 
 test('a late read or returned original cannot repaint a retired member context', async () => {
@@ -609,6 +653,621 @@ test('a late read or returned original cannot repaint a retired member context',
 });
 
 afterEach(() => document.querySelectorAll('domus-automation-sequences').forEach(element => element.remove()));
+
+test('version six keeps the two paths closed and the simple view preserves advanced edits', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: [{kind: 'wait', seconds: 0}]},
+    {kind: 'task.create', title: 'Store soap'},
+  ]};
+  expect(sequencePlan(branchPlan)).toEqual(branchPlan);
+  for (const invalid of [
+    {...branchPlan, version: 5},
+    {...branchPlan, steps: [{...branchPlan.steps[0], matching: []}]},
+    {...branchPlan, steps: [{...branchPlan.steps[0], matching: [branchPlan.steps[0]]}]},
+    {...branchPlan, steps: [{...branchPlan.steps[0], script: 'run()'}]},
+  ]) expect(() => sequencePlan(invalid)).toThrow();
+
+  const component = document.createElement('domus-automation-sequences');
+  const saved = {...rule, plan: branchPlan, draft: {...rule.draft, stepCount: 3}};
+  const initial: SequenceView = {drafts: empty, rule: saved, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(element => element.state.label === label)!;
+  const press = (label: string) => button(label).dispatchEvent(new CustomEvent('ha-press-request'));
+  expect(root.textContent).toContain('This plan has a conditional choice');
+  expect(button('Save draft')).toBeUndefined();
+  press('Open Advanced editor');
+  await component.updateComplete;
+  root.querySelector('#step-0-matching-0')!.dispatchEvent(new CustomEvent('ha-value-request',
+    {detail: {value: 'Buy more soap'}}));
+  await component.updateComplete;
+  press('Simple editor');
+  await component.updateComplete;
+  expect(root.textContent).toContain('Buy more soap');
+  press('Open Advanced editor');
+  await component.updateComplete;
+  press('Preview');
+  expect(intents.mock.lastCall?.[0].detail.plan.steps[0].matching[0].title).toBe('Buy more soap');
+  component.view = {...initial, preview: {matched: true, choiceMatched: false}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Choice condition does not match now');
+  expect(root.textContent).toContain('Otherwise');
+  component.view = {...initial, preview: {matched: true, choiceMatched: true}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Choice condition matches now');
+  press('Save draft');
+  const submitted = JSON.parse(intents.mock.lastCall?.[0].detail.body);
+  expect(submitted).toMatchObject({version: 6, rule_id: 'sequence', expected_revision: two});
+  expect(submitted.steps[0].matching[0].title).toBe('Buy more soap');
+  component.language = 'es';
+  await component.updateComplete;
+  expect(root.textContent).toContain('Si no se cumple');
+});
+
+test('branch trace accepts only the selected authored positions', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: [{kind: 'wait', seconds: 0}]},
+    {kind: 'task.create', title: 'Store soap'},
+  ]};
+  const task = (index: number, id: string) => ({index, completed_at: 10_000, deadline_ms: null,
+    task_operation_id: 'op-' + id, task_occurrence_id: id});
+  const raw = {...wireRun(completed), plan: JSON.stringify(branchPlan), settled_steps: 2, total_steps: 3,
+    chosen_path: 'matching', skipped_steps: 1, choice_matched: true,
+    results: [task(1, 'soap-task'), task(3, 'store-task')], available_tasks: ['soap-task', 'store-task'],
+    planned: null, condition_matched: true};
+  const transport = vi.fn(async route => response(route, raw));
+  const http = new HttpAutomationSequences(target, transport);
+  expect(await http.run(scope, 'run').result).toMatchObject({choiceMatched: true, chosenPath: 'matching',
+    skippedSteps: 1, results: [{index: 1}, {index: 3}]});
+  transport.mockImplementationOnce(async route => response(route, {...raw, settled_steps: 1,
+    results: [task(3, 'store-task')], available_tasks: ['store-task']}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  const wait = {index: 2, completed_at: 10_000, deadline_ms: 10_000,
+    task_operation_id: null, task_occurrence_id: null};
+  transport.mockImplementationOnce(async route => response(route, {...raw,
+    results: [wait, task(3, 'store-task')]}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  transport.mockImplementationOnce(async route => response(route, {...raw,
+    choice_matched: false, chosen_path: 'otherwise',
+    results: [wait, task(3, 'store-task')], available_tasks: ['store-task']}));
+  expect(await http.run(scope, 'run').result).toMatchObject({choiceMatched: false,
+    results: [{index: 2}, {index: 3}]});
+  transport.mockImplementationOnce(async route => response(route, {...raw,
+    choice_matched: false, chosen_path: 'otherwise'}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  transport.mockImplementationOnce(async route => response(route, {...raw, choice_matched: null, chosen_path: null}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  const beforePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null,
+    steps: [{kind: 'task.create', title: 'Before'}, ...branchPlan.steps]};
+  const before = {...raw, status: 'running', plan: JSON.stringify(beforePlan), settled_steps: 1, total_steps: 4,
+    choice_matched: null, chosen_path: null, skipped_steps: 0,
+    results: [task(0, 'before-task')], available_tasks: ['before-task']};
+  transport.mockImplementationOnce(async route => response(route, before));
+  expect(await http.run(scope, 'run').result).toMatchObject({choiceMatched: null, results: [{index: 0}]});
+  transport.mockImplementationOnce(async route => response(route, {...before,
+    results: [task(2, 'soap-task')], available_tasks: ['soap-task']}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+});
+
+test('branch preview reports the sampled path and opens Shopping options for either branch', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'all', children: [
+      {kind: 'stock_below_minimum', product_id: 'soap'},
+      {kind: 'not', child: {kind: 'stock_below_minimum', product_id: 'flour'}},
+    ]}, matching: [{kind: 'wait', seconds: 0}], otherwise: [shoppingStep]},
+  ]};
+  expect(sequencePlan(branchPlan)).toEqual(branchPlan);
+  const token = 'a'.repeat(64);
+  const transport = vi.fn(async (route: string) => route.endsWith('/csrf')
+    ? response(route, {csrf_token: token}) : response(route, {matched: true, conditions: [],
+      choice_matched: false, choice_conditions: []}));
+  const http = new HttpAutomationSequences(target, transport);
+  expect(await http.preview(scope, branchPlan).result).toEqual({matched: true, choiceMatched: false});
+  transport.mockImplementationOnce(async route => response(route, {csrf_token: token}));
+  transport.mockImplementationOnce(async route => response(route, {matched: true, conditions: [],
+    choice_matched: true, choice_conditions: 'invalid'}));
+  await expect(http.preview(scope, branchPlan).result).rejects.toMatchObject({code: 'invalid_response'});
+
+  const f = fixture(), controller = f.owner();
+  f.inventory.read.mockReturnValue(settled({mayManage: false, mayShop: false, mayRequest: true,
+    products: [], locations: [], cursor: null}));
+  const defaultList = {id: 'general', isDefault: true, label: 'General', revision: one, createdAt: '0'};
+  f.inventory.shoppingListCatalog.mockReturnValue(settled({defaultList, lists: [defaultList],
+    mayManage: false, cursor: null}));
+  f.server.rule.mockReturnValueOnce(settled({...rule, plan: branchPlan}));
+  controller.bind(scope);
+  await controller.handle({type: 'open', id: 'sequence'});
+  expect(f.inventory.read).toHaveBeenCalledOnce();
+  expect(f.inventory.shoppingListCatalog).toHaveBeenCalledOnce();
+});
+
+test('a new Advanced choice edits both paths and refuses an incomplete condition', async () => {
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: null, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const buttons = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .filter(element => element.state.label === label);
+  const press = (label: string, index = 0) => buttons(label)[index].dispatchEvent(new CustomEvent('ha-press-request'));
+  const field = (id: string, value: string) => root.querySelector('#' + id)!
+    .dispatchEvent(new CustomEvent('ha-value-request', {detail: {value}}));
+  expect(buttons('Add conditional choice')).toHaveLength(0);
+  press('Advanced editor');
+  await component.updateComplete;
+  press('Add conditional choice');
+  await component.updateComplete;
+  field('step-0', 'Prepare');
+  field('step-1-matching-0', 'Buy soap');
+  press('Save draft');
+  await component.updateComplete;
+  expect(root.textContent).toContain('Check the title, condition');
+  expect(intents).not.toHaveBeenCalled();
+  field('stock-product-choice-1', 'soap');
+  await component.updateComplete;
+  press('Add wait to this path', 1);
+  await component.updateComplete;
+  expect(root.querySelector('#step-1-otherwise-0')).not.toBeNull();
+  press('Save draft');
+  const authored = JSON.parse(intents.mock.lastCall?.[0].detail.body);
+  expect(authored).toMatchObject({version: 6, rule_id: null, expected_revision: '0', steps: [
+    {kind: 'task.create', title: 'Prepare'},
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: [{kind: 'wait', seconds: 0}]},
+  ]});
+  press('Simple editor');
+  await component.updateComplete;
+  expect(root.textContent).toContain('Buy soap');
+  press('Open Advanced editor');
+  await component.updateComplete;
+  expect(root.querySelector('#step-1-otherwise-0')).not.toBeNull();
+  const matching = Array.from(root.querySelectorAll('fieldset')).find(fieldset =>
+    fieldset.querySelector('legend')?.textContent === 'If condition matches')!;
+  Array.from(matching.querySelectorAll('vyp-ha-button')).find(button =>
+    button.state.label.startsWith('Remove'))!.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  press('Save draft');
+  await component.updateComplete;
+  expect(root.textContent).toContain('Check the title, condition');
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body).steps[1].matching).toHaveLength(1);
+});
+
+test('adding a choice at the task limit keeps its matching path within the plan budget', async () => {
+  for (const taskCount of [31, 32]) {
+    const component = document.createElement('domus-automation-sequences');
+    const intents = vi.fn();
+    component.addEventListener('domus-automation-sequence-intent', intents);
+    const steps = Array.from({length: taskCount}, (_, index) =>
+      ({kind: 'task.create' as const, title: 'Task ' + index}));
+    const view: SequenceView = {drafts: empty, rule: {...rule, plan: {...plan, steps}},
+      run: null, history: null, preview: null, editRevision: 1, busy: false, pending: false,
+      readOnly: false, notice: null, operationId: null};
+    component.view = view;
+    document.body.append(component);
+    await component.updateComplete;
+    const root = component.shadowRoot!;
+    const control = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+      .find(button => button.state.label === label)!;
+    const press = async (label: string) => {
+      control(label).dispatchEvent(new CustomEvent('ha-press-request'));
+      await component.updateComplete;
+    };
+    await press('Advanced editor');
+    expect(control('Add conditional choice').disabled).toBe(false);
+    await press('Add conditional choice');
+    const matching = root.querySelector('#step-' + taskCount + '-matching-0');
+    expect(matching).not.toBeNull();
+    matching!.dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: '1'}}));
+    await component.updateComplete;
+    root.querySelector('#stock-product-choice-' + taskCount)!
+      .dispatchEvent(new CustomEvent('ha-value-request', {detail: {value: 'soap'}}));
+    await component.updateComplete;
+    expect(control('Add task').disabled).toBe(true);
+    expect(control('Add task to this path').disabled).toBe(true);
+    await press('Preview');
+    const authored = intents.mock.lastCall?.[0].detail.plan as SequencePlan;
+    expect(authored.steps[taskCount]).toMatchObject({kind: 'condition.choose', matching: [
+      taskCount === 31 ? {kind: 'task.create', title: '1'} : {kind: 'wait', seconds: 1},
+    ]});
+    expect(authored.steps.reduce((total, step) => total + (step.kind === 'task.create' ? 1
+      : step.kind === 'condition.choose' ? step.matching.filter(effect => effect.kind === 'task.create').length : 0), 0))
+      .toBe(32);
+    component.remove();
+  }
+});
+
+test('run history names the chosen, skipped and pending paths in both languages', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: [{kind: 'wait', seconds: 0}]},
+    {kind: 'task.create', title: 'Store soap'},
+  ]};
+  const trueRun: SequenceRunDetail = {...completed, plan: branchPlan, settled: 2, total: 3,
+    chosenPath: 'matching', choiceMatched: true, skippedSteps: 1,
+    results: [{index: 1, completedAt: 10_000, deadline: null, taskOperationId: 'buy-op', taskOccurrenceId: 'buy-task'},
+      {index: 3, completedAt: 10_001, deadline: null, taskOperationId: 'store-op', taskOccurrenceId: 'store-task'}],
+    availableTasks: ['buy-task', 'store-task']};
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: {...rule, plan: branchPlan,
+    draft: {...rule.draft, stepCount: 3}}, run: trueRun, history: {items: [trueRun], next: null},
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  expect(root.textContent).toContain('Chosen path: If condition matches');
+  expect(root.textContent).toContain('Otherwise · Wait in seconds · 0 · Skipped');
+  expect(Array.from(root.querySelectorAll('vyp-ha-button')).some(button =>
+    button.state.label.includes('2 + 1 Skipped/3'))).toBe(true);
+  const falseRun: SequenceRunDetail = {...trueRun, chosenPath: 'otherwise', choiceMatched: false,
+    results: [{index: 2, completedAt: 10_000, deadline: 10_000, taskOperationId: null, taskOccurrenceId: null},
+      trueRun.results[1]], availableTasks: ['store-task']};
+  component.view = {...initial, run: falseRun};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Chosen path: Otherwise');
+  expect(root.textContent).toContain('If condition matches · Buy soap · Skipped');
+  component.view = {...initial, run: {...trueRun, status: 'running', settled: 0,
+    chosenPath: null, choiceMatched: null, skippedSteps: 0, results: [], availableTasks: []}};
+  await component.updateComplete;
+  expect(root.textContent).toMatch(/Add conditional choice ·\s+Upcoming/u);
+  component.language = 'es';
+  await component.updateComplete;
+  expect(root.textContent).toMatch(/Añadir elección condicional ·\s+Pendiente/u);
+});
+
+test('advanced path controls reorder effects, retain Shopping input and remove a choice', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Buy soap'}, {kind: 'wait', seconds: 1}], otherwise: [shoppingStep]},
+    {kind: 'task.create', title: 'Store soap'},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: {...rule, plan: branchPlan,
+    draft: {...rule.draft, stepCount: 4, requestsShopping: true}}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  expect(root.textContent).toContain('Shopping request · flour · 500.5 grams · baking');
+  const press = (label: string, index = 0) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .filter(element => element.state.label === label)[index].dispatchEvent(new CustomEvent('ha-press-request'));
+  press('Open Advanced editor');
+  await component.updateComplete;
+  press('Move down · 1. Task title');
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('value', '1');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-1'));
+  press('Move up · 2. Task title');
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('value', 'Buy soap');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-0'));
+  root.querySelector('#step-0-matching-0')!.dispatchEvent(new CustomEvent('ha-value-request',
+    {detail: {value: 'Buy more soap'}}));
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('value', 'Buy more soap');
+  press('Add task to this path');
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-2')).not.toBeNull();
+  press('Remove · 3. Task title');
+  await component.updateComplete;
+  press('Add Shopping request to this path');
+  await component.updateComplete;
+  expect(intents.mock.lastCall?.[0].detail).toEqual({type: 'shopping-options'});
+  component.view = {...initial, shoppingProducts: empty, shoppingLists: empty};
+  await component.updateComplete;
+  intents.mockClear();
+  press('Add Shopping request to this path', 1);
+  await component.updateComplete;
+  expect(intents).not.toHaveBeenCalled();
+  press('Move down');
+  await component.updateComplete;
+  expect(root.querySelector('#stock-product-choice-1')).not.toBeNull();
+  press('Move up');
+  await component.updateComplete;
+  expect(root.querySelector('#stock-product-choice-0')).not.toBeNull();
+  press('Remove · 2. Task title');
+  await component.updateComplete;
+  expect(root.querySelector('#stock-product-choice-0')).not.toBeNull();
+  press('Remove');
+  await component.updateComplete;
+  expect(root.querySelector('#stock-product-choice-0')).toBeNull();
+  press('Add task');
+  await component.updateComplete;
+  expect(root.querySelector('#step-0')).not.toBeNull();
+});
+
+test('removing a branch effect restores keyboard focus within its path', async () => {
+  const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'First'}, {kind: 'task.create', title: 'Second'},
+        {kind: 'task.create', title: 'Third'}], otherwise: [{kind: 'wait', seconds: 1}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  component.view = {drafts: empty, rule: {...rule, plan: choicePlan}, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false,
+    notice: null, operationId: null};
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = (label: string, fieldset?: Element) => Array.from((fieldset ?? root).querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label === label)!;
+  button('Open Advanced editor').dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const remove = async (id: string) => {
+    const row = root.querySelector('#' + id)!.closest('li')!;
+    const control = Array.from(row.querySelectorAll('vyp-ha-button'))
+      .find(item => item.state.label.startsWith('Remove ·'))!;
+    control.focus();
+    expect(root.activeElement).toBe(control);
+    control.dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  await remove('step-0-matching-1');
+  expect(root.querySelector('#step-0-matching-1')).toHaveProperty('value', 'Third');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-1'));
+  await remove('step-0-matching-1');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-0'));
+  await remove('step-0-matching-0');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+  await remove('step-0-otherwise-0');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-otherwise'));
+
+  const matching = root.querySelector('#add-branch-wait-0-matching')!.closest('fieldset')!;
+  button('Add Shopping request to this path', matching).dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('disabled', true);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+  button('Add task to this path', matching).dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const shoppingRow = root.querySelector('#step-0-matching-0')!.closest('li')!;
+  Array.from(shoppingRow.querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label.startsWith('Move down ·'))!
+    .dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-1')).toHaveProperty('disabled', true);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+  await remove('step-0-matching-0');
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('disabled', true);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+});
+
+test('moving or removing a choice clears its previous preview', async () => {
+  const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'wait', seconds: 1}], otherwise: []},
+    {kind: 'task.create', title: 'After choice'},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: {...rule, plan: choicePlan}, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const press = async (label: string) => {
+    Array.from(root.querySelectorAll('vyp-ha-button')).find(button => button.state.label === label)!
+      .dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  await press('Open Advanced editor');
+  await press('Preview');
+  component.view = {...initial, preview: {matched: true, choiceMatched: true}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Possible paths in this plan');
+  await press('Move down');
+  expect(root.textContent).not.toContain('Possible paths in this plan');
+  expect(root.textContent).not.toContain('The condition is met now.');
+  await press('Preview');
+  component.view = {...initial, preview: {matched: true, choiceMatched: true}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Possible paths in this plan');
+  await press('Remove');
+  expect(root.querySelector('#stock-product-choice-1')).toBeNull();
+  expect(root.textContent).not.toContain('Possible paths in this plan');
+  expect(root.textContent).not.toContain('The condition is met now.');
+});
+
+test('sequence selectors localize their empty prompt in both languages', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'flour'},
+      matching: [shoppingStep], otherwise: [{kind: 'wait', seconds: 0}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  component.language = 'es';
+  component.view = {drafts: empty, rule: {...rule, plan: branchPlan}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(element => element.state.label === 'Abrir editor avanzado')!;
+  button.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const prompts = () => Array.from(root.querySelectorAll('vyp-ha-select'))
+    .map(element => element.state.placeholder);
+  expect(prompts()).toHaveLength(5);
+  expect(prompts()).toEqual(Array(5).fill('Elige una opción'));
+  component.language = 'en';
+  await component.updateComplete;
+  expect(prompts()).toEqual(Array(5).fill('Select an option'));
+});
+
+test('Simple choice summary shows unsaved Shopping product, unit and destination in both languages', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'flour'},
+      matching: [shoppingStep], otherwise: [{kind: 'wait', seconds: 0}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  component.view = {drafts: empty, rule: {...rule, plan: branchPlan}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null,
+    shoppingProducts: {items: [{id: 'flour', name: 'Flour', unit: 'gram'},
+      {id: 'tea', name: 'Tea', unit: 'piece'}], next: null},
+    shoppingLists: {items: [{id: 'baking', label: 'Baking'}, {id: 'weekly', label: 'Weekly'}], next: null}};
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const summary = () => root.querySelector('.editor')!.textContent!;
+  const press = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+    .find(element => element.state.label === label)!.dispatchEvent(new CustomEvent('ha-press-request'));
+  expect(summary()).toContain('Shopping request · Flour · 500.5 grams · Baking');
+  press('Open Advanced editor');
+  await component.updateComplete;
+  root.querySelector('#step-0-matching-0')!.dispatchEvent(new CustomEvent('ha-select-request',
+    {detail: {value: 'tea'}}));
+  await component.updateComplete;
+  root.querySelector('#shopping-list-0-matching-0')!.dispatchEvent(new CustomEvent('ha-select-request',
+    {detail: {value: 'weekly'}}));
+  await component.updateComplete;
+  root.querySelector('#quantity-0-matching-0')!.dispatchEvent(new CustomEvent('ha-value-request',
+    {detail: {value: '3'}}));
+  await component.updateComplete;
+  press('Simple editor');
+  await component.updateComplete;
+  expect(summary()).toContain('Shopping request · Tea · 3 pieces · Weekly');
+  expect(summary()).not.toContain('Shopping request · Flour');
+  component.language = 'es';
+  await component.updateComplete;
+  expect(summary()).toContain('Solicitud de compra · Tea · 3 unidades · Weekly');
+  component.language = 'en';
+  await component.updateComplete;
+  press('Open Advanced editor');
+  await component.updateComplete;
+  press('Add Shopping request to this path');
+  await component.updateComplete;
+  press('Simple editor');
+  await component.updateComplete;
+  expect(summary()).toContain('Shopping request · Pantry product · Quantity to request · Destination shopping list');
+});
+
+test('moving a grouped or negated choice restores focus to its rendered condition', async () => {
+  for (const condition of [
+    {kind: 'not', child: {kind: 'stock_below_minimum', product_id: 'soap'}} as const,
+    {kind: 'all', children: [{kind: 'stock_below_minimum', product_id: 'soap'}]} as const,
+  ]) {
+    const component = document.createElement('domus-automation-sequences');
+    component.view = {drafts: empty, rule: {...rule, plan: {version: 6, trigger: {kind: 'manual'}, condition: null,
+      steps: [{kind: 'condition.choose', condition, matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: []},
+        {kind: 'task.create', title: 'Later task'}]}}, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+    document.body.append(component);
+    await component.updateComplete;
+    const root = component.shadowRoot!;
+    const press = (label: string) => Array.from(root.querySelectorAll('vyp-ha-button'))
+      .find(button => button.state.label === label)!.dispatchEvent(new CustomEvent('ha-press-request'));
+    press('Open Advanced editor');
+    await component.updateComplete;
+    press('Move down');
+    await component.updateComplete;
+    await vi.waitFor(() => expect(root.activeElement?.id).toBe('stock-product-choice-1-0'));
+    press('Move up');
+    await component.updateComplete;
+    await vi.waitFor(() => expect(root.activeElement?.id).toBe('stock-product-choice-0-0'));
+    component.remove();
+  }
+});
+
+test('a branching revision is visible during conflict review without discarding local flat edits', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'Buy soap'}],
+      otherwise: [{kind: 'task.create', title: 'Use stocked soap'}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule, run: null, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  const intents = vi.fn();
+  component.addEventListener('domus-automation-sequence-intent', intents);
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  component.view = {...initial, rule: {...rule, plan: branchPlan, draft: {...rule.draft, revision: three, stepCount: 1}},
+    editConflict: {id: 'sequence', revision: two}};
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const review = root.querySelector('[aria-labelledby="latest-conflict-draft"]')!;
+  expect(review.textContent).toContain('If condition matches / Otherwise');
+  expect(review.textContent).toContain('Product ID for stock below minimum · soap');
+  expect(review.textContent).toContain('Buy soap');
+  expect(review.textContent).toContain('Use stocked soap');
+  component.view = {...initial, rule: {...rule, plan: {...branchPlan, steps: [{...branchPlan.steps[0],
+    otherwise: []} as SequencePlan['steps'][number]]}, draft: {...rule.draft, revision: three, stepCount: 1}},
+  editConflict: {id: 'sequence', revision: two}};
+  await component.updateComplete;
+  expect(review.textContent).toContain('No steps in this path.');
+  component.language = 'es';
+  await component.updateComplete;
+  expect(review.textContent).toContain('No hay pasos en esta ruta.');
+  component.language = 'en';
+  await component.updateComplete;
+  const keep = Array.from(root.querySelectorAll('vyp-ha-button')).find(button =>
+    button.state.label === 'Keep my edits for the next revision')!;
+  keep.dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const saveButton = Array.from(root.querySelectorAll('vyp-ha-button')).find(button =>
+    button.state.label === 'Save draft')!;
+  saveButton.dispatchEvent(new CustomEvent('ha-press-request'));
+  expect(JSON.parse(intents.mock.lastCall?.[0].detail.body)).toMatchObject({version: 3,
+    expected_revision: three, steps: plan.steps});
+});
+
+test('a denied branch shows Shopping help only when the chosen path still needs it', async () => {
+  const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [shoppingStep], otherwise: [{kind: 'wait', seconds: 0}]},
+  ]};
+  const denied: SequenceRunDetail = {...completed, plan: branchPlan, status: 'denied', settled: 0, total: 2,
+    chosenPath: 'matching', choiceMatched: true, skippedSteps: 1, results: [], availableTasks: []};
+  const component = document.createElement('domus-automation-sequences');
+  const initial: SequenceView = {drafts: empty, rule: null, run: denied, history: null, preview: null,
+    editRevision: 1, busy: false, pending: false, readOnly: false, notice: null, operationId: null};
+  component.view = initial;
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  expect(root.textContent).toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, chosenPath: 'otherwise', choiceMatched: false}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, chosenPath: null, choiceMatched: null, skippedSteps: 0}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, settled: 1,
+    results: [{index: 1, completedAt: 10_000, deadline: null, taskOperationId: null, taskOccurrenceId: null,
+      shopping: {operationId: 'shopping-op', extraId: 'extra', listId: 'baking', productId: 'flour'}}]}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+  const taskBeforeShopping: SequencePlan = {...branchPlan, steps: [{kind: 'condition.choose',
+    condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+    matching: [{kind: 'task.create', title: 'First task'}, shoppingStep], otherwise: []}]};
+  component.view = {...initial, run: {...denied, plan: taskBeforeShopping, settled: 0, results: []}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, plan: taskBeforeShopping, settled: 1,
+    results: [{index: 1, completedAt: 10_000, deadline: null, taskOperationId: 'task-op',
+      taskOccurrenceId: 'task', shopping: undefined}]}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, plan: {...taskBeforeShopping,
+    steps: [...taskBeforeShopping.steps, shoppingStep]}, choiceMatched: null, chosenPath: null,
+    settled: 0, results: []}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+});
 
 test('Shopping authoring keeps the selected quantity and names through review and links settled results', async () => {
   const component = document.createElement('domus-automation-sequences');
@@ -842,6 +1501,13 @@ test('history distinguishes waiting and retained task links from unavailable eff
     buttons.find(button => button.state.label.startsWith(label))!.dispatchEvent(new CustomEvent('ha-press-request'));
   };
   expect(root.textContent).toContain('Waiting until the saved deadline');
+  expect(root.textContent).toContain('Wait in seconds · 5 · Waiting until the saved deadline');
+  component.view = {...initial, run: {...waiting, status: 'cancelled'}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Wait in seconds · 5 · Stopped during wait');
+  expect(root.textContent).toContain('Follow-up · Not run');
+  component.view = initial;
+  await component.updateComplete;
   press('Refresh sequences');
   expect(intents.mock.lastCall?.[0].detail.type).toBe('drafts');
   press('Waiting until the saved deadline ·');
@@ -920,7 +1586,7 @@ test('daily authoring keeps grouped conditions, reviews timing and exposes pendi
   component.view = initial;
   await component.updateComplete;
   await press('Preview');
-  component.view = {...initial, preview: true};
+  component.view = {...initial, preview: {matched: true}};
   await component.updateComplete;
   expect(root.textContent).toContain('The condition is met now.');
   await press('Adopt new timing');
@@ -1037,7 +1703,7 @@ test('grouped stock conditions can be created, edited and simplified through the
   expect(intents.mock.lastCall?.[0].detail.plan.condition).toEqual({
     kind: 'all', children: [stock('milk'), {kind: 'not', child: stock('tea')}],
   });
-  component.view = {...initial, preview: true};
+  component.view = {...initial, preview: {matched: true}};
   await component.updateComplete;
   await input('stock-product-root-1-0', ' tea ');
   expect(root.textContent).toContain('The condition is met now.');
@@ -1294,7 +1960,7 @@ test('condition previews disappear when the authored condition changes or a draf
   await press('Enable revision');
   expect(root.querySelector('vyp-ha-dialog')?.state.description).toBe('Enable the saved sequence for this household?');
   await press('Preview');
-  component.view = {...initial, preview: false};
+  component.view = {...initial, preview: {matched: false}};
   await component.updateComplete;
   expect(root.textContent).toContain('The condition is not met now.');
   const product = root.querySelector('#stock-product')!;
@@ -1305,7 +1971,7 @@ test('condition previews disappear when the authored condition changes or a draf
   await component.updateComplete;
   expect(root.textContent).not.toContain('The condition is not met now.');
   await press('Preview');
-  component.view = {...initial, preview: true};
+  component.view = {...initial, preview: {matched: true}};
   await component.updateComplete;
   expect(root.textContent).toContain('The condition is met now.');
   await press('New sequence');

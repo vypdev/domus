@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import type {Locator} from '@playwright/test';
+import {entryOrigin} from './entry-origin';
 
 const ingress = '/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 
@@ -11,7 +12,7 @@ for (const mode of ['native','standalone'] as const) {
 
       test('keeps draft destinations through navigation, original recovery and rename', async ({page,context,request}, info) => {
         test.setTimeout(90_000);
-        const origin = `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
+        const origin = entryOrigin(mode);
         const base = origin + (mode === 'native' ? ingress : '') + '/';
         const commands = base + 'api/v1/inventory/commands';
         const text = (en:string,es:string) => touch ? es : en;

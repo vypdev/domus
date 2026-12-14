@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.0.0-edge.148
+
+- Show a translated empty prompt in the automation sequence selectors in English and Spanish.
+
+## 0.0.0-edge.147
+
+- Restore keyboard focus after removing or moving an effect inside a conditional choice, including while Shopping choices load.
+
+## 0.0.0-edge.146
+
+- Reject gaps in settled automation run results so history cannot mark an earlier effect unrun after a later effect settled.
+
+## 0.0.0-edge.145
+
+- Clear an automation preview when its author moves or removes a top-level step.
+
+## 0.0.0-edge.144
+
+- Keep conditional choices within the 32-task limit while allowing a wait path when the task budget is full.
+
+## 0.0.0-edge.143
+
+- Show the locally edited Shopping product, quantity, unit and destination list in both Simple choice paths.
+
+## 0.0.0-edge.142
+
+- Keep keyboard focus on the moved effect or grouped choice condition when reordering a sequence.
+- Distinguish an active or stopped wait from work that has not started in run history.
+
+## 0.0.0-edge.141
+
+- Show the latest choice condition and both paths when reviewing a conflicting draft.
+- Tie denied-run Shopping guidance to the first pending effect and reject unknown admission receipt versions.
+
+## 0.0.0-edge.140
+
+- Accept and recover version-2 conditional sequence admission receipts so later runs remain available.
+
+## 0.0.0-edge.139
+
+- Add one conditional choice to advanced automation sequences, with a durable selected path and shared continuation.
+- Show both possible paths in preview and the chosen, skipped and retained effects in run history.
+
 ## 0.0.0-edge.138
 
 - Add an opt-in Home Assistant calendar showing completed tasks at their recorded times.

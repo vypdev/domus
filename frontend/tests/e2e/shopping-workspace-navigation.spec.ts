@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
 import type {APIRequestContext, BrowserContext, Locator, Page} from '@playwright/test';
+import {entryOrigin} from './entry-origin';
 
 // These are variants of the six cases in the #162 unit of application-experience.md.
 // Deployment variants do not create additional native SDD case identities.
@@ -8,7 +9,7 @@ type Mode = 'native' | 'standalone';
 test.use({hasTouch:true});
 
 async function create(page: Page, context: BrowserContext, request: APIRequestContext, mode: Mode) {
-  const origin = `http://127.0.0.1:${mode === 'native' ? 56174 : 56175}`;
+  const origin = entryOrigin(mode);
   const base = origin + (mode === 'native' ? ingress : '') + '/';
   if (process.env.DOMUS_BROWSER_IMAGE) {
     const image = await request.get(origin + '/__fixture__/image');

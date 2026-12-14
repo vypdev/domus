@@ -18,10 +18,12 @@ from domus.application.automation_sequences import (
 from domus.domain.automation import (
     MAX_SEQUENCE_STEPS,
     MAX_SEQUENCE_WAIT_SECONDS,
-    AutomationConditionResult,
     AutomationDraft,
     AutomationSequence,
+    ChoiceStep,
+    ConditionDecision,
     DailyTrigger,
+    SequenceEffectStep,
     SequenceStep,
     SequenceTrigger,
     ShoppingStep,
@@ -78,13 +80,41 @@ class TaskApprovalTriggerBody(StrictModel):
     definition_id: Identifier
 
 
-type SequenceStepBody = Annotated[
+type SequenceEffectBody = Annotated[
     CreateTaskProposalBody | SequenceWaitBody | SequenceShoppingBody, Field(discriminator="kind")
 ]
 
 
+class SequenceChoiceBody(StrictModel):
+    kind: Literal["condition.choose"]
+    condition: ConditionBody
+    matching: list[SequenceEffectBody] = Field(min_length=1, max_length=MAX_SEQUENCE_STEPS)
+    otherwise: list[SequenceEffectBody] = Field(max_length=MAX_SEQUENCE_STEPS)
+
+
+type SequenceStepBody = Annotated[
+    CreateTaskProposalBody | SequenceWaitBody | SequenceShoppingBody | SequenceChoiceBody,
+    Field(discriminator="kind"),
+]
+
+
+def _effect(
+    step: CreateTaskProposalBody | SequenceWaitBody | SequenceShoppingBody,
+) -> SequenceEffectStep:
+    if isinstance(step, CreateTaskProposalBody):
+        return TaskStep(step.title)
+    if isinstance(step, SequenceWaitBody):
+        return WaitStep(step.seconds)
+    return ShoppingStep(
+        step.product_id,
+        step.list_id,
+        BaseUnit(step.base_unit),
+        MaterialQuantity(step.quantity),
+    )
+
+
 class SequencePlanBody(StrictModel):
-    version: Literal[3, 4, 5]
+    version: Literal[3, 4, 5, 6]
     trigger: Annotated[
         ManualTriggerBody | DailyTriggerBody | TaskApprovalTriggerBody, Field(discriminator="kind")
     ]
@@ -99,10 +129,6 @@ class SequencePlanBody(StrictModel):
         return value
 
     def domain(self) -> AutomationSequence:
-        if self.version != 5 and (
-            isinstance(self.trigger, TaskApprovalTriggerBody) != (self.version == 4)
-        ):
-            raise InvalidInput("invalid_automation_rule")
         trigger: SequenceTrigger
         match self.trigger:
             case TaskApprovalTriggerBody(definition_id=definition_id):
@@ -113,25 +139,29 @@ class SequencePlanBody(StrictModel):
                 trigger = "manual"
         steps: list[SequenceStep] = []
         for step in self.steps:
-            if isinstance(step, CreateTaskProposalBody):
-                steps.append(TaskStep(step.title))
-            elif isinstance(step, SequenceWaitBody):
-                steps.append(WaitStep(step.seconds))
-            else:
+            if isinstance(step, SequenceChoiceBody):
                 steps.append(
-                    ShoppingStep(
-                        step.product_id,
-                        step.list_id,
-                        BaseUnit(step.base_unit),
-                        MaterialQuantity(step.quantity),
+                    ChoiceStep(
+                        _condition(step.condition),
+                        tuple(_effect(child) for child in step.matching),
+                        tuple(_effect(child) for child in step.otherwise),
                     )
                 )
+            else:
+                steps.append(_effect(step))
         plan = AutomationSequence(
             trigger, None if self.condition is None else _condition(self.condition), tuple(steps)
         )
-        if plan.requests_shopping != (self.version == 5):
+        if plan.document().decode()["version"] != self.version:
             raise InvalidInput("invalid_automation_rule")
         return plan
+
+
+class SequencePreviewDetail(StrictModel):
+    matched: bool
+    conditions: tuple[ConditionDecision, ...]
+    choice_matched: bool | None = None
+    choice_conditions: tuple[ConditionDecision, ...] | None = None
 
 
 class SequenceSaveBody(SequencePlanBody):
@@ -148,12 +178,14 @@ class SequenceDraftSummary(StrictModel):
 
     @classmethod
     def fields(cls, value: AutomationDraft[AutomationSequence]) -> dict[str, object]:
-        title = next((step.title for step in value.rule.steps if isinstance(step, TaskStep)), None)
+        title = next(
+            (step.title for step in value.rule.effect_steps if isinstance(step, TaskStep)), None
+        )
         return {
             "rule_id": value.rule_id,
             "revision": str(value.revision),
             "title": title,
-            "steps": len(value.rule.steps),
+            "steps": len(value.rule.effect_steps),
             **({"requests_shopping": True} if value.rule.requests_shopping else {}),
         }
 
@@ -214,10 +246,22 @@ class SequenceRunSummary(StrictModel):
     wait_until_ms: int | None
     settled_steps: int
     total_steps: int
+    chosen_path: Literal["matching", "otherwise"] | None = None
+    skipped_steps: int = 0
     approval_reopened: Literal[True] | None = None
 
     @classmethod
     def fields(cls, run: AutomationSequenceRun) -> dict[str, object]:
+        choice = next(
+            (step for step in run.progress.plan.steps if isinstance(step, ChoiceStep)), None
+        )
+        chosen = run.progress.choice_matched
+        chosen_path = None if chosen is None else "matching" if chosen else "otherwise"
+        skipped_steps = (
+            0
+            if choice is None or chosen is None
+            else len(choice.otherwise if chosen else choice.matching)
+        )
         return {
             "rule_id": run.binding.rule_id,
             "rule_revision": str(run.binding.rule_revision),
@@ -226,8 +270,16 @@ class SequenceRunSummary(StrictModel):
             "status": run.progress.status,
             "admitted_at": run.admitted_at,
             "wait_until_ms": run.progress.wait_until_ms,
-            "settled_steps": run.progress.index,
-            "total_steps": len(run.progress.plan.steps),
+            "settled_steps": len(run.results),
+            "total_steps": len(run.progress.plan.effect_steps),
+            **(
+                {
+                    "chosen_path": chosen_path,
+                    "skipped_steps": skipped_steps,
+                }
+                if choice is not None
+                else {}
+            ),
             **(
                 {"approval_reopened": True}
                 if run.approval is not None and run.approval.reopened
@@ -256,6 +308,7 @@ class SequenceRunDetail(SequenceRunSummary):
     plan: str = Field(max_length=65_536, description="Canonical JSON of the pinned versioned plan.")
     planned: DailyTimeBody | None
     condition_matched: bool | None
+    choice_matched: bool | None = None
     results: tuple[SequenceStepDetail, ...]
     available_tasks: tuple[Identifier, ...]
     source_task_id: Identifier | None = None
@@ -306,12 +359,29 @@ def create_automation_sequence_router(
         )
 
     @router.post(
-        "/preview", response_model=AutomationConditionResult, openapi_extra=_PREVIEW_HEADERS
+        "/preview",
+        response_model=SequencePreviewDetail,
+        response_model_exclude_unset=True,
+        openapi_extra=_PREVIEW_HEADERS,
     )
     def preview(
         request: Request, body: SequencePlanBody, query: Annotated[_EmptyQuery, Query()]
-    ) -> AutomationConditionResult:
-        return context(request).automation_sequences.preview(body.domain())
+    ) -> SequencePreviewDetail:
+        sampled = context(request).automation_sequences.preview(body.domain())
+        return SequencePreviewDetail.model_validate(
+            {
+                "matched": sampled.matched,
+                "conditions": sampled.conditions,
+                **(
+                    {
+                        "choice_matched": sampled.choice.matched,
+                        "choice_conditions": sampled.choice.conditions,
+                    }
+                    if sampled.choice is not None
+                    else {}
+                ),
+            }
+        )
 
     @router.get("/requests/{action}/{key}", response_model=ReceiptResponse)
     def original(
@@ -415,6 +485,11 @@ def create_automation_sequence_router(
                 "condition_matched": None
                 if value.approval is not None and value.approval.reopened
                 else value.progress.condition_matched,
+                **(
+                    {"choice_matched": value.progress.choice_matched}
+                    if value.progress.plan.choice_position is not None
+                    else {}
+                ),
                 "results": view.results,
                 "available_tasks": view.available_tasks,
                 **({"source_task_id": view.source_task_id} if value.approval is not None else {}),

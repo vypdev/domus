@@ -8,6 +8,7 @@ from domus.domain.automation import (
     MAX_SEQUENCE_STEPS,
     AutomationControl,
     AutomationSequence,
+    ChoiceStep,
     DailyTrigger,
     SequenceStep,
     ShoppingStep,
@@ -64,12 +65,13 @@ class SequenceProgress:
     condition_matched: bool | None = None
     wait_until_ms: int | None = None
     halt_reason: SequenceHalt | None = None
+    choice_matched: bool | None = None
 
     def __post_init__(self) -> None:
         if (
             not isinstance(self.plan, AutomationSequence)
             or type(self.index) is not int
-            or not 0 <= self.index <= len(self.plan.steps)
+            or not self.plan.cursor_allowed(self.index, self.choice_matched)
             or (self.condition_matched is not None and type(self.condition_matched) is not bool)
             or (self.condition_matched is not True and self.index != 0)
         ):
@@ -87,7 +89,7 @@ class SequenceProgress:
 
     @property
     def step(self) -> SequenceStep | None:
-        return self.plan.steps[self.index] if self.index < len(self.plan.steps) else None
+        return self.plan.step_at(self.index)
 
     @property
     def status(self) -> SequenceStatus:
@@ -110,6 +112,17 @@ class SequenceProgress:
             raise InvalidInput("invalid_automation_condition")
         return replace(self, condition_matched=matched)
 
+    def record_choice(self, matched: bool) -> SequenceProgress:
+        if self.status is not SequenceStatus.RUNNING or not isinstance(self.step, ChoiceStep):
+            raise Conflict("automation_sequence_choice_unavailable")
+        if type(matched) is not bool:
+            raise InvalidInput("invalid_automation_condition")
+        return replace(
+            self,
+            index=self.plan.next_position(self.index, matched),
+            choice_matched=matched,
+        )
+
     def enter_wait(self, now_ms: int) -> SequenceProgress:
         step = self.step
         if self.status is not SequenceStatus.RUNNING or not isinstance(step, WaitStep):
@@ -125,17 +138,21 @@ class SequenceProgress:
         _instant(now_ms)
         if now_ms < deadline:
             return self
-        return replace(self, wait_until_ms=None, index=self.index + 1)
+        return replace(
+            self,
+            wait_until_ms=None,
+            index=self.plan.next_position(self.index, self.choice_matched),
+        )
 
     def finish_task(self) -> SequenceProgress:
         if self.status is not SequenceStatus.RUNNING or not isinstance(self.step, TaskStep):
             raise Conflict("automation_sequence_task_unavailable")
-        return replace(self, index=self.index + 1)
+        return replace(self, index=self.plan.next_position(self.index, self.choice_matched))
 
     def finish_shopping(self) -> SequenceProgress:
         if self.status is not SequenceStatus.RUNNING or not isinstance(self.step, ShoppingStep):
             raise Conflict("automation_sequence_shopping_unavailable")
-        return replace(self, index=self.index + 1)
+        return replace(self, index=self.plan.next_position(self.index, self.choice_matched))
 
     def halt(self, reason: SequenceHalt) -> SequenceProgress:
         if not self.status.pending:
@@ -352,16 +369,18 @@ class AutomationSequenceRun:
             validate_identifier(self.admitted_by)
             validate_identifier(self.admission_actor)
             validate_identifier(self.admission_key)
-        if type(self.results) is not tuple or len(self.results) != self.progress.index:
+        expected = self.progress.plan.result_positions_before(
+            self.progress.index, self.progress.choice_matched
+        )
+        if type(self.results) is not tuple or len(self.results) != len(expected):
             raise InvalidInput("invalid_automation_sequence_run")
         for index, result in enumerate(self.results):
+            step = self.progress.plan.step_at(expected[index])
             if (
                 not isinstance(result, SequenceStepResult)
-                or result.index != index
-                or (result.deadline_ms is not None)
-                != isinstance(self.progress.plan.steps[index], WaitStep)
-                or (result.shopping is not None)
-                != isinstance(self.progress.plan.steps[index], ShoppingStep)
+                or result.index != expected[index]
+                or (result.deadline_ms is not None) != isinstance(step, WaitStep)
+                or (result.shopping is not None) != isinstance(step, ShoppingStep)
             ):
                 raise InvalidInput("invalid_automation_sequence_run")
 

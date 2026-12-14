@@ -1,10 +1,10 @@
 import {chromium,expect,test} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import type {APIRequestContext,BrowserContext,Locator,Page} from '@playwright/test';
+import {entryOrigin as origin} from './entry-origin';
 
 const prefix='/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 type Mode='native'|'standalone';
-const origin=(mode:Mode)=>`http://127.0.0.1:${mode==='native'?56174:56175}`;
 const base=(mode:Mode)=>origin(mode)+(mode==='native'?prefix:'');
 const journalKey='domus.administration.journal.v1';
 const statistics=async(request:APIRequestContext,mode:Mode)=>(await request.get(origin(mode)+'/__fixture__/stats')).json();

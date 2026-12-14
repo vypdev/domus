@@ -7,6 +7,7 @@ from datetime import timedelta
 from domus.application.authorization import HouseholdAccess
 from domus.application.automation_preview import (
     evaluate_sequence,
+    evaluate_sequence_choice,
     owned_product,
     require_configuration,
 )
@@ -33,6 +34,8 @@ from domus.domain.automation import (
     AutomationControl,
     AutomationDraft,
     AutomationSequence,
+    ChoiceStep,
+    ConditionDecision,
     DailyTrigger,
     ShoppingStep,
     TaskApprovalTrigger,
@@ -139,6 +142,13 @@ class SequenceRunPage:
 
 
 @dataclass(frozen=True, slots=True)
+class SequencePreviewResult:
+    matched: bool
+    conditions: tuple[ConditionDecision, ...]
+    choice: AutomationConditionResult | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SequenceRunView:
     run: AutomationSequenceRun
     available_tasks: tuple[str, ...]
@@ -160,7 +170,7 @@ class SequenceRunView:
             }
             effect = result.shopping
             if effect is not None:
-                step = self.run.progress.plan.steps[result.index]
+                step = self.run.progress.plan.step_at(result.index)
                 assert isinstance(step, ShoppingStep)
                 available = effect.extra_id in self.available_shopping
                 value["shopping"] = {
@@ -231,7 +241,7 @@ def _fact(
 
 
 def _require_shopping_targets(unit: UnitOfWork, home: str, plan: AutomationSequence) -> None:
-    for step in plan.steps:
+    for step in plan.effect_steps:
         if isinstance(step, ShoppingStep):
             ShoppingRequest.from_step(step).resolve(unit, home)
 
@@ -328,14 +338,19 @@ class AutomationSequences:
             # Keep the enabled control available when the next time cannot be resolved.
             return None
 
-    def preview(self, plan: AutomationSequence) -> AutomationConditionResult:
+    def preview(self, plan: AutomationSequence) -> SequencePreviewResult:
         human = self.read_actor()
         with self.transactions.read() as unit:
             home = self.scope.require(unit).household_id
             require_configuration(unit, home, human)
             _require_approval_source(unit, home, human, plan)
             _require_shopping_targets(unit, home, plan)
-            return evaluate_sequence(unit, home, plan)
+            initial = evaluate_sequence(unit, home, plan)
+            choice = next((step for step in plan.steps if isinstance(step, ChoiceStep)), None)
+            sampled = (
+                None if choice is None else evaluate_sequence_choice(unit, home, choice.condition)
+            )
+            return SequencePreviewResult(initial.matched, initial.conditions, sampled)
 
     def _cursor_binding(
         self, unit: UnitOfWork, human: HumanIdentity, home: str, rule_id: str | None, limit: int

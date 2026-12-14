@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test';
 import type {Locator, Route} from '@playwright/test';
+import {entryOrigin} from './entry-origin';
 
 const ingress='/api/hassio_ingress/fixture_domus_supervisor_1234567890';
 
@@ -8,8 +9,7 @@ for(const mode of ['native','standalone'] as const)for(const locale of ['en','es
     test.use({hasTouch:locale==='es',viewport:{width:locale==='es'?390:1120,height:844}});
     test('literal fields, deliberate conflict review and original recovery preserve independent drafts',async({page,context,request,playwright},info)=>{
       test.setTimeout(120_000);page.setDefaultTimeout(15_000);
-      const port=Number(process.env.DOMUS_METADATA_FIXTURE_PORT_BASE??56174)+(mode==='native'?0:1);
-      const origin=`http://127.0.0.1:${port}`;
+      const origin=entryOrigin(mode);
       const base=origin+(mode==='native'?ingress:'')+'/',commands=base+'api/v1/inventory/commands';
       const text=(en:string,es:string)=>locale==='es'?es:en;
       const activate=async(control:Locator)=>{await expect(control).toBeEnabled();

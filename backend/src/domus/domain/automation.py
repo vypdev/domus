@@ -18,6 +18,7 @@ DAILY_AUTOMATION_RULE_VERSION = 2
 SEQUENCE_AUTOMATION_RULE_VERSION = 3
 APPROVAL_SEQUENCE_RULE_VERSION = 4
 SHOPPING_SEQUENCE_RULE_VERSION = 5
+CHOICE_SEQUENCE_RULE_VERSION = 6
 SHOPPING_REQUEST_ACTION = "shopping.add-extra"
 MAX_RULE_NODES = 64
 MAX_CONDITION_DEPTH = 8
@@ -145,9 +146,11 @@ def _read_condition(value: JsonValue) -> Condition:
             raise InvalidInput("invalid_automation_condition")
 
 
-def _require_node_budget(condition: Condition | None, initial_nodes: int) -> None:
+def _require_node_budget(condition: Condition | None, initial_nodes: int) -> int:
     pending = [] if condition is None else [(condition, 1)]
     size = initial_nodes
+    if size > MAX_RULE_NODES:
+        raise InvalidInput("automation_rule_node_limit")
     while pending:
         current, depth = pending.pop()
         if depth > MAX_CONDITION_DEPTH:
@@ -157,6 +160,7 @@ def _require_node_budget(condition: Condition | None, initial_nodes: int) -> Non
         if size + len(pending) + len(children) > MAX_RULE_NODES:
             raise InvalidInput("automation_rule_node_limit")
         pending.extend((child, depth + 1) for child in reversed(children))
+    return size
 
 
 def _stock_products(condition: Condition | None) -> tuple[str, ...]:
@@ -278,10 +282,40 @@ class ShoppingStep:
         }
 
 
-type SequenceStep = TaskStep | WaitStep | ShoppingStep
+type SequenceEffectStep = TaskStep | WaitStep | ShoppingStep
+
+
+@dataclass(frozen=True, slots=True)
+class ChoiceStep:
+    condition: Condition
+    matching: tuple[SequenceEffectStep, ...]
+    otherwise: tuple[SequenceEffectStep, ...] = ()
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.condition, (StockCondition, ConditionGroup, NegatedCondition))
+            or type(self.matching) is not tuple
+            or not self.matching
+            or type(self.otherwise) is not tuple
+            or not all(
+                isinstance(step, (TaskStep, WaitStep, ShoppingStep))
+                for step in (*self.matching, *self.otherwise)
+            )
+        ):
+            raise InvalidInput("invalid_automation_choice")
+
+
+type SequenceStep = SequenceEffectStep | ChoiceStep
 
 
 def _step_value(step: SequenceStep) -> JsonObject:
+    if isinstance(step, ChoiceStep):
+        return {
+            "kind": "condition.choose",
+            "condition": _condition_value(step.condition),
+            "matching": [_step_value(child) for child in step.matching],
+            "otherwise": [_step_value(child) for child in step.otherwise],
+        }
     if isinstance(step, TaskStep):
         return {"kind": "task.create", "title": step.title}
     if isinstance(step, ShoppingStep):
@@ -289,7 +323,7 @@ def _step_value(step: SequenceStep) -> JsonObject:
     return {"kind": "wait", "seconds": step.seconds}
 
 
-def _read_step(value: JsonValue) -> SequenceStep:
+def _read_step(value: JsonValue) -> SequenceEffectStep:
     match value:
         case {"kind": "task.create", "title": str() as title, **extra} if not extra:
             return TaskStep(title)
@@ -308,6 +342,24 @@ def _read_step(value: JsonValue) -> SequenceStep:
             raise InvalidInput("invalid_automation_step")
 
 
+def _read_choice(value: JsonValue) -> ChoiceStep:
+    match value:
+        case {
+            "kind": "condition.choose",
+            "condition": condition,
+            "matching": list() as matching,
+            "otherwise": list() as otherwise,
+            **extra,
+        } if not extra:
+            return ChoiceStep(
+                _read_condition(condition),
+                tuple(_read_step(step) for step in matching),
+                tuple(_read_step(step) for step in otherwise),
+            )
+        case _:
+            raise InvalidInput("invalid_automation_choice")
+
+
 @dataclass(frozen=True, slots=True)
 class AutomationSequence:
     """The typed plan shared by all sequence entrypoints."""
@@ -323,19 +375,119 @@ class AutomationSequence:
             raise InvalidInput("invalid_automation_rule")
         if type(self.steps) is not tuple or not 1 <= len(self.steps) <= MAX_SEQUENCE_STEPS:
             raise InvalidInput("invalid_automation_steps")
-        if not all(isinstance(step, (TaskStep, WaitStep, ShoppingStep)) for step in self.steps):
+        if not all(
+            isinstance(step, (TaskStep, WaitStep, ShoppingStep, ChoiceStep)) for step in self.steps
+        ):
             raise InvalidInput("invalid_automation_step")
-        if sum(isinstance(step, TaskStep) for step in self.steps) > MAX_SEQUENCE_TASKS:
+        if sum(isinstance(step, ChoiceStep) for step in self.steps) > 1:
+            raise InvalidInput("invalid_automation_choice")
+        effects = self.effect_steps
+        if sum(isinstance(step, TaskStep) for step in effects) > MAX_SEQUENCE_TASKS:
             raise InvalidInput("automation_task_limit")
-        _require_node_budget(self.condition, 1 + len(self.steps))
+        choice = next((step for step in self.steps if isinstance(step, ChoiceStep)), None)
+        choice_nodes = 0 if choice is None else _require_node_budget(choice.condition, 0)
+        _require_node_budget(self.condition, 1 + len(self.authored_steps) + choice_nodes)
+
+    @property
+    def authored_steps(self) -> tuple[SequenceStep, ...]:
+        """Assign one stable authored position to every step on either path."""
+        authored: list[SequenceStep] = []
+        for step in self.steps:
+            authored.append(step)
+            if isinstance(step, ChoiceStep):
+                authored.extend(step.matching)
+                authored.extend(step.otherwise)
+        return tuple(authored)
+
+    @property
+    def effect_steps(self) -> tuple[SequenceEffectStep, ...]:
+        return tuple(
+            step
+            for step in self.authored_steps
+            if isinstance(step, (TaskStep, WaitStep, ShoppingStep))
+        )
+
+    @property
+    def choice_position(self) -> int | None:
+        return next(
+            (
+                index
+                for index, step in enumerate(self.authored_steps)
+                if isinstance(step, ChoiceStep)
+            ),
+            None,
+        )
+
+    def step_at(self, position: int) -> SequenceStep | None:
+        authored = self.authored_steps
+        return authored[position] if 0 <= position < len(authored) else None
+
+    def next_position(self, position: int, chosen: bool | None) -> int:
+        step = self.step_at(position)
+        if step is None:
+            raise InvalidInput("invalid_automation_step_index")
+        if isinstance(step, ChoiceStep):
+            if type(chosen) is not bool:
+                raise InvalidInput("invalid_automation_choice")
+            return position + 1 if chosen else position + 1 + len(step.matching)
+        choice_position = self.choice_position
+        if choice_position is not None:
+            choice = self.step_at(choice_position)
+            assert isinstance(choice, ChoiceStep)
+            if chosen is True and position == choice_position + len(choice.matching):
+                return position + 1 + len(choice.otherwise)
+        return position + 1
+
+    def cursor_allowed(self, position: int, chosen: bool | None) -> bool:
+        authored = self.authored_steps
+        if not 0 <= position <= len(authored):
+            return False
+        choice_position = self.choice_position
+        if choice_position is None:
+            return chosen is None
+        choice = self.step_at(choice_position)
+        assert isinstance(choice, ChoiceStep)
+        after_matching = choice_position + 1 + len(choice.matching)
+        after_otherwise = after_matching + len(choice.otherwise)
+        if chosen is None:
+            return position <= choice_position
+        if type(chosen) is not bool:
+            return False
+        if chosen:
+            return choice_position < position < after_matching or after_otherwise <= position
+        return after_matching <= position
+
+    def result_positions_before(self, position: int, chosen: bool | None) -> tuple[int, ...]:
+        if not self.cursor_allowed(position, chosen):
+            raise InvalidInput("invalid_automation_sequence_progress")
+        choice_position = self.choice_position
+        choice = self.step_at(choice_position) if choice_position is not None else None
+        assert choice is None or isinstance(choice, ChoiceStep)
+        return tuple(
+            index
+            for index, step in enumerate(self.authored_steps[:position])
+            if not isinstance(step, ChoiceStep)
+            and (
+                choice is None
+                or choice_position is None
+                or index <= choice_position
+                or chosen is True
+                and (
+                    index < choice_position + 1 + len(choice.matching)
+                    or index >= choice_position + 1 + len(choice.matching) + len(choice.otherwise)
+                )
+                or chosen is False
+                and index >= choice_position + 1 + len(choice.matching)
+            )
+        )
 
     @property
     def creates_tasks(self) -> bool:
-        return any(isinstance(step, TaskStep) for step in self.steps)
+        return any(isinstance(step, TaskStep) for step in self.effect_steps)
 
     @property
     def requests_shopping(self) -> bool:
-        return any(isinstance(step, ShoppingStep) for step in self.steps)
+        return any(isinstance(step, ShoppingStep) for step in self.effect_steps)
 
     def document(self) -> JsonDocument:
         trigger = self.trigger
@@ -350,6 +502,8 @@ class AutomationSequence:
             trigger_value = _trigger_value(trigger)
         if self.requests_shopping:
             version = SHOPPING_SEQUENCE_RULE_VERSION
+        if self.choice_position is not None:
+            version = CHOICE_SEQUENCE_RULE_VERSION
         return JsonDocument.from_value(
             {
                 "version": version,
@@ -360,7 +514,11 @@ class AutomationSequence:
         )
 
     def stock_products(self) -> tuple[str, ...]:
-        return _stock_products(self.condition)
+        products = dict.fromkeys(_stock_products(self.condition))
+        for step in self.steps:
+            if isinstance(step, ChoiceStep):
+                products.update(dict.fromkeys(_stock_products(step.condition)))
+        return tuple(products)
 
     @classmethod
     def from_document(cls, document: JsonDocument) -> Self:
@@ -377,6 +535,7 @@ class AutomationSequence:
                     SEQUENCE_AUTOMATION_RULE_VERSION,
                     APPROVAL_SEQUENCE_RULE_VERSION,
                     SHOPPING_SEQUENCE_RULE_VERSION,
+                    CHOICE_SEQUENCE_RULE_VERSION,
                 )
                 and not extra
             ):
@@ -386,9 +545,20 @@ class AutomationSequence:
                 plan = cls(
                     _read_sequence_trigger(version, trigger),
                     None if condition is None else _read_condition(condition),
-                    tuple(_read_step(step) for step in steps),
+                    tuple(
+                        _read_choice(step)
+                        if version == CHOICE_SEQUENCE_RULE_VERSION
+                        and isinstance(step, dict)
+                        and step.get("kind") == "condition.choose"
+                        else _read_step(step)
+                        for step in steps
+                    ),
                 )
-                if plan.requests_shopping != (version == SHOPPING_SEQUENCE_RULE_VERSION):
+                if version == CHOICE_SEQUENCE_RULE_VERSION and plan.choice_position is None:
+                    raise InvalidInput("invalid_automation_rule")
+                if version != CHOICE_SEQUENCE_RULE_VERSION and plan.requests_shopping != (
+                    version == SHOPPING_SEQUENCE_RULE_VERSION
+                ):
                     raise InvalidInput("invalid_automation_rule")
                 return plan
             case _:
