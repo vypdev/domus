@@ -1,5 +1,5 @@
 import {isDailyTime} from '../application/automation-schedule-preview';
-import {authoredSequenceSteps, sequenceEffects, SEQUENCE_STATUSES} from '../application/automation-sequences';
+import {authoredSequenceSteps, sequenceEffects, sequenceTraceSteps, SEQUENCE_STATUSES} from '../application/automation-sequences';
 import type {SequenceDraft, SequencePlan, SequenceRequest, SequenceResult, SequenceRule,
   SequenceRun, SequenceRunDetail, SequenceServer, SequenceStep, SequenceEffect, SequenceWrite} from '../application/automation-sequences';
 import type {DraftScope} from '../application/automation-drafts';
@@ -174,16 +174,14 @@ function run(value: unknown, id: string): SequenceRunDetail {
   check(result.id === id && result.total === sequenceEffects(plan).length
     && Array.isArray(row.results) && row.results.length === result.settled);
   const results = row.results.map(stepResult);
+  const executable = sequenceTraceSteps(plan, choiceMatched).filter(({step, index, skipped}) =>
+    step.kind !== 'condition.choose' && !skipped
+    && (branch === undefined || choiceMatched !== null || index < choiceIndex));
   check(results.every((step, index) => {
-    const planned = authored[step.index];
-    if (!planned || planned.kind === 'condition.choose' || index > 0 && step.index <= results[index - 1].index
-      || (step.deadline !== null) !== (planned.kind === 'wait')) return false;
-    if (branch?.kind === 'condition.choose' && step.index > choiceIndex) {
-      if (choiceMatched === null) return false;
-      const alternate = choiceIndex + 1 + branch.matching.length;
-      if (choiceMatched && step.index >= alternate && step.index < alternate + branch.otherwise.length) return false;
-      if (!choiceMatched && step.index < alternate) return false;
-    }
+    const expected = executable[index];
+    if (!expected || step.index !== expected.index
+      || (step.deadline !== null) !== (expected.step.kind === 'wait')) return false;
+    const planned = expected.step;
     if (planned.kind !== 'shopping.add-extra') return step.shopping === undefined;
     return step.shopping !== undefined && (step.shopping.extraId === null
       || step.shopping.listId === planned.list_id && step.shopping.productId === planned.product_id);

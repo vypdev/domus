@@ -243,4 +243,26 @@ two independent wheel builds matched SHA-256
 All 268 Python files remain byte-identical to Edge.144, and all 272 wheel
 files match the pinned manifest. The worktree frontend build and wheel have
 the same file hashes and wheel digest. The 11 package and wheel checks pass.
-Exact-head image CI, review and installed Edge.145 acceptance remain open.
+Exact-head image CI, review and standalone acceptance remain open.
+
+Home Assistant upgraded the same isolated App `b116b389_domus_edge` to
+`0.0.0-edge.145` after creating a cold backup, and the App reported **running**.
+Ingress retained the synthetic `Domus QA 210 Edge139` household and the choice
+rule's saved revision 2 and enabled revision 1. Its preview showed the matching
+path at the household's current stock. Moving the choice before the first task
+removed the previous verdict and possible-path summary. Previewing that new
+order showed the matching path again; removing the choice then removed that
+second verdict and summary. Reopening the saved rule discarded these unsaved
+edits and restored both choice paths with revision 2/1 intact. No draft save,
+run admission, task creation or Shopping request was submitted in this test.
+
+Bugbot's review of `1a009f5` found a valid history-read gap: a strictly
+increasing result list could omit an earlier settled step, making a later
+effect appear completed while the missing one appeared unrun. The browser
+decoder now requires each result to match the executable prefix of its pinned
+plan, excluding only the unselected choice path. Directed HTTP regressions
+reject gaps in flat and branched runs and retain a valid pre-choice prefix.
+All 47 directed sequence cases and 2,685 frontend tests pass; the full suite
+retains 100% statements, branches, functions and lines globally and in all
+129 nonempty source files. A new exact-head candidate, CI and installed
+standalone acceptance are required for this source correction.

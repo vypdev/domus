@@ -249,6 +249,17 @@ function detail(run = completed) {
     }))};
 }
 
+test('flat run results cover every settled position in order', async () => {
+  const original = detail();
+  const body = {...original, status: 'running', settled_steps: 2,
+    results: [original.results[0], original.results[2]], available_tasks: ['now-present']};
+  const transport = vi.fn(async route => response(route, body));
+  const http = new HttpAutomationSequences(target, transport);
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  transport.mockImplementationOnce(async route => response(route, {...body, results: original.results.slice(0, 2)}));
+  expect(await http.run(scope, 'run').result).toMatchObject({results: [{index: 0}, {index: 1}]});
+});
+
 test('Shopping results retain the operation without exposing an unavailable target', async () => {
   const run = {...completed, plan: shoppingPlan, settled: 1, total: 1, availableTasks: [],
     results: [{index: 0, completedAt: 10_000, deadline: null, taskOperationId: null, taskOccurrenceId: null}]};
@@ -716,6 +727,9 @@ test('branch trace accepts only the selected authored positions', async () => {
   const http = new HttpAutomationSequences(target, transport);
   expect(await http.run(scope, 'run').result).toMatchObject({choiceMatched: true, chosenPath: 'matching',
     skippedSteps: 1, results: [{index: 1}, {index: 3}]});
+  transport.mockImplementationOnce(async route => response(route, {...raw, settled_steps: 1,
+    results: [task(3, 'store-task')], available_tasks: ['store-task']}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
   const wait = {index: 2, completed_at: 10_000, deadline_ms: 10_000,
     task_operation_id: null, task_occurrence_id: null};
   transport.mockImplementationOnce(async route => response(route, {...raw,
@@ -730,6 +744,16 @@ test('branch trace accepts only the selected authored positions', async () => {
     choice_matched: false, chosen_path: 'otherwise'}));
   await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
   transport.mockImplementationOnce(async route => response(route, {...raw, choice_matched: null, chosen_path: null}));
+  await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
+  const beforePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null,
+    steps: [{kind: 'task.create', title: 'Before'}, ...branchPlan.steps]};
+  const before = {...raw, status: 'running', plan: JSON.stringify(beforePlan), settled_steps: 1, total_steps: 4,
+    choice_matched: null, chosen_path: null, skipped_steps: 0,
+    results: [task(0, 'before-task')], available_tasks: ['before-task']};
+  transport.mockImplementationOnce(async route => response(route, before));
+  expect(await http.run(scope, 'run').result).toMatchObject({choiceMatched: null, results: [{index: 0}]});
+  transport.mockImplementationOnce(async route => response(route, {...before,
+    results: [task(2, 'soap-task')], available_tasks: ['soap-task']}));
   await expect(http.run(scope, 'run').result).rejects.toMatchObject({code: 'invalid_response'});
 });
 
