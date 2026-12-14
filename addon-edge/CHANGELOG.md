@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.140
+
+- Accept and recover version-2 conditional sequence admission receipts so later runs remain available.
+
 ## 0.0.0-edge.139
 
 - Add one conditional choice to advanced automation sequences, with a durable selected path and shared continuation.
