@@ -91,6 +91,7 @@ const COPY = {
     simpleEditor: 'Simple editor', advancedEditor: 'Advanced editor', openAdvanced: 'Open Advanced editor',
     branchingSummary: 'This plan has a conditional choice. Open Advanced to edit it; switching views keeps your changes.',
     addChoice: 'Add conditional choice', matching: 'If condition matches', otherwise: 'Otherwise',
+    emptyPath: 'No steps in this path.',
     alternateHelp: 'Optional alternate path', continuation: 'Continue after the choice',
     addBranchTask: 'Add task to this path', addBranchWait: 'Add wait to this path',
     addBranchShopping: 'Add Shopping request to this path', chosen: 'Chosen path', skipped: 'Skipped',
@@ -161,6 +162,7 @@ const COPY = {
     simpleEditor: 'Editor sencillo', advancedEditor: 'Editor avanzado', openAdvanced: 'Abrir editor avanzado',
     branchingSummary: 'Este plan tiene una elección condicional. Ábrelo en Avanzado para editarlo; cambiar de vista conserva tus cambios.',
     addChoice: 'Añadir elección condicional', matching: 'Si se cumple la condición', otherwise: 'Si no se cumple',
+    emptyPath: 'No hay pasos en esta ruta.',
     alternateHelp: 'Ruta alternativa opcional', continuation: 'Continuar después de la elección',
     addBranchTask: 'Añadir tarea a esta ruta', addBranchWait: 'Añadir espera a esta ruta',
     addBranchShopping: 'Añadir solicitud de compra a esta ruta', chosen: 'Ruta elegida', skipped: 'Omitido',
@@ -494,7 +496,12 @@ export class DomusAutomationSequences extends LitElement {
       <p>${this.copy('reviewConflict')}</p>
       <p>${plan.trigger.kind === 'daily' ? this.copy('daily') + ' · ' + plan.trigger.time : this.copy('manual')}</p>
       ${plan.condition === null ? html`<p>${this.copy('noCondition')}</p>` : this.conditionSummary(plan.condition)}
-      <ol>${plan.steps.map((step, index) => html`<li>${index + 1}. ${this.stepSummary(step)}</li>`)}</ol>
+      <ol>${plan.steps.map((step, index) => html`<li>${index + 1}. ${this.stepSummary(step)}
+        ${step.kind === 'condition.choose' ? html`<div>${this.conditionSummary(step.condition)}</div>
+          <p>${this.copy('matching')}</p><ol>${step.matching.map(effect => html`<li>${this.stepSummary(effect)}</li>`)}</ol>
+          <p>${this.copy('otherwise')}</p>${step.otherwise.length
+            ? html`<ol>${step.otherwise.map(effect => html`<li>${this.stepSummary(effect)}</li>`)}</ol>`
+            : html`<p>${this.copy('emptyPath')}</p>`}` : nothing}</li>`)}</ol>
       ${this.button('keepEdits', () => {
         this.draft = rule.draft;
         this.requestUpdate();
@@ -726,14 +733,15 @@ export class DomusAutomationSequences extends LitElement {
       body: JSON.stringify({revision: run.revision})}, action === 'stop' ? 'stopHelp' : 'retryHelp');
     const pending = run.status === 'waiting' || run.status === 'running' || run.status === 'queued';
     const trace = sequenceTraceSteps(run.plan, run.choiceMatched);
+    const firstUnsettled = run.status === 'denied' ? trace.find(row => !row.skipped && (
+      row.step.kind === 'condition.choose' ? run.choiceMatched == null
+        : !run.results.some(result => result.index === row.index))) : undefined;
     return html`<p>${this.copy(run.approvalReopened ? 'approvalSkipped' : run.status)}${run.deadline === null ? nothing : html` · ${this.timeAt(run.deadline)}`}</p>
       ${run.plan.trigger.kind === 'task.approved' ? run.sourceTaskId && view.sources !== null ? this.taskLink(run.sourceTaskId, 'sourceLink')
         : html`<p>${this.copy('sourceUnavailable')}</p>` : nothing}
       ${!run.approvalReopened && run.matched !== null ? html`<p>${this.copy(run.matched ? 'matched' : 'unmatched')}</p>` : nothing}
       ${run.status === 'cancelled' && run.availableTasks.length ? html`<p>${this.copy('kept')}</p>` : nothing}
-      ${run.status === 'denied' && trace.some(row => row.step.kind === 'shopping.add-extra'
-        && !row.skipped && (row.path === null || run.choiceMatched != null)
-        && !run.results.some(result => result.index === row.index))
+      ${firstUnsettled?.step.kind === 'shopping.add-extra'
         ? html`<p>${this.copy('shoppingBlocked')}</p>` : nothing}
       ${run.approvalReopened ? nothing : html`<ol>${trace.map(({step, index, path, skipped}) => {
         const result = run.results.find(item => item.index === index);

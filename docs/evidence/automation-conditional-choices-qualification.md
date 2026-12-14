@@ -57,5 +57,25 @@ already completed the first run, so the browser correctly avoided an unsafe
 duplicate request but could not clear its journal by checking that receipt.
 The decoder now accepts the exact version-2 shape for version-6 plans and
 rejects a non-null verdict before execution. Both send and original-lookup
-paths have a regression test. The next installed candidate must confirm that
-recovery clears the journal and the otherwise path completes.
+paths have a regression test. Edge.140 updated the same isolated app after
+Supervisor retained a cold backup. In its Ingress UI, **Check original request**
+recovered the first operation `domus_9Q91Kk35MwO7c9lWamdvH3oaHOTy5mOp`
+without resending it or creating another task. The pending browser journal
+cleared. At four pieces of stock, the next manual admission returned its
+receipt immediately and completed operation `domus_Pp7hEWj_gz_GU8Atzh_9M6q76mOE8Q12`:
+the before task, otherwise task and common continuation settled, while the
+matching task was skipped. The Spanish Ingress history labeled the chosen
+otherwise path and skipped/settled rows. After a Supervisor restart of
+Edge.140, the same household, enabled revision and both completed runs
+remained visible with their opposite chosen paths and skipped effects.
+
+Bugbot's review of the pinned head then identified three real browser gaps:
+conflict review hid a newer choice's condition and effects; a denied earlier
+effect could show Shopping advice for a future step; and an unknown admission
+receipt version could pass for a legacy plan. The source now displays both
+latest paths during conflict review, bases Shopping advice on the first
+unsettled effect, and accepts only admission receipt versions 1 and 2. Directed
+regressions cover all three, including a version-3 receipt on a version-5 plan
+and English/Spanish conflict text. All 2,680 frontend cases pass again with
+100% across 129 nonempty source files. A newly pinned candidate, its exact
+CI/review and installed standalone journey still have to qualify these changes.

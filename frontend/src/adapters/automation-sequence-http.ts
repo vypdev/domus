@@ -237,6 +237,7 @@ function receipt(value: unknown, request: SequenceRequest, scope: DraftScope): S
     check(runId === admitted.run_id && runId !== null && admitted.admission_key === request.key
       && admitted.admitted_by === scope.memberId && binding.rule_id === request.target
       && admitted.admission_actor === scope.context.subject && admitted.status === 'queued'
+      && (admittedVersion === 1 || admittedVersion === 2)
       && (admittedVersion === 2) === (admittedPlan.version === 6)
       && (admittedVersion === 1 ? admitted.choice_matched === undefined : admitted.choice_matched === null)
       && integer(admitted.index, 0) === 0

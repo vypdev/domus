@@ -423,15 +423,22 @@ test('HTTP accepts and recovers the version-two receipt for a queued conditional
     planned: null, plan: JSON.stringify(choicePlan), index: 0, condition_matched: null,
     choice_matched: null, wait_until_ms: null, halt_reason: null, status: 'queued', results: [], revision: 1};
   let valid = true;
+  let receiptVersion = 2;
+  let receiptPlan: SequencePlan = choicePlan;
   const transport = vi.fn(async (route: string) => route.endsWith('/csrf')
     ? response(route, {csrf_token: 'a'.repeat(64)})
     : response(route, envelope({member_id: scope.memberId, requires_task_permission: true,
-      run_id: 'run', admitted: JSON.stringify({...admission, choice_matched: valid ? null : true})})));
+      run_id: 'run', admitted: JSON.stringify({...admission, version: receiptVersion,
+        plan: JSON.stringify(receiptPlan), choice_matched: valid ? null : true})})));
   const client = new HttpAutomationSequences(target, transport);
   const command = request('admit', {revision: two, expected_control_revision: one});
   expect(await client.send(scope, command).result).toMatchObject({kind: 'committed', runId: 'run'});
   expect(await client.original(scope, command).result).toMatchObject({kind: 'committed', runId: 'run'});
   valid = false;
+  await expect(client.original(scope, command).result).rejects.toMatchObject({code: 'invalid_response'});
+  valid = true;
+  receiptVersion = 3;
+  receiptPlan = shoppingPlan;
   await expect(client.original(scope, command).result).rejects.toMatchObject({code: 'invalid_response'});
 });
 
@@ -917,7 +924,8 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
 test('a branching revision is visible during conflict review without discarding local flat edits', async () => {
   const branchPlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
     {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
-      matching: [{kind: 'task.create', title: 'Buy soap'}], otherwise: []},
+      matching: [{kind: 'task.create', title: 'Buy soap'}],
+      otherwise: [{kind: 'task.create', title: 'Use stocked soap'}]},
   ]};
   const component = document.createElement('domus-automation-sequences');
   const initial: SequenceView = {drafts: empty, rule, run: null, history: null, preview: null,
@@ -931,7 +939,21 @@ test('a branching revision is visible during conflict review without discarding 
     editConflict: {id: 'sequence', revision: two}};
   await component.updateComplete;
   const root = component.shadowRoot!;
-  expect(root.textContent).toContain('If condition matches / Otherwise');
+  const review = root.querySelector('[aria-labelledby="latest-conflict-draft"]')!;
+  expect(review.textContent).toContain('If condition matches / Otherwise');
+  expect(review.textContent).toContain('Product ID for stock below minimum · soap');
+  expect(review.textContent).toContain('Buy soap');
+  expect(review.textContent).toContain('Use stocked soap');
+  component.view = {...initial, rule: {...rule, plan: {...branchPlan, steps: [{...branchPlan.steps[0],
+    otherwise: []} as SequencePlan['steps'][number]]}, draft: {...rule.draft, revision: three, stepCount: 1}},
+  editConflict: {id: 'sequence', revision: two}};
+  await component.updateComplete;
+  expect(review.textContent).toContain('No steps in this path.');
+  component.language = 'es';
+  await component.updateComplete;
+  expect(review.textContent).toContain('No hay pasos en esta ruta.');
+  component.language = 'en';
+  await component.updateComplete;
   const keep = Array.from(root.querySelectorAll('vyp-ha-button')).find(button =>
     button.state.label === 'Keep my edits for the next revision')!;
   keep.dispatchEvent(new CustomEvent('ha-press-request'));
@@ -967,6 +989,22 @@ test('a denied branch shows Shopping help only when the chosen path still needs 
   component.view = {...initial, run: {...denied, settled: 1,
     results: [{index: 1, completedAt: 10_000, deadline: null, taskOperationId: null, taskOccurrenceId: null,
       shopping: {operationId: 'shopping-op', extraId: 'extra', listId: 'baking', productId: 'flour'}}]}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+  const taskBeforeShopping: SequencePlan = {...branchPlan, steps: [{kind: 'condition.choose',
+    condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+    matching: [{kind: 'task.create', title: 'First task'}, shoppingStep], otherwise: []}]};
+  component.view = {...initial, run: {...denied, plan: taskBeforeShopping, settled: 0, results: []}};
+  await component.updateComplete;
+  expect(root.textContent).not.toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, plan: taskBeforeShopping, settled: 1,
+    results: [{index: 1, completedAt: 10_000, deadline: null, taskOperationId: 'task-op',
+      taskOccurrenceId: 'task', shopping: undefined}]}};
+  await component.updateComplete;
+  expect(root.textContent).toContain('Review the Shopping permission');
+  component.view = {...initial, run: {...denied, plan: {...taskBeforeShopping,
+    steps: [...taskBeforeShopping.steps, shoppingStep]}, choiceMatched: null, chosenPath: null,
+    settled: 0, results: []}};
   await component.updateComplete;
   expect(root.textContent).not.toContain('Review the Shopping permission');
 });
