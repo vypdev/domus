@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-edge.145
+
+- Clear an automation preview when its author moves or removes a top-level step.
+
 ## 0.0.0-edge.144
 
 - Keep conditional choices within the 32-task limit while allowing a wait path when the task budget is full.

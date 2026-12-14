@@ -232,5 +232,15 @@ step is moved or removed. A browser regression previews a choice, moves it,
 previews again and removes it; both edits remove the old preview. All 46
 directed sequence cases and 2,684 frontend tests pass with 100% statements,
 branches, functions and lines globally and in all 129 nonempty source files.
-The corrected source requires a newly pinned candidate and exact installed,
-CI and review qualification.
+The corrected source requires exact installed, CI and review qualification.
+
+Edge.145 pins source `eeb31e46459f730a084ebcbce0ff2e62b40bbed1`.
+Two direct codeload archives matched SHA-256
+`c83aaecf9bc6b4f67e0a8036487cf16f0a61aaad34daf17a39ceff6402fd9398`.
+Two independent locked frontend builds produced the same four UI files, and
+two independent wheel builds matched SHA-256
+`5c4738b8550d4473db7289930e5e7333d3550bd2e60e9f8ecc33c4dd6f6ab6e3`.
+All 268 Python files remain byte-identical to Edge.144, and all 272 wheel
+files match the pinned manifest. The worktree frontend build and wheel have
+the same file hashes and wheel digest. The 11 package and wheel checks pass.
+Exact-head image CI, review and installed Edge.145 acceptance remain open.
