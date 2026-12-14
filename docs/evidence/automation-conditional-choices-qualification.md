@@ -296,3 +296,15 @@ longer has an independent port override. Strict TypeScript checks passed, as
 did two native/standalone entry cases and the native product-metadata case
 with nondefault ports `56274` and `56275`. The full exact-head browser and
 image campaigns and authenticated installed standalone journey remain open.
+
+Bugbot's review of `964643b` found that deleting a focused effect inside a
+choice path left keyboard focus behind on a removed button. The branch editor
+now focuses the next surviving effect, or its Add wait control when the path
+becomes empty. If a surviving or newly added Shopping selector is disabled
+while options load, that Add wait control is also the fallback after removal,
+reordering or addition. A Chromium regression exercises deletion from the
+middle, end and empty paths in both alternatives, plus the disabled selector
+fallback. All 48 directed sequence cases and 2,686 frontend tests pass;
+statements, branches, functions and lines remain at 100% globally and in all
+129 nonempty source files. Strict TypeScript checks pass. The corrected source
+still requires an exact installed candidate, CI and review.

@@ -305,8 +305,13 @@ export class DomusAutomationSequences extends LitElement {
     return html`<vyp-ha-field id=${id} .state=${textFieldState({label, maxLength: maximum})} .value=${value}
       ?disabled=${disabled} @ha-value-request=${(event: FieldValueEvent) => {edit(event.detail.value); this.requestUpdate();}}></vyp-ha-field>`;
   }
-  private focusControl(id: string): void {
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('#' + id)?.focus());
+  private focusControl(id: string, fallbackId?: string): void {
+    void this.updateComplete.then(() => {
+      const control = this.renderRoot.querySelector<HTMLElement>('#' + id);
+      control?.focus();
+      if (fallbackId && this.shadowRoot?.activeElement !== control)
+        this.renderRoot.querySelector<HTMLElement>('#' + fallbackId)?.focus();
+    });
   }
   private conditionFocusId(value: DraftCondition, id: string): string {
     if (value.kind === 'stock_below_minimum') return 'stock-product-' + id;
@@ -568,11 +573,18 @@ export class DomusAutomationSequences extends LitElement {
         const move = (offset: number) => {
           const rows = [...steps]; const [selected] = rows.splice(position, 1);
           rows.splice(position + offset, 0, selected); update(rows);
-          this.focusControl('step-' + index + '-' + path + '-' + (position + offset));
+          this.focusControl('step-' + index + '-' + path + '-' + (position + offset),
+            'add-branch-wait-' + index + '-' + path);
         };
         return this.effectEditor(step, id, label, blocked,
           next => update(steps.map((item, at) => at === position ? next : item)),
-          () => move(-1), () => move(1), () => update(steps.filter((_, at) => at !== position)),
+          () => move(-1), () => move(1), () => {
+            const remaining = steps.filter((_, at) => at !== position);
+            update(remaining);
+            const addWait = 'add-branch-wait-' + index + '-' + path;
+            this.focusControl(remaining.length
+              ? 'step-' + index + '-' + path + '-' + Math.min(position, remaining.length - 1) : addWait, addWait);
+          },
           position === 0, position === steps.length - 1);
       })}</ol>
       <div class="actions">
@@ -581,11 +593,12 @@ export class DomusAutomationSequences extends LitElement {
         }, blocked || full || editTaskCount(this.edits) >= 32)}
         ${this.button('addBranchWait', () => {
           update([...steps, newEffect('wait')]); this.focusControl('step-' + index + '-' + path + '-' + steps.length);
-        }, blocked || full)}
+        }, blocked || full, this.copy('addBranchWait'), 'add-branch-wait-' + index + '-' + path)}
         ${this.button('addBranchShopping', () => {
           update([...steps, newEffect('shopping.add-extra')]);
           if (!this.view?.shoppingProducts || !this.view.shoppingLists) this.intent({type: 'shopping-options'});
-          this.focusControl('step-' + index + '-' + path + '-' + steps.length);
+          this.focusControl('step-' + index + '-' + path + '-' + steps.length,
+            'add-branch-wait-' + index + '-' + path);
         }, blocked || full)}
       </div>
     </fieldset>`;

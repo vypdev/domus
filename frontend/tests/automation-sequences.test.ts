@@ -991,6 +991,61 @@ test('advanced path controls reorder effects, retain Shopping input and remove a
   expect(root.querySelector('#step-0')).not.toBeNull();
 });
 
+test('removing a branch effect restores keyboard focus within its path', async () => {
+  const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
+    {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
+      matching: [{kind: 'task.create', title: 'First'}, {kind: 'task.create', title: 'Second'},
+        {kind: 'task.create', title: 'Third'}], otherwise: [{kind: 'wait', seconds: 1}]},
+  ]};
+  const component = document.createElement('domus-automation-sequences');
+  component.view = {drafts: empty, rule: {...rule, plan: choicePlan}, run: null, history: null,
+    preview: null, editRevision: 1, busy: false, pending: false, readOnly: false,
+    notice: null, operationId: null};
+  document.body.append(component);
+  await component.updateComplete;
+  const root = component.shadowRoot!;
+  const button = (label: string, fieldset?: Element) => Array.from((fieldset ?? root).querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label === label)!;
+  button('Open Advanced editor').dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const remove = async (id: string) => {
+    const row = root.querySelector('#' + id)!.closest('li')!;
+    const control = Array.from(row.querySelectorAll('vyp-ha-button'))
+      .find(item => item.state.label.startsWith('Remove ·'))!;
+    control.focus();
+    expect(root.activeElement).toBe(control);
+    control.dispatchEvent(new CustomEvent('ha-press-request'));
+    await component.updateComplete;
+  };
+  await remove('step-0-matching-1');
+  expect(root.querySelector('#step-0-matching-1')).toHaveProperty('value', 'Third');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-1'));
+  await remove('step-0-matching-1');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('step-0-matching-0'));
+  await remove('step-0-matching-0');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+  await remove('step-0-otherwise-0');
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-otherwise'));
+
+  const matching = root.querySelector('#add-branch-wait-0-matching')!.closest('fieldset')!;
+  button('Add Shopping request to this path', matching).dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('disabled', true);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+  button('Add task to this path', matching).dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  const shoppingRow = root.querySelector('#step-0-matching-0')!.closest('li')!;
+  Array.from(shoppingRow.querySelectorAll('vyp-ha-button'))
+    .find(control => control.state.label.startsWith('Move down ·'))!
+    .dispatchEvent(new CustomEvent('ha-press-request'));
+  await component.updateComplete;
+  expect(root.querySelector('#step-0-matching-1')).toHaveProperty('disabled', true);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+  await remove('step-0-matching-0');
+  expect(root.querySelector('#step-0-matching-0')).toHaveProperty('disabled', true);
+  await vi.waitFor(() => expect(root.activeElement?.id).toBe('add-branch-wait-0-matching'));
+});
+
 test('moving or removing a choice clears its previous preview', async () => {
   const choicePlan: SequencePlan = {version: 6, trigger: {kind: 'manual'}, condition: null, steps: [
     {kind: 'condition.choose', condition: {kind: 'stock_below_minimum', product_id: 'soap'},
