@@ -172,3 +172,17 @@ manifests, and two wheel builds matched SHA-256
 The 268 Python files are byte-identical to Edge.142; all 272 declared file
 hashes match the new wheel. The 10 package contract tests and documentation
 check pass. This does not yet establish exact-head CI or installed acceptance.
+
+Home Assistant upgraded the isolated test App to `0.0.0-edge.143` and reported
+it running. In Ingress, the existing synthetic household, saved choice rule
+revision 2, enabled revision 1 and earlier tasks survived the update. A new
+unsaved sequence used the existing `QA 210 Edge139 Soap` product and General
+Shopping list in a conditional matching path. The Simple view showed
+`Shopping request · QA 210 Edge139 Soap · 3 pieces · General` in English and
+`Solicitud de compra · QA 210 Edge139 Soap · 3 unidades · General` in Spanish.
+It also named the product, base unit and list while the quantity was still
+incomplete. Switching between Advanced and Simple and changing language kept
+the local three-piece edit. Reopening the previously saved rule discarded the
+unsaved QA draft; its revision 2 and enabled revision 1 were unchanged. This
+proves the Edge.143 Shopping summary and retained-data Ingress checkpoint,
+not the authenticated standalone journey or full release acceptance.
