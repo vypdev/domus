@@ -271,13 +271,20 @@ for (const mode of ['native', 'standalone'] as const) {
         await activate(tabs.getByRole('link', {name: 'Inventory', exact: true}));
         const inventory = page.locator('domus-inventory');
         await inventory.getByRole('textbox', {name: 'Product name', exact: true}).fill('QA choice soap');
+        let product = '', assertion = '';
+        await page.route(inventoryCommands, async route => {
+          if (route.request().method() !== 'POST') return route.continue();
+          const response = await route.fetch({maxRetries: 0, maxRedirects: 0});
+          expect(response.status()).toBe(200);
+          product = (await response.json()).result.product_id as string;
+          assertion = (await route.request().allHeaders())['x-domus-context'];
+          await route.fulfill({response});
+        }, {times: 1});
         const registering = page.waitForResponse(response => response.url() === inventoryCommands
           && response.request().method() === 'POST');
         await activate(inventory.getByRole('button', {name: 'Register product', exact: true}));
-        const registered = await registering;
-        expect(registered.status()).toBe(200);
-        const product = (await registered.json()).result.product_id as string;
-        const assertion = (await registered.request().allHeaders())['x-domus-context'];
+        expect((await registering).status()).toBe(200);
+        await page.unroute(inventoryCommands);
         expect(product).toBeTruthy();
         expect(assertion).toBeTruthy();
         const csrf = await page.request.get(base + 'api/v1/auth/csrf');

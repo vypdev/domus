@@ -124,3 +124,12 @@ Two independent wheel builds matched SHA-256
 its 268 Python files and four compiled UI files match the manifest exactly.
 The 11 packaging and wheel checks pass. This is package source evidence, not
 an installed-image, CI or standalone result.
+
+The compiled conditional-path browser run on the corrected source passed
+native English, native Spanish and standalone Spanish. Standalone English
+registered its fixture product, but the test attempted to read the browser
+response body after a view transition; Playwright reported that the body was
+no longer available. The fixture response is now captured at the request
+boundary before the UI receives it. The standalone English case passed on
+rerun with the same product, preview and both-path assertions. Exact-head CI
+must still run the complete browser matrix.
